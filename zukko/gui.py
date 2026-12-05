@@ -12,13 +12,9 @@ from . import NAME, VERSION, config
 from .assistant import Assistant
 from .i18n import LANGS, set_lang, t
 from .listener import deps_ok, download_model, model_ready
+from .widgets import C, FlatButton
 
 ASSETS = Path(__file__).resolve().parent / "assets"
-
-C = {
-    "bg": "#0B1A2E", "panel": "#10284A", "user": "#0099B5", "bot": "#173A63",
-    "text": "#EAF6F6", "muted": "#8FB3C4", "accent": "#3FE0D0", "gold": "#F2B632",
-}
 FONT = ("Segoe UI", 11)
 FONT_B = ("Segoe UI", 11, "bold")
 SMALL = ("Segoe UI", 9)
@@ -114,16 +110,15 @@ class App:
         bar.pack(side="bottom", fill="x")
         self.partial.pack(side="bottom", fill="x")
         body.pack(fill="both", expand=True)
-        self.mic = tk.Button(bar, font=FONT_B, bg=C["accent"], fg="#062028", activebackground=C["gold"],
-                             bd=0, padx=12, pady=6, cursor="hand2", command=self.on_mic)
+        self.mic = FlatButton(bar, "", self.on_mic, padx=12, pady=6)
+        self.mic_enabled = True
         self.mic.pack(side="left")
         self.entry = tk.Entry(bar, font=FONT, bg=C["bg"], fg=C["text"], insertbackground=C["text"],
                               bd=0, highlightthickness=1, highlightcolor=C["accent"], highlightbackground=C["bot"])
         self.entry.pack(side="left", fill="x", expand=True, padx=8, ipady=6)
         self.entry.bind("<Return>", lambda e: self.on_send())
         self.entry.bind("<Up>", self._history_prev)
-        tk.Button(bar, text="→", font=FONT_B, bg=C["bot"], fg=C["text"], activebackground=C["user"], bd=0,
-                  padx=10, pady=6, cursor="hand2", command=self.on_send).pack(side="left")
+        FlatButton(bar, "→", self.on_send, kind="secondary", padx=10, pady=6).pack(side="left")
 
         self.root.bind("<Control-space>", lambda e: self.on_mic())
         self.entry.focus_set()
@@ -174,7 +169,8 @@ class App:
     def _prepare_voice(self):
         if not deps_ok():
             self.add("bot", t("ui_no_mic"))
-            self.mic.configure(state="disabled")
+            self.mic.set_enabled(False)
+            self.mic_enabled = False
             self.status.configure(text=self.assistant.idle_status())
             return
         if model_ready(self.cfg):
@@ -227,7 +223,7 @@ class App:
         self.assistant.stop_listening()
         self._retranslate()
         self.add("bot", t("ui_hello", name=self.name))
-        if self.mic["state"] != "disabled":
+        if self.mic_enabled:
             self._prepare_voice()
 
     def on_wake_toggle(self):

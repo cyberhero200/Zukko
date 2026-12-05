@@ -1,5 +1,12 @@
 # O'zgarishlar · Changelog
 
+## 0.2.1 — 2026-12-05
+
+- 👋 **Birinchi ishga tushirishda yo'riqnoma:** til tanlash, mikrofonni sinash (ruxsat bo'yicha yordam bilan), modelni yuklash, ovozni sinash, qanday ishlatish
+- 🍎 Mac: chiroyli "Applications'ga sudrang" oynasi, mikrofon ruxsati so'rovi, M1–M5 uchun aniq nom
+- 🪟 Windows: Zukko dizaynidagi o'rnatuvchi, o'zbekcha xush kelibsiz sahifasi
+- 🎨 Tugmalar Mac'da ham to'g'ri ko'rinadi
+
 ## 0.2.0 — 2026-12-05
 
 - 🇬🇧 **English tili** sozlamalarda (oynaning yuqori o'ng burchagi). O'zbek tili asosiy bo'lib qoladi

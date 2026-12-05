@@ -4,7 +4,7 @@ name: Build & release
 # Pushing a tag like v0.1.0 builds installers and puts them on the Release page:
 #   Zukko-Setup-Windows.exe        Windows 10/11 installer
 #   Zukko-Setup-Windows7.exe       Windows 7/8 (64-bit) installer
-#   Zukko-macOS-AppleSilicon.dmg   Mac with M1/M2/M3/M4
+#   Zukko-macOS-AppleSilicon-M1-M5.dmg   Mac with any M chip (M1...M5)
 #   Zukko-macOS-Intel.dmg          older Intel Macs
 #   zukko_X.Y.Z_amd64.deb          Ubuntu / Debian / Mint
 #   Zukko-Linux-x86_64.AppImage    any Linux
@@ -19,7 +19,7 @@ on:
       version:
         description: "Version to release (e.g. 0.2.0)"
         required: true
-        default: "0.2.0"
+        default: "0.2.1"
 
 permissions:
   contents: write
@@ -44,7 +44,7 @@ jobs:
         include:
           - { os: windows-latest, python: "3.11", target: windows,  name: Zukko-Setup-Windows }
           - { os: windows-latest, python: "3.8",  target: windows,  name: Zukko-Setup-Windows7 }
-          - { os: macos-latest,   python: "3.11", target: macos,    name: Zukko-macOS-AppleSilicon }
+          - { os: macos-latest,   python: "3.11", target: macos,    name: Zukko-macOS-AppleSilicon-M1-M5 }
           - { os: macos-13,       python: "3.11", target: macos,    name: Zukko-macOS-Intel }
           - { os: ubuntu-22.04,   python: "3.11", target: linux,    name: Zukko-Linux }
     runs-on: ${{ matrix.os }}
@@ -100,7 +100,9 @@ jobs:
       # ---------------- macOS: .dmg ----------------
       - name: Make macOS .dmg
         if: matrix.target == 'macos'
-        run: packaging/macos/build_dmg.sh "${{ matrix.name }}"
+        run: |
+          brew install create-dmg || true
+          packaging/macos/build_dmg.sh "${{ matrix.name }}"
 
       # ---------------- Linux: .deb + .AppImage ----------------
       - name: Make Linux packages

@@ -34,6 +34,7 @@ def model_url(cfg: dict) -> str:
 DEFAULTS = {
     "name": "Zukko",
     "language": "uz",        # "uz" (main) or "en"
+    "onboarded": False,      # first-run welcome guide shown?
     # Spellings the speech model may produce when you say "Zukko".
     "wake_words": ["zukko", "zuko", "zukka", "sukko", "zuqqo", "zuqo", "zukku", "zucco", "zooko"],
     "wake_word_enabled": True,

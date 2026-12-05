@@ -70,12 +70,12 @@ Zukko:  Afandi kalkulyator sotib olibdi...
 |---|---|---|
 | 🪟 Windows 10 / 11 | `Zukko-Setup-Windows.exe` | Ishga tushiring → *Next* → *Install*. Admin paroli kerak emas. |
 | 🪟 Windows 7 / 8 (64-bit) | `Zukko-Setup-Windows7.exe` | Xuddi shunday. |
-| 🍎 Mac (M1–M4) | `Zukko-macOS-AppleSilicon.dmg` | Oching va *Applications* ga sudrang. |
+| 🍎 Mac (M1, M2, M3, M4, M5) | `Zukko-macOS-AppleSilicon-M1-M5.dmg` | Oching va Zukko'ni *Applications* ga sudrang. |
 | 🍎 Mac (Intel) | `Zukko-macOS-Intel.dmg` | Xuddi shunday. |
 | 🐧 Ubuntu / Debian / Mint | `zukko_X.Y.Z_amd64.deb` | `sudo apt install ./zukko_*.deb` |
 | 🐧 Boshqa Linux | `Zukko-Linux-x86_64.AppImage` | `chmod +x` qiling va ishga tushiring. |
 
-**Birinchi ishga tushirish:** Zukko o'zbek nutq modelini (49 MB) bir marta yuklab olishni so'raydi. Shundan keyin internet umuman kerak emas.
+**Birinchi ishga tushirish:** chiroyli yo'riqnoma ochiladi — til tanlash, mikrofonni sinash, o'zbek nutq modelini (49 MB) yuklash va ovozni tekshirish. Bir marta — shundan keyin internet umuman kerak emas.
 
 <details>
 <summary><b>"Windows protected your PC" yoki "Mac ochmayapti" chiqsa</b></summary>
@@ -83,7 +83,7 @@ Zukko:  Afandi kalkulyator sotib olibdi...
 Ilova hali raqamli imzoga ega emas (bu yiliga ~100$ turadi — <a href="#-qollab-quvvatlash">yordam bering</a> 🙂).
 
 - **Windows:** *More info* → *Run anyway*.
-- **Mac:** ilovani o'ng tugma bilan bosing → *Open* → *Open*.
+- **Mac:** *System Settings* → *Privacy & Security* → pastda *Open Anyway*. (Yoki ilovani o'ng tugma bilan bosing → *Open*.)
 </details>
 
 <details>

@@ -64,6 +64,9 @@ def main(argv=None) -> None:
         return
     try:
         from .gui import main as gui_main
+        if not cfg.get("onboarded"):
+            from .onboarding import run as onboarding_run
+            onboarding_run(cfg)
     except ImportError:  # no tkinter on this system
         print("Oyna (tkinter) topilmadi, konsol rejimida ishlayman.", file=sys.stderr)
         cli(cfg, voice=not args.no_voice)
