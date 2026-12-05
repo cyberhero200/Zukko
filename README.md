@@ -53,14 +53,24 @@ Mikrofon tugmasi: **● Gapiring** yoki `Ctrl + Space` — shunda "Zukko" demasd
 
 ### O'rnatish (oddiy foydalanuvchilar uchun)
 
-1. [Releases](../../releases) sahifasidan o'z tizimingiz uchun arxivni yuklab oling:
-   - `Zukko-windows-x64.zip` — Windows 10/11
-   - `Zukko-windows7-x64.zip` — Windows 7/8 (64-bit)
-   - `Zukko-macos.zip`, `Zukko-linux-x64.zip`
-2. Arxivni oching va **Zukko** faylini ishga tushiring.
+1. [Releases](../../releases/latest) sahifasidan o'z tizimingiz uchun faylni yuklab oling:
+
+   | Tizim | Fayl |
+   |---|---|
+   | Windows 10 / 11 | `Zukko-Setup-Windows.exe` |
+   | Windows 7 / 8 (64-bit) | `Zukko-Setup-Windows7.exe` |
+   | Mac (M1, M2, M3, M4) | `Zukko-macOS-AppleSilicon.dmg` |
+   | Mac (Intel, eski) | `Zukko-macOS-Intel.dmg` |
+   | Ubuntu / Debian / Mint | `zukko_X.Y.Z_amd64.deb` |
+   | Boshqa Linux | `Zukko-Linux-x86_64.AppImage` |
+
+2. O'rnating:
+   - **Windows:** `.exe` ni ishga tushiring → *Keyingi* → *O'rnatish*. Admin paroli kerak emas. "Windows protected your PC" chiqsa: *More info* → *Run anyway*.
+   - **Mac:** `.dmg` ni oching, Zukko'ni *Applications* papkasiga sudrang. Birinchi marta: o'ng tugma → *Open* (ilova hali Apple tomonidan imzolanmagan).
+   - **Linux:** `sudo apt install ./zukko_*.deb` yoki AppImage'ga `chmod +x` qilib ishga tushiring.
 3. Birinchi marta ishga tushganda Zukko o'zbek nutqi modelini (49 MB) yuklab olishni so'raydi. Bir marta yuklanadi — keyin internet kerak emas.
 
-> Ovozli javob uchun **espeak-ng** kerak (2 MB). Windows arxiviga u avtomatik qo'shiladi; agar ovoz chiqmasa, [espeak-ng'ni o'rnating](https://github.com/espeak-ng/espeak-ng/releases) (`.msi` fayl). macOS: `brew install espeak-ng`. Linux: `sudo apt install espeak-ng`.
+> Ovozli javob uchun **espeak-ng** kerak (2 MB). Windows o'rnatuvchisiga u avtomatik qo'shiladi; agar ovoz chiqmasa, [espeak-ng'ni o'rnating](https://github.com/espeak-ng/espeak-ng/releases) (`.msi` fayl). macOS: `brew install espeak-ng`. Linux: `sudo apt install espeak-ng`.
 
 ### Dasturchilar uchun
 
@@ -131,7 +141,7 @@ python -m zukko           # window
 python -m zukko --cli     # console mode
 ```
 
-Tagging a release (`git tag v0.1.0 && git push --tags`) builds downloadable apps for Windows, Windows 7, macOS and Linux via GitHub Actions.
+Tagging a release (`git tag v0.1.0 && git push --tags`) builds installers via GitHub Actions: `.exe` (Windows 10/11 and Windows 7), `.dmg` (Apple Silicon and Intel Macs), `.deb` and `.AppImage` (Linux).
 
 ## License
 

@@ -1,13 +1,21 @@
 name: Build & release
 
-# Every push runs the tests. Pushing a tag like v0.1.0 also builds
-# downloadable apps for Windows, macOS and Linux and attaches them to a
-# GitHub Release.
+# Every push runs the tests.
+# Pushing a tag like v0.1.0 builds installers and puts them on the Release page:
+#   Zukko-Setup-Windows.exe        Windows 10/11 installer
+#   Zukko-Setup-Windows7.exe       Windows 7/8 (64-bit) installer
+#   Zukko-macOS-AppleSilicon.dmg   Mac with M1/M2/M3/M4
+#   Zukko-macOS-Intel.dmg          older Intel Macs
+#   zukko_X.Y.Z_amd64.deb          Ubuntu / Debian / Mint
+#   Zukko-Linux-x86_64.AppImage    any Linux
 on:
   push:
     branches: [main]
     tags: ["v*"]
   pull_request:
+
+permissions:
+  contents: write
 
 jobs:
   test:
@@ -27,43 +35,41 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: windows-latest
-            python: "3.11"
-            asset: Zukko-windows-x64
-          - os: windows-2019
-            python: "3.8"          # last Python that runs on Windows 7
-            asset: Zukko-windows7-x64
-          - os: macos-latest
-            python: "3.11"
-            asset: Zukko-macos
-          - os: ubuntu-22.04
-            python: "3.11"
-            asset: Zukko-linux-x64
+          - { os: windows-latest, python: "3.11", target: windows,  name: Zukko-Setup-Windows }
+          - { os: windows-latest, python: "3.8",  target: windows,  name: Zukko-Setup-Windows7 }
+          - { os: macos-latest,   python: "3.11", target: macos,    name: Zukko-macOS-AppleSilicon }
+          - { os: macos-13,       python: "3.11", target: macos,    name: Zukko-macOS-Intel }
+          - { os: ubuntu-22.04,   python: "3.11", target: linux,    name: Zukko-Linux }
     runs-on: ${{ matrix.os }}
+    env:
+      VERSION: ${{ github.ref_name }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
 
-      - name: Install
+      - name: Install dependencies
         shell: bash
         run: |
+          echo "VERSION=${VERSION#v}" >> "$GITHUB_ENV"
           if [ "$RUNNER_OS" = "Linux" ]; then sudo apt-get update && sudo apt-get install -y libportaudio2 python3-tk; fi
           pip install -r requirements.txt "pyinstaller>=5,<7"
 
-      - name: Build app
+      - name: Build app with PyInstaller
         shell: bash
         run: |
           SEP=":"; [ "$RUNNER_OS" = "Windows" ] && SEP=";"
           pyinstaller --noconfirm --windowed --name Zukko \
             --icon zukko/assets/zukko.ico \
+            --osx-bundle-identifier uz.zukko.app \
             --add-data "zukko/assets${SEP}zukko/assets" \
             --collect-all vosk --collect-all _sounddevice_data \
             run_zukko.py
 
-      - name: Bundle espeak-ng voice (Windows)
-        if: runner.os == 'Windows'
+      # ---------------- Windows: .exe installer ----------------
+      - name: Bundle espeak-ng voice
+        if: matrix.target == 'windows'
         continue-on-error: true
         shell: pwsh
         env:
@@ -75,12 +81,30 @@ jobs:
           $src = Get-ChildItem -Recurse espx -Filter espeak-ng.exe | Select-Object -First 1
           Copy-Item -Recurse $src.Directory.FullName dist\Zukko\espeak-ng
 
-      - name: Zip
-        shell: bash
+      - name: Make Windows installer
+        if: matrix.target == 'windows'
+        shell: pwsh
         run: |
-          cd dist
-          if [ "$RUNNER_OS" = "Windows" ]; then 7z a ../${{ matrix.asset }}.zip Zukko*; else zip -qr ../${{ matrix.asset }}.zip Zukko*; fi
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) { choco install innosetup -y --no-progress }
+          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
+          if (-not $iscc) { $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+          & $iscc "/DAppVersion=$env:VERSION" "/DOutputName=${{ matrix.name }}" packaging\windows\zukko.iss
 
-      - uses: softprops/action-gh-release@v2
+      # ---------------- macOS: .dmg ----------------
+      - name: Make macOS .dmg
+        if: matrix.target == 'macos'
+        run: packaging/macos/build_dmg.sh "${{ matrix.name }}"
+
+      # ---------------- Linux: .deb + .AppImage ----------------
+      - name: Make Linux packages
+        if: matrix.target == 'linux'
+        run: |
+          curl -sSL -o appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage || true
+          chmod +x appimagetool || true
+          APPIMAGETOOL="$PWD/appimagetool" packaging/linux/build_packages.sh "$VERSION"
+
+      - name: Upload to the GitHub Release
+        uses: softprops/action-gh-release@v2
         with:
-          files: ${{ matrix.asset }}.zip
+          files: out/*
+          fail_on_unmatched_files: true

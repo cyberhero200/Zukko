@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Zukko
+GenericName=Voice assistant
+Comment=O'zbek tilida gapiradigan oflayn kompyuter yordamchisi
+Exec=zukko
+Icon=zukko
+Terminal=false
+Categories=Utility;Accessibility;
+Keywords=uzbek;voice;assistant;ozbek;yordamchi;
