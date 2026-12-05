@@ -5,6 +5,7 @@ from __future__ import annotations
 import queue
 import threading
 import tkinter as tk
+import tkinter.font as tkfont
 from pathlib import Path
 from tkinter import messagebox
 
@@ -13,7 +14,7 @@ from .assistant import Assistant
 from .i18n import LANGS, set_lang, t
 from .listener import deps_ok, download_model, model_ready
 from . import updater
-from .widgets import C, FlatButton, progress_bar
+from .widgets import C, ChatView, FlatButton, IconButton, RoundEntry, progress_bar
 
 ASSETS = Path(__file__).resolve().parent / "assets"
 FONT = ("Segoe UI", 11)
@@ -26,7 +27,7 @@ class App:
         self.cfg = cfg
         self.events = queue.Queue()
         self.root = tk.Tk()
-        self.root.geometry("460x660")
+        self.root.geometry("480x680")
         self.root.minsize(380, 480)
         self.root.configure(bg=C["bg"])
         self._set_icon()
@@ -62,7 +63,7 @@ class App:
                               selectcolor=C["panel"], activebackground=C["bg"], activeforeground=C["text"], bd=0)
 
     def _build(self):
-        head = tk.Frame(self.root, bg=C["panel"], padx=14, pady=10)
+        head = tk.Frame(self.root, bg=C["panel"], padx=16, pady=12)
         head.pack(fill="x")
         try:
             self._logo = tk.PhotoImage(file=str(ASSETS / "icon-40.png"))
@@ -70,65 +71,39 @@ class App:
         except tk.TclError:
             pass
         titles = tk.Frame(head, bg=C["panel"])
-        titles.pack(side="left", padx=10)
-        tk.Label(titles, text=self.name, font=("Segoe UI", 16, "bold"), fg=C["text"], bg=C["panel"]).pack(anchor="w")
+        titles.pack(side="left", padx=12)
+        tk.Label(titles, text=self.name, font=("Segoe UI", 17, "bold"), fg=C["text"], bg=C["panel"]).pack(anchor="w")
         self.status = tk.Label(titles, text="", font=SMALL, fg=C["accent"], bg=C["panel"])
         self.status.pack(anchor="w")
-
         right = tk.Frame(head, bg=C["panel"])
-        right.pack(side="right", anchor="n")
-        tk.Label(right, text="v" + VERSION, font=("Segoe UI", 8), fg=C["muted"], bg=C["panel"]).pack(anchor="e")
+        right.pack(side="right")
+        self.settings_btn = IconButton(right, "gear", lambda: self.open_settings(), size=36, kind="ghost")
+        self.settings_btn.pack(side="right", padx=(6, 0))
+        self.orb_btn = IconButton(right, "orb", lambda: self.to_orb(), size=36, kind="ghost")
+        self.orb_btn.pack(side="right")
         self.lang_var = tk.StringVar(value=LANGS.get(self.cfg.get("language", "uz"), LANGS["uz"]))
-        lang_menu = tk.OptionMenu(right, self.lang_var, *LANGS.values(), command=self.on_language)
-        lang_menu.configure(font=SMALL, bg=C["bot"], fg=C["text"], activebackground=C["user"],
-                            activeforeground="#FFFFFF", bd=0, highlightthickness=0, relief="flat")
-        lang_menu["menu"].configure(font=SMALL, bg=C["bot"], fg=C["text"], activebackground=C["user"])
-        lang_menu.pack(anchor="e", pady=(4, 0))
-        self.orb_btn = FlatButton(right, "", lambda: self.to_orb(), kind="ghost", font=("Segoe UI", 9, "bold"), padx=4, pady=2)
-        self.orb_btn.pack(anchor="e", pady=(4, 0))
-        self.settings_btn = FlatButton(right, "", lambda: self.open_settings(), kind="ghost", font=("Segoe UI", 9, "bold"), padx=4, pady=2)
-        self.settings_btn.pack(anchor="e")
+        self.wake_var = tk.BooleanVar(value=self.cfg.get("listen_mode", "wake") == "wake")
+        self.voice_var = tk.BooleanVar(value=self.cfg.get("speak", True))
 
         body = tk.Frame(self.root, bg=C["bg"])
-        self.chat = tk.Text(body, bg=C["bg"], fg=C["text"], font=FONT, wrap="word", bd=0,
-                            highlightthickness=0, padx=12, pady=10, state="disabled", cursor="arrow")
-        scroll = tk.Scrollbar(body, command=self.chat.yview, bg=C["bg"], troughcolor=C["bg"], bd=0)
-        self.chat.configure(yscrollcommand=scroll.set)
-        scroll.pack(side="right", fill="y")
-        self.chat.pack(side="left", fill="both", expand=True)
-        self.chat.tag_configure("user", justify="right", foreground=C["accent"],
-                                lmargin1=80, lmargin2=80, rmargin=4, spacing1=4, spacing2=3, spacing3=4, font=FONT)
-        self.chat.tag_configure("bot", justify="left", foreground=C["text"], background=C["bot"],
-                                lmargin1=4, lmargin2=4, rmargin=80, spacing1=4, spacing2=3, spacing3=4, font=FONT)
-        self.chat.tag_configure("gap_user", justify="right")
-        self.chat.tag_configure("gap_bot", justify="left")
-        self.chat.tag_configure("who_user", justify="right", foreground=C["muted"], font=("Segoe UI", 8), spacing1=8)
-        self.chat.tag_configure("who_bot", justify="left", foreground=C["gold"], font=("Segoe UI", 8, "bold"), spacing1=8)
+        fam = tkfont.nametofont("TkDefaultFont").actual("family")
+        self.chat = ChatView(body, (fam, 13), (fam, 10), t("ui_you"), self.name)
+        self.chat.pack(fill="both", expand=True)
 
-        self.partial = tk.Label(self.root, text="", font=("Segoe UI", 10, "italic"), fg=C["muted"], bg=C["bg"], anchor="w", padx=14)
-
-        foot = tk.Frame(self.root, bg=C["bg"], padx=10, pady=4)
-        foot.pack(side="bottom", fill="x")
-        self.wake_var = tk.BooleanVar(value=self.cfg.get("listen_mode", "wake") == "wake")
-        self.wake_check = self._check(foot, self.wake_var, self.on_wake_toggle)
-        self.wake_check.pack(side="left")
-        self.voice_var = tk.BooleanVar(value=self.cfg.get("speak", True))
-        self.voice_check = self._check(foot, self.voice_var, self.on_voice_toggle)
-        self.voice_check.pack(side="right")
-
-        bar = tk.Frame(self.root, bg=C["panel"], padx=10, pady=10)
+        self.partial = tk.Label(self.root, text="", font=(fam, 11, "italic"), fg=C["muted"], bg=C["bg"], anchor="w", padx=18)
+        bar = tk.Frame(self.root, bg=C["bg"], padx=14, pady=14)
         bar.pack(side="bottom", fill="x")
         self.partial.pack(side="bottom", fill="x")
         body.pack(fill="both", expand=True)
-        self.mic = FlatButton(bar, "", self.on_mic, padx=12, pady=6)
+        self.mic = IconButton(bar, "mic", self.on_mic, size=44)
         self.mic_enabled = True
         self.mic.pack(side="left")
-        self.entry = tk.Entry(bar, font=FONT, bg=C["bg"], fg=C["text"], insertbackground=C["text"],
-                              bd=0, highlightthickness=1, highlightcolor=C["accent"], highlightbackground=C["bot"])
-        self.entry.pack(side="left", fill="x", expand=True, padx=8, ipady=6)
+        self.entry_box = RoundEntry(bar, width=300, height=44, font=(fam, 13), placeholder="")
+        self.entry_box.pack(side="left", fill="x", expand=True, padx=10)
+        self.entry = self.entry_box.entry
         self.entry.bind("<Return>", lambda e: self.on_send())
         self.entry.bind("<Up>", self._history_prev)
-        FlatButton(bar, "→", self.on_send, kind="secondary", padx=10, pady=6).pack(side="left")
+        IconButton(bar, "send", self.on_send, size=44, kind="secondary").pack(side="left")
 
         self.root.bind("<Control-space>", lambda e: self.on_mic())
         self.entry.focus_set()
@@ -138,24 +113,15 @@ class App:
 
     def _retranslate(self):
         self.root.title(t("ui_title", name=self.name))
-        self.mic.configure(text=t("ui_talk"))
-        self.wake_check.configure(text=t("ui_wake", name=self.name))
-        self.voice_check.configure(text=t("ui_voice"))
-        self.orb_btn.configure(text="◦ " + t("ui_to_orb"))
-        self.settings_btn.configure(text="⚙ " + t("orb_settings"))
+        self.entry_box.placeholder = t("orb_hint")
+        self.entry_box._placeholder()
+        self.chat.you_label = t("ui_you")
         self.status.configure(text=self.assistant.idle_status())
 
     # --- Chat -------------------------------------------------------------------
     def add(self, who: str, text: str):
-        if not text:
-            return
-        self.chat.configure(state="normal")
-        label = t("ui_you") if who == "user" else self.name
-        self.chat.insert("end", label + "\n", "who_" + who)
-        self.chat.insert("end", " %s " % _bmp(text), who)
-        self.chat.insert("end", "\n", "gap_" + who)
-        self.chat.configure(state="disabled")
-        self.chat.see("end")
+        if text:
+            self.chat.add(who, _bmp(text))
 
     def _pump(self):
         try:
@@ -356,7 +322,7 @@ class App:
         text = self.entry.get().strip()
         if text:
             self._sent.append(text)
-            self.entry.delete(0, "end")
+            self.entry_box.delete_text()
             self.assistant.handle(text)
 
     def _history_prev(self, _event):
@@ -409,6 +375,19 @@ class App:
         self.root.mainloop()
 
 
+def _float_window(w, root):
+    """Show a dialog even while the main window is hidden behind the orb."""
+    try:
+        if root.winfo_viewable():
+            w.transient(root)
+        else:
+            w.wm_attributes("-topmost", True)
+            w.after(1500, lambda: w.winfo_exists() and w.wm_attributes("-topmost", False))
+    except tk.TclError:
+        pass
+    w.lift()
+
+
 def _bmp(text: str) -> str:
     """Older Tk versions crash on emoji outside the Basic Multilingual Plane."""
     import re
@@ -424,7 +403,7 @@ class UpdateDialog:
         w.title(t("up_title"))
         w.configure(bg=C["bg"])
         w.resizable(False, False)
-        w.transient(app.root)
+        _float_window(w, app.root)
         tk.Label(w, text=t("up_title"), font=("Segoe UI", 18, "bold"), fg=C["text"], bg=C["bg"]).pack(padx=30, pady=(24, 6))
         tk.Label(w, text=t("up_text", new=up.version, old=VERSION), font=("Segoe UI", 11), fg=C["muted"],
                  bg=C["bg"], justify="center").pack(padx=30)
@@ -449,10 +428,11 @@ class UpdateDialog:
             self.status.configure(text=t("up_source") if not updater.frozen() else t("up_manual"), fg=C["muted"])
             self.status.pack(before=self.buttons, padx=30)
         w.update_idletasks()
-        x = app.root.winfo_rootx() + (app.root.winfo_width() - w.winfo_width()) // 2
-        y = app.root.winfo_rooty() + 80
+        x = (w.winfo_screenwidth() - w.winfo_width()) // 2
+        y = 120
         w.geometry("+%d+%d" % (max(0, x), max(0, y)))
-        w.grab_set()
+        w.lift()
+        w.focus_force()
 
     def open_page(self):
         import webbrowser

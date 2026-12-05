@@ -1,5 +1,13 @@
 # O'zgarishlar · Changelog
 
+## 0.6.0 — 2026-12-05
+
+- 🔮 **Shar qaytadan chizildi:** endi vektor bilan — Mac'da ko'rinadi, Retina ekranda tiniq. Shisha ko'rinishi (yorug' yuqori qism, ingichka chegara, turkuaz yog'du) va Mac'da haqiqiy macOS "frosted glass" xiralashtirish effekti
+- 💬 Javob kartochkasi: tepasida Zukko logosi va ismi, yumaloq tugmalar, chiroyli yozish maydoni
+- 🟢 **Hamma joy yumaloq:** tugmalar, yozish maydonlari, progress chiziqlari, sozlamalar
+- 🗨 **Yangi chat oynasi:** iMessage'dek yumaloq pufakchalar, dumaloq mikrofon va yuborish tugmalari
+- 🪟 Yangilanish va sozlamalar oynalari shar rejimida ham ko'rinadi (avval yashirin qolishi mumkin edi)
+
 ## 0.5.0 — 2026-12-05
 
 - 👂 **Doim eshitib turmaydi:** faqat "Zukko" deganingizdan keyingi gapni oladi. Yoki "Faqat tugma bilan" rejimi — tugmani bosmaguningizcha hech narsa qabul qilinmaydi

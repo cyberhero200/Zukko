@@ -141,8 +141,8 @@ class Onboarding:
         self.speaker = Speaker(self.cfg)
         if not self.speaker.available:
             self._status(t("ob_voice_missing"), C["gold"])
-            tk.Label(self.body, text=t("ob_voice_help_" + _os_key()), font=("Consolas", 10),
-                     fg=C["text"], bg=C["panel"], padx=10, pady=6).pack(pady=8)
+            FlatButton(self.body, t("ob_voice_help_" + _os_key()), None, kind="secondary",
+                       font=("Consolas", 10), padx=14, pady=6).pack(pady=8)
             return
         FlatButton(self.body, t("ob_voice_test"), self.test_voice, kind="secondary").pack()
         self.voice_status = self._status()
@@ -150,8 +150,8 @@ class Onboarding:
     def _step_howto(self):
         self._header("chat", t("ob_howto_title"), t("ob_howto_text"))
         for ex in raw("ob_howto_examples"):
-            tk.Label(self.body, text="“%s”" % ex, font=("Segoe UI", 11, "bold"), fg=C["accent"],
-                     bg=C["panel"], padx=14, pady=3).pack(pady=2)
+            FlatButton(self.body, "“%s”" % ex, None, kind="secondary", font=("Segoe UI", 11, "bold"),
+                       padx=14, pady=4).pack(pady=3)
 
     def _step_done(self):
         self._header("logo", t("ob_done_title"), t("ob_done_text"))

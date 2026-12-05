@@ -14,7 +14,7 @@ from . import config
 from .hotkeys import pretty_hotkey, from_tk_event
 from .i18n import LANGS, set_lang, t
 from .llm import PROVIDERS, migrate
-from .widgets import C, FlatButton
+from .widgets import C, FlatButton, RoundEntry
 
 OS = platform.system()
 KEY_LINKS = {
@@ -39,9 +39,10 @@ class Settings:
         w = self.win = tk.Toplevel(app.root)
         w.title(t("set_title"))
         w.configure(bg=C["bg"])
-        w.geometry("560x620")
+        w.geometry("580x680")
         w.minsize(480, 520)
-        w.transient(app.root)
+        from .gui import _float_window
+        _float_window(w, app.root)
         try:
             w.iconphoto(True, app._icon)
         except (AttributeError, tk.TclError):
@@ -101,12 +102,12 @@ class Settings:
         self._choice(label, (key,), [(True, t("set_on")), (False, t("set_off"))])
 
     def _entry(self, parent, path, secret=False, width=34):
+        """A rounded field. Returns the RoundEntry box (its .entry is the real Entry)."""
         var = tk.StringVar(value=str(self._get(path) or ""))
-        e = tk.Entry(parent, textvariable=var, font=self.font, width=width, bg=C["panel"], fg=C["text"],
-                     insertbackground=C["accent"], bd=0, highlightthickness=1, highlightbackground=C["line"],
-                     highlightcolor=C["accent"], show="•" if secret else "")
+        box = RoundEntry(parent, width=width * 9, height=34, font=self.font, fill=C["bot"],
+                         textvariable=var, show="•" if secret else "")
         var.trace_add("write", lambda *a: self._put(path, var.get().strip()))
-        return e
+        return box
 
     def _get(self, path):
         d = self.draft
@@ -134,7 +135,7 @@ class Settings:
         self._toggle(t("set_anim"), "animations")
         self._toggle(t("set_updates"), "auto_update")
         self._label(t("set_city"))
-        self._entry(self.body, ("city",), width=24).pack(anchor="w", ipady=4)
+        self._entry(self.body, ("city",), width=24).pack(anchor="w")
 
     def _tab_voice(self):
         name = self.draft.get("name", "Zukko")
@@ -231,9 +232,9 @@ class Settings:
             for i, (label, field, secret) in enumerate(rows):
                 tk.Label(grid, text=label, font=self.small, fg=C["muted"], bg=C["panel"], width=10, anchor="w").grid(row=i, column=0, sticky="w", pady=2)
                 e = self._entry(grid, ("ai", "providers", name, field), secret=secret, width=30)
-                e.grid(row=i, column=1, sticky="we", pady=2, ipady=3)
+                e.grid(row=i, column=1, sticky="w", pady=2)
                 if secret:
-                    FlatButton(grid, t("set_show"), lambda en=e: en.configure(show="" if en.cget("show") else "•"),
+                    FlatButton(grid, t("set_show"), lambda en=e.entry: en.configure(show="" if en.cget("show") else "•"),
                                kind="ghost", font=("Segoe UI", 9), padx=6, pady=0).grid(row=i, column=2)
 
     # --- save ---------------------------------------------------------------------------
