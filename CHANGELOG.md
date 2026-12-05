@@ -1,5 +1,11 @@
 # O'zgarishlar · Changelog
 
+## 0.9.0 — 2026-12-05 · HUD
+
+- 🛰 **JARVIS uslubidagi HUD** ekran burchaklarida: chap tepada `Z . U . K . K . O .`, tizim va rejim; o'ng tepada katta soat va sana; chap pastda "Tizim ko'rsatkichlari" (protsessor, xotira); o'ng pastda holatga qarab aylanadigan skaner halqasi. Mac'da ish stoli qatlamida (dasturlar orqasida, sichqonchaga xalaqit bermaydi)
+- ⚛️ **Arc-reactor shar:** tinch turganda segmentli halqa sekin aylanadi
+- ⚙️ Sozlamalar → Umumiy: "Ekran burchaklarida HUD" yoqish/o'chirish
+
 ## 0.8.0 — 2026-12-05 · Zukko OS
 
 - 🔐 **Accessibility ruxsati har safar so'ralmaydi.** Faqat Sozlamalar → Tugmalar'dagi "Ruxsat berish" tugmasi bilan, bir marta

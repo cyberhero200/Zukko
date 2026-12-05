@@ -221,6 +221,9 @@ class Orb:
         cv = self.canvas
         self._glass(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2, h / 2, "head")
         self.ring = cv.create_oval(0, 0, 0, 0, outline=C["accent"], width=2, state="hidden")
+        self.segments = [cv.create_arc(0, 0, 0, 0, start=0, extent=18, style="arc", width=2,
+                                       outline=C["accent"] if i % 3 else "#F5A524", state="hidden")
+                         for i in range(12)] if not wide else []
         self.arc = cv.create_arc(0, 0, 0, 0, start=0, extent=110, style="arc", outline=C["gold"], width=3, state="hidden")
         self.bar_items = []
         if wide:
@@ -370,10 +373,16 @@ class Orb:
         cx, cy, w, h = self.head
         state = self.state
         if state == "idle":
-            r = ORB / 2 + 6 + (math.sin(now * 1.6) * 2.5 if self.animate else 0)
-            cv.coords(self.ring, cx - r, cy - r, cx + r, cy + r)
+            # arc-reactor: a segmented ring slowly turning + a breathing inner glow
+            self.angle = (self.angle + (1.5 if self.animate else 0)) % 360
+            r = ORB / 2 + 8
+            for i, seg in enumerate(self.segments):
+                cv.coords(seg, cx - r, cy - r, cx + r, cy + r)
+                cv.itemconfigure(seg, start=self.angle + i * 30, state="normal")
             shade = 0.5 + 0.5 * math.sin(now * 1.6)
-            cv.itemconfigure(self.ring, state="normal", outline=_mix(C["user"], C["accent"], shade), width=2)
+            r2 = ORB / 2 + 3
+            cv.coords(self.ring, cx - r2, cy - r2, cx + r2, cy + r2)
+            cv.itemconfigure(self.ring, state="normal", outline=_mix(C["line"], C["accent"], shade), width=1)
         elif state == "thinking":
             r = ORB / 2 + 7
             self.angle = (self.angle + 12) % 360

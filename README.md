@@ -62,6 +62,7 @@ Zukko:  Afandi kalkulyator sotib olibdi...
 - 🗣 **Tabiiy o'zbek ovozi:** internet bo'lsa Sardor/Madina ovozi, internetsiz — oflayn ovoz.
 - ⌨️ **Global tugmalar:** `Ctrl+Alt+Z` gapirish, `Ctrl+Alt+X` yozish — istalgan dasturda. Sozlamalardan o'zgartiring.
 - 🤖 **ChatGPT, Claude, Gemini ulash:** "Claude'dan so'ra: ..." — vazifa bajarilgach Zukko xabar beradi.
+- 🛰 **HUD:** Jarvis'dek ekran burchaklarida soat, tizim holati va skaner halqasi.
 - 🖥 **Zukko OS paneli:** tizim holati, ruxsatlar, qizil TO'XTATISH, xotira va faollik jurnali. Batafsil: [ARCHITECTURE.md](ARCHITECTURE.md).
 - 🪶 **Yengil:** oyna oddiy tkinter'da, faqat 2 ta kutubxona. Oynasiz konsol rejimi ham bor.
 

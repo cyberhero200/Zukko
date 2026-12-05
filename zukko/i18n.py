@@ -269,6 +269,16 @@ UZ.update({
 })
 
 UZ.update({
+    "hud_metrics": "TIZIM KO'RSATKICHLARI", "hud_cpu": "PROTSESSOR", "hud_ram": "XOTIRA",
+    "hud_system": "TIZIM", "hud_online": "ONLAYN", "hud_mode": "REJIM",
+    "hud_mode_idle": "KUTISH", "hud_mode_listening": "TINGLASH", "hud_mode_thinking": "TAHLIL",
+    "hud_mode_speaking": "JAVOB", "hud_mode_text": "MATN",
+    "hud_state_idle": "TAYYOR", "hud_state_listening": "TINGLAYAPMAN", "hud_state_thinking": "TAHLIL QILYAPMAN",
+    "hud_state_speaking": "GAPIRYAPMAN",
+    "set_hud": "Ekran burchaklarida HUD",
+})
+
+UZ.update({
     "os_core": "Zukko yadrosi", "os_system": "Tizim", "os_permissions": "Ruxsatlar", "os_memory": "Xotira",
     "os_log": "Faollik jurnali", "os_cpu": "Protsessor", "os_ram": "Xotira", "os_disk": "Disk", "os_battery": "Batareya",
     "os_perm_files": "Fayllarni ko'rish", "os_perm_screen": "Ekranni tahlil", "os_perm_system": "Tizimni boshqarish",
@@ -432,6 +442,16 @@ EN.update({
     "set_save": "Save", "set_cancel": "Cancel", "set_saved": "Settings saved.",
     "st_hotkey": "Press {key} to talk",
     "orb_settings": "Settings",
+})
+
+EN.update({
+    "hud_metrics": "SYSTEM METRICS", "hud_cpu": "CPU LOAD", "hud_ram": "MEMORY",
+    "hud_system": "SYSTEM", "hud_online": "ONLINE", "hud_mode": "MODE",
+    "hud_mode_idle": "STANDBY", "hud_mode_listening": "LISTENING", "hud_mode_thinking": "ANALYSIS",
+    "hud_mode_speaking": "RESPONSE", "hud_mode_text": "TEXT",
+    "hud_state_idle": "READY", "hud_state_listening": "LISTENING", "hud_state_thinking": "SCANNING",
+    "hud_state_speaking": "SPEAKING",
+    "set_hud": "HUD in screen corners",
 })
 
 EN.update({

@@ -182,6 +182,9 @@ class App:
             self.add("bot", t("safe_mode"))
         if self.cfg.get("ui_mode", "orb") == "orb":
             self.start_orb()
+        self.hud = None
+        if self.cfg.get("hud", True):
+            self.start_hud()
         if not self.assistant.speaker.available:
             self.add("bot", t("ui_no_tts"))
         self._prepare_voice()
@@ -236,6 +239,22 @@ class App:
         elif visible:
             self.dash_holder.pack_forget()
         self.cfg["dashboard"] = bool(show)
+
+    def start_hud(self):
+        if getattr(self, "hud", None):
+            return
+        try:
+            from .hud import HUD
+            self.hud = HUD(self)
+        except Exception as e:
+            from .safety import log
+            log("HUD failed: %s" % e)
+            self.hud = None
+
+    def stop_hud(self):
+        if getattr(self, "hud", None):
+            self.hud.destroy()
+            self.hud = None
 
     def emergency_stop(self):
         self.assistant.stop_all()
@@ -329,6 +348,10 @@ class App:
         if self.orb:
             self.orb.animate = cfg.get("animations", True)
             self.orb._layout(force=True)
+        if cfg.get("hud", True):
+            self.start_hud()
+        else:
+            self.stop_hud()
         self.add("bot", t("set_saved"))
         if self.orb:
             self.orb.on_message("bot", t("set_saved"))
@@ -443,6 +466,7 @@ class App:
     def close(self):
         if getattr(self, "hotkeys", None):
             self.hotkeys.stop()
+        self.stop_hud()
         if self.orb:
             try:
                 self.orb.win.destroy()

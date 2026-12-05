@@ -133,6 +133,7 @@ class Settings:
         self._choice(t("set_language"), ("language",), list(LANGS.items()))
         self._choice(t("set_look"), ("ui_mode",), [("orb", t("set_look_orb")), ("window", t("set_look_window"))])
         self._choice(t("set_orb_pos"), ("orb_position",), [("top", t("set_top")), ("bottom", t("set_bottom"))])
+        self._toggle(t("set_hud"), "hud")
         self._toggle(t("set_anim"), "animations")
         self._toggle(t("set_updates"), "auto_update")
         self._label(t("set_city"))

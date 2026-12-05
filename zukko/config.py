@@ -38,7 +38,8 @@ DEFAULTS = {
     "onboarded": False,      # first-run welcome guide shown?
     "ui_mode": "orb",        # "orb" (floating glass orb) or "window" (classic chat window)
     "orb_position": "top",   # "top" (under the notch) or "bottom"
-    "animations": True,      # turn off for very old PCs / reduced motion
+    "animations": True,
+    "hud": True,             # JARVIS-style HUD in the screen corners      # turn off for very old PCs / reduced motion
     "auto_update": True,     # check GitHub for a new version on start (asks before installing)
     "skip_version": "",      # a version the user chose to skip
     # Spellings the speech model may produce when you say "Zukko".
