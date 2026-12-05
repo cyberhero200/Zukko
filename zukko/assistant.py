@@ -16,6 +16,7 @@ import time
 
 from .brain import Brain, Reply
 from .i18n import t
+from .hotkeys import pretty_hotkey
 from .listener import Listener, deps_ok, model_ready
 from .speaker import Speaker
 from .text import normalize
@@ -43,7 +44,7 @@ class Assistant:
     def start_listening(self) -> bool:
         if self.listener or not self.voice_possible:
             return False
-        self.listener = Listener(self.cfg, self.on_heard,
+        self.listener = Listener(self.cfg, self.on_heard, gate=self._gate,
                                  on_partial=lambda t: self.emit("partial", t),
                                  on_error=lambda e: self.emit("status", e))
         self.listener.start()
@@ -68,9 +69,17 @@ class Assistant:
                     return i
         return -1
 
+    def _gate(self) -> bool:
+        """Shortcut-only mode: audio is dropped unless the shortcut/orb click opened a window."""
+        return self.cfg.get("listen_mode", "wake") == "wake" or time.time() < self.awake_until
+
     def on_heard(self, text: str) -> None:
         words = normalize(text).split()
-        awake = time.time() < self.awake_until or not self.cfg.get("wake_word_enabled", True)
+        awake = time.time() < self.awake_until
+        if self.cfg.get("listen_mode", "wake") == "hotkey":
+            if awake:
+                self.handle(text)
+            return
         idx = self._find_wake(words)
         if idx >= 0:
             command = " ".join(words[:idx] + words[idx + 1:])
@@ -103,6 +112,9 @@ class Assistant:
         if reply.update:
             self.emit("check_update", "")
             return
+        if reply.settings:
+            self.emit("open_settings", "")
+            return
         if reply.silent:
             self.speaker.stop()
             return
@@ -129,8 +141,23 @@ class Assistant:
                 self.listener.paused = False
 
     def _notify(self, text: str) -> None:
+        """Something finished in the background (timer, AI task): show it and say it."""
         self.emit("bot", text)
-        self._say(text)
+        self._say(self._summary(text))
+
+    @staticmethod
+    def _summary(text: str) -> str:
+        """Long answers: read only the beginning aloud; the full text is on screen."""
+        import re
+        if len(text) <= 260:
+            return text
+        parts = re.split(r"(?<=[.!?])\s+", text.replace("\n", " "))
+        out = ""
+        for p in parts:
+            if len(out) + len(p) > 240:
+                break
+            out += p + " "
+        return (out.strip() or text[:220]) + " " + t("ai_full_in_chat")
 
     def state(self) -> str:
         """idle | listening | thinking | speaking  (for the orb)."""
@@ -149,8 +176,10 @@ class Assistant:
     def idle_status(self) -> str:
         if not self.listener:
             return t("st_type")
-        if self.cfg.get("wake_word_enabled", True):
+        if self.cfg.get("listen_mode", "wake") == "wake":
             return t("st_wake", name=self.cfg.get("name", "Zukko"))
+        if self.cfg.get("listen_mode") == "hotkey":
+            return t("st_hotkey", key=pretty_hotkey(self.cfg.get("hotkey_voice", "")))
         return t("st_listening")
 
     def shutdown(self) -> None:

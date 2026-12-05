@@ -1,0 +1,100 @@
+"""Global keyboard shortcuts that work in any app (via pynput).
+
+Format is pynput's: "<ctrl>+<alt>+z", "<cmd>+<shift>+space", "<f8>".
+macOS asks once for "Input Monitoring" (or Accessibility) permission.
+If pynput is missing or not allowed, the shortcuts still work inside Zukko's
+own windows.
+"""
+
+from __future__ import annotations
+
+import platform
+
+OS = platform.system()
+
+_NAMES = {
+    "ctrl": "Ctrl", "alt": "Alt" if OS != "Darwin" else "⌥", "shift": "Shift" if OS != "Darwin" else "⇧",
+    "cmd": "Cmd" if OS == "Darwin" else "Win", "space": "Space", "enter": "Enter", "tab": "Tab",
+}
+
+
+def pretty_hotkey(spec: str) -> str:
+    """"<ctrl>+<alt>+z" -> "Ctrl+Alt+Z" (or "Ctrl+⌥+Z" on Mac)."""
+    out = []
+    for part in (spec or "").split("+"):
+        p = part.strip().strip("<>")
+        if not p:
+            continue
+        out.append(_NAMES.get(p, p.upper() if len(p) == 1 else p.title()))
+    return "+".join(out)
+
+
+# Tk keysym -> pynput key name, for the shortcut recorder in Settings.
+_TK_TO_PYNPUT = {
+    "Control_L": "ctrl", "Control_R": "ctrl", "Alt_L": "alt", "Alt_R": "alt", "Option_L": "alt", "Option_R": "alt",
+    "Shift_L": "shift", "Shift_R": "shift", "Meta_L": "cmd", "Meta_R": "cmd", "Super_L": "cmd", "Super_R": "cmd",
+    "Command_L": "cmd", "Command_R": "cmd", "Win_L": "cmd", "Win_R": "cmd",
+}
+MODIFIERS = ("ctrl", "alt", "shift", "cmd")
+
+
+def from_tk_event(event, held: set):
+    """Build a pynput spec from a Tk KeyPress plus the modifiers being held. None while only modifiers."""
+    sym = event.keysym
+    if sym in _TK_TO_PYNPUT:
+        held.add(_TK_TO_PYNPUT[sym])
+        return None
+    key = sym.lower()
+    if key == "space" or (len(key) == 1 and key.isalnum()) or (key.startswith("f") and key[1:].isdigit()):
+        mods = [m for m in MODIFIERS if m in held]
+        if not mods and not key.startswith("f"):
+            return None  # a plain letter is not a good global shortcut
+        return "+".join(["<%s>" % m for m in mods] + ["<%s>" % key if len(key) > 1 else key])
+    return None
+
+
+class Hotkeys:
+    def __init__(self, cfg: dict, on_voice, on_type):
+        self.cfg = cfg
+        self.on_voice = on_voice
+        self.on_type = on_type
+        self.listener = None
+        self.error = None
+
+    def start(self) -> bool:
+        self.stop()
+        if not self.cfg.get("hotkeys_enabled", True):
+            return False
+        try:
+            from pynput import keyboard
+        except Exception as e:
+            self.error = "pynput: %s" % e
+            return False
+        mapping = {}
+        for key, cb in (("hotkey_voice", self.on_voice), ("hotkey_type", self.on_type)):
+            spec = (self.cfg.get(key) or "").strip()
+            if spec:
+                try:
+                    keyboard.HotKey.parse(spec)
+                    mapping[spec] = cb
+                except Exception:
+                    pass
+        if not mapping:
+            return False
+        try:
+            self.listener = keyboard.GlobalHotKeys(mapping)
+            self.listener.daemon = True
+            self.listener.start()
+            return True
+        except Exception as e:
+            self.error = str(e)
+            self.listener = None
+            return False
+
+    def stop(self) -> None:
+        if self.listener:
+            try:
+                self.listener.stop()
+            except Exception:
+                pass
+            self.listener = None

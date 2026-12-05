@@ -1,15 +1,11 @@
-"""Optional AI brain for anything the built-in commands don't cover.
+"""AI connections: ChatGPT, Claude, Gemini, local Ollama, or any OpenAI-compatible API.
 
-Off by default — Zukko works fully without it. Pick one in
-~/.zukko/config.json -> "ai":
+Zukko works fully without any of them. When connected (Settings → AI):
+  * the "brain" provider understands requests the built-in commands miss
+  * "Claude'dan so'ra: ..." / "ask ChatGPT ..." sends a task to that AI in the
+    background, and Zukko tells you when the answer is ready
 
-  "provider": "ollama"     local and free, needs a stronger PC (4+ GB RAM)
-                           install https://ollama.com, run: ollama pull qwen2.5:3b
-  "provider": "openai"     any OpenAI-compatible cloud API (OpenAI, Groq,
-                           OpenRouter, ...): set "url", "model", "api_key"
-  "provider": "anthropic"  Claude: set "model" and "api_key"
-
-Only plain stdlib HTTP is used, no extra packages.
+Only plain stdlib HTTP is used, no extra packages. Keys stay in ~/.zukko/config.json.
 """
 
 from __future__ import annotations
@@ -20,6 +16,15 @@ import urllib.request
 from .i18n import lang
 from .net import urlopen
 
+PROVIDERS = {
+    # name: (display name, kind, default url, default model)
+    "chatgpt": ("ChatGPT", "openai", "https://api.openai.com/v1", "gpt-4o-mini"),
+    "claude": ("Claude", "anthropic", "https://api.anthropic.com/v1", "claude-haiku-5-5"),
+    "gemini": ("Gemini", "gemini", "https://generativelanguage.googleapis.com/v1beta", "gemini-2.5-flash"),
+    "ollama": ("Ollama", "ollama", "http://localhost:11434", "qwen2.5:3b"),
+    "custom": ("AI", "openai", "", ""),  # OpenRouter, Groq, DeepSeek, LM Studio...
+}
+
 SYSTEM = {
     "uz": ("Sen {name} — kompyuter yordamchisisan. Har doim o'zbek tilida, lotin yozuvida javob ber. "
            "Javoblaring qisqa (1-3 gap), aniq, do'stona va biroz hazil aralash bo'lsin. "
@@ -28,6 +33,10 @@ SYSTEM = {
            "with a touch of humour. No markdown, lists or emoji: your answer is read aloud."),
 }
 
+TASK_SYSTEM = {
+    "uz": "Foydalanuvchi vazifasini to'liq va sifatli bajar. Agar so'ralmagan bo'lsa, o'zbek tilida (lotin) javob ber.",
+    "en": "Complete the user's task fully and well. Answer in English unless asked otherwise.",
+}
 
 ROUTER = """You turn a user's request (Uzbek, English or Russian, maybe misheard by speech recognition)
 into ONE command for a desktop assistant, or answer it.
@@ -48,27 +57,118 @@ ALLOWED = {"time", "date", "joke", "screenshot", "lock", "battery", "recent_file
            "open_folder", "find_file", "calc", "shutdown", "restart"}
 
 
+def migrate(cfg: dict) -> None:
+    """Turn the old single-provider "ai" config into the multi-provider one."""
+    ai = cfg.setdefault("ai", {})
+    old = ai.pop("provider", None)
+    providers = ai.setdefault("providers", {})
+    for name, (_, _, url, model) in PROVIDERS.items():
+        p = providers.setdefault(name, {})
+        p.setdefault("api_key", "")
+        p.setdefault("model", model)
+        p.setdefault("url", url)
+    if old and old != "none":
+        name = {"openai": "chatgpt", "anthropic": "claude"}.get(old, old)
+        if name in providers:
+            for k in ("api_key", "model", "url"):
+                if ai.get(k):
+                    providers[name][k] = ai[k]
+            ai["brain"] = name
+    for k in ("api_key", "model", "url"):
+        ai.pop(k, None)
+    ai.setdefault("brain", "none")
+
+
+def display_name(name: str) -> str:
+    return PROVIDERS.get(name, (name.title(),))[0]
+
+
 class AI:
     def __init__(self, cfg: dict):
         self.cfg = cfg
         self.history = []
+        migrate(cfg)
+
+    # --- configuration -------------------------------------------------------------
+    def provider_conf(self, name: str) -> dict:
+        return (self.cfg.get("ai", {}).get("providers", {}) or {}).get(name, {})
+
+    def configured(self, name: str) -> bool:
+        if name not in PROVIDERS:
+            return False
+        c = self.provider_conf(name)
+        kind = PROVIDERS[name][1]
+        if kind == "ollama":
+            return bool(c.get("model"))
+        if name == "custom":
+            return bool(c.get("url") and c.get("model"))
+        return bool(c.get("api_key"))
 
     @property
-    def conf(self) -> dict:
-        return self.cfg.get("ai") or {}
+    def brain(self) -> str:
+        return self.cfg.get("ai", {}).get("brain", "none")
 
     @property
     def enabled(self) -> bool:
-        return self.conf.get("provider", "none") not in ("", "none", None)
+        return self.configured(self.brain)
 
-    def _post(self, url: str, body: dict, headers: dict) -> dict:
+    # --- low level -------------------------------------------------------------------
+    def _post(self, url: str, body: dict, headers: dict, timeout: int) -> dict:
         headers = dict(headers, **{"Content-Type": "application/json"})
         req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), headers=headers)
-        with urlopen(req, timeout=int(self.conf.get("timeout", 60))) as r:
+        with urlopen(req, timeout=timeout) as r:
             return json.loads(r.read().decode("utf-8"))
 
+    def complete(self, name: str, messages, system: str, max_tokens: int = 400, timeout: int = 60) -> str:
+        """One chat completion from provider `name`. Raises on errors."""
+        _, kind, default_url, default_model = PROVIDERS[name]
+        c = self.provider_conf(name)
+        url = (c.get("url") or default_url).rstrip("/")
+        model = c.get("model") or default_model
+        key = c.get("api_key", "")
+        if kind == "ollama":
+            data = self._post(url + "/api/chat", {"model": model, "stream": False,
+                                                  "messages": [{"role": "system", "content": system}] + messages}, {}, timeout)
+            return data["message"]["content"].strip()
+        if kind == "openai":
+            data = self._post(url + "/chat/completions",
+                              {"model": model, "max_tokens": max_tokens,
+                               "messages": [{"role": "system", "content": system}] + messages},
+                              {"Authorization": "Bearer " + key}, timeout)
+            return data["choices"][0]["message"]["content"].strip()
+        if kind == "anthropic":
+            data = self._post(url + "/messages", {"model": model, "max_tokens": max_tokens, "system": system,
+                                                  "messages": messages},
+                              {"x-api-key": key, "anthropic-version": "2023-06-01"}, timeout)
+            return "".join(b.get("text", "") for b in data.get("content", [])).strip()
+        if kind == "gemini":
+            contents = [{"role": "model" if m["role"] == "assistant" else "user", "parts": [{"text": m["content"]}]}
+                        for m in messages]
+            data = self._post("%s/models/%s:generateContent?key=%s" % (url, model, key),
+                              {"contents": contents, "systemInstruction": {"parts": [{"text": system}]},
+                               "generationConfig": {"maxOutputTokens": max_tokens}}, {}, timeout)
+            parts = data["candidates"][0]["content"].get("parts", [])
+            return "".join(p.get("text", "") for p in parts).strip()
+        raise ValueError("unknown provider")
+
+    # --- brain ----------------------------------------------------------------------------
+    def ask(self, text: str, system_override=None):
+        """Short conversational answer from the brain provider (keeps a little history)."""
+        if not self.enabled:
+            return None
+        system = system_override or SYSTEM[lang()].format(name=self.cfg.get("name", "Zukko"))
+        self.history = (self.history + [{"role": "user", "content": text}])[-10:]
+        try:
+            answer = self.complete(self.brain, self.history, system, max_tokens=300)
+        except Exception:
+            self.history.pop()
+            return None
+        if answer:
+            self.history.append({"role": "assistant", "content": answer})
+        return answer or None
+
     def route(self, text: str):
-        """Ask the AI to map a request to a command. Returns ("intent", name, args) or ("answer", text) or None."""
+        """Map a request to a command. Returns ("intent", name, args) or ("answer", text) or None."""
         language = "Uzbek (Latin script)" if lang() == "uz" else "English"
         saved = self.history
         self.history = []
@@ -89,35 +189,8 @@ class AI:
             return ("answer", str(data["answer"]))
         return None
 
-    def ask(self, text: str, system_override=None):
-        c = self.conf
-        provider = c.get("provider")
-        system = system_override or SYSTEM[lang()].format(name=self.cfg.get("name", "Zukko"))
-        self.history = (self.history + [{"role": "user", "content": text}])[-10:]
-        try:
-            if provider == "ollama":
-                data = self._post(c.get("url", "http://localhost:11434").rstrip("/") + "/api/chat",
-                                  {"model": c.get("model", "qwen2.5:3b"), "stream": False,
-                                   "messages": [{"role": "system", "content": system}] + self.history}, {})
-                answer = data["message"]["content"]
-            elif provider == "openai":
-                data = self._post(c.get("url", "https://api.openai.com/v1").rstrip("/") + "/chat/completions",
-                                  {"model": c.get("model", "gpt-4o-mini"),
-                                   "messages": [{"role": "system", "content": system}] + self.history},
-                                  {"Authorization": "Bearer " + c.get("api_key", "")})
-                answer = data["choices"][0]["message"]["content"]
-            elif provider == "anthropic":
-                data = self._post(c.get("url", "https://api.anthropic.com/v1").rstrip("/") + "/messages",
-                                  {"model": c.get("model", "claude-haiku-5-5"), "max_tokens": 300,
-                                   "system": system, "messages": self.history},
-                                  {"x-api-key": c.get("api_key", ""), "anthropic-version": "2023-06-01"})
-                answer = "".join(b.get("text", "") for b in data.get("content", []))
-            else:
-                return None
-        except Exception:
-            self.history.pop()
-            return None
-        answer = (answer or "").strip()
-        if answer:
-            self.history.append({"role": "assistant", "content": answer})
-        return answer or None
+    # --- delegated tasks ----------------------------------------------------------------
+    def run_task(self, name: str, task: str) -> str:
+        """A full answer for a delegated task (longer, no history). Raises on errors."""
+        return self.complete(name, [{"role": "user", "content": task}], TASK_SYSTEM[lang()],
+                             max_tokens=1500, timeout=180)

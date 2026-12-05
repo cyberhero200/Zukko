@@ -242,6 +242,40 @@ def t(key: str, **kw) -> str:
 # First-run welcome guide
 # ---------------------------------------------------------------------------
 UZ.update({
+    "set_title": "Sozlamalar",
+    "set_tab_general": "Umumiy", "set_tab_voice": "Ovoz", "set_tab_keys": "Tugmalar", "set_tab_ai": "AI",
+    "set_language": "Til", "set_look": "Ko'rinish", "set_look_orb": "Shar (Orb)", "set_look_window": "Oyna",
+    "set_orb_pos": "Shar joyi", "set_top": "Tepada", "set_bottom": "Pastda",
+    "set_anim": "Animatsiyalar", "set_updates": "Yangilanishlarni tekshirish", "set_city": "Shahar (ob-havo uchun)",
+    "set_name": "Yordamchi ismi", "set_on": "Yoqilgan", "set_off": "O'chirilgan",
+    "set_listen": "Qachon tinglasin", "set_listen_wake": "\"Zukko\" deganda", "set_listen_hotkey": "Faqat tugma bilan",
+    "set_listen_hint": "Zukko boshqa gaplarni hech qayerga yubormaydi va saqlamaydi.",
+    "set_speak": "Ovozli javob", "set_engine": "Ovoz sifati", "set_engine_auto": "Tabiiy (internet) + oflayn",
+    "set_engine_espeak": "Faqat oflayn", "set_gender": "Ovoz", "set_male": "Sardor", "set_female": "Madina",
+    "set_speed": "Tezlik", "set_slow": "Sekin", "set_normal": "O'rtacha", "set_fast": "Tez",
+    "set_test_voice": "Ovozni sinash",
+    "set_hotkeys": "Har qanday dasturda ishlaydigan tugmalar", "set_hk_voice": "Ovoz rejimi", "set_hk_type": "Yozish rejimi",
+    "set_hk_record": "Tugmalarni bosing...", "set_hk_reset": "Asl holiga qaytarish",
+    "set_hk_hint_mac": "Mac birinchi marta \"Input Monitoring\" ruxsatini so'raydi: System Settings → Privacy & Security.",
+    "set_hk_hint": "Ustiga bosing va yangi tugmalar birikmasini bosing.",
+    "set_brain": "Asosiy miya (tushunishga yordam beradi)", "set_none": "Yo'q", "set_other": "Boshqa",
+    "set_key": "API kalit", "set_model": "Model", "set_url": "Manzil (URL)", "set_get_key": "Kalit olish",
+    "set_show": "Ko'rsatish", "set_ai_hint": "Ulangan AI'larga vazifa bering: \"Claude'dan so'ra: ...\". Kalitlar faqat shu kompyuterda saqlanadi.",
+    "set_save": "Saqlash", "set_cancel": "Bekor qilish", "set_saved": "Sozlamalar saqlandi.",
+    "st_hotkey": "Gapirish uchun {key}",
+    "orb_settings": "Sozlamalar",
+})
+
+UZ.update({
+    "ai_started": "Yaxshi, {p}ga topshirdim. Tayyor bo'lganda aytaman.",
+    "ai_done": "{p} javob berdi:",
+    "ai_failed": "{p} bilan bog'lanib bo'lmadi: {e}",
+    "ai_not_set": "{p} hali ulanmagan. Sozlamalar → AI bo'limida kalitni kiriting.",
+    "ai_ask_what": "{p}dan nimani so'ray?",
+    "ai_full_in_chat": "To'liq javob chatda.",
+})
+
+UZ.update({
     "inst_ask": "Zukko hozir disk obrazidan ochildi.\nApplications papkasiga o'rnatib, disk obrazini o'zim chiqarib (eject), yuklangan faylni Bin'ga tashlab qo'yaymi?",
 })
 
@@ -318,6 +352,40 @@ UZ.update({
     "ob_howto_examples": ["Soat necha?", "YouTube'ni och", "Besh daqiqaga taymer qo'y", "Referat faylini top", "Latifa ayt"],
     "ob_done_title": "Hammasi tayyor!",
     "ob_done_text": "Zukko sizning xizmatingizda.\nYoqqan bo'lsa, GitHub'da ⭐ bosib qo'ying!",
+})
+
+EN.update({
+    "set_title": "Settings",
+    "set_tab_general": "General", "set_tab_voice": "Voice", "set_tab_keys": "Shortcuts", "set_tab_ai": "AI",
+    "set_language": "Language", "set_look": "Look", "set_look_orb": "Orb", "set_look_window": "Window",
+    "set_orb_pos": "Orb position", "set_top": "Top", "set_bottom": "Bottom",
+    "set_anim": "Animations", "set_updates": "Check for updates", "set_city": "City (for weather)",
+    "set_name": "Assistant name", "set_on": "On", "set_off": "Off",
+    "set_listen": "When to listen", "set_listen_wake": "When I say \"Zukko\"", "set_listen_hotkey": "Only with the shortcut",
+    "set_listen_hint": "Zukko never sends or stores anything else it hears.",
+    "set_speak": "Voice replies", "set_engine": "Voice quality", "set_engine_auto": "Natural (online) + offline",
+    "set_engine_espeak": "Offline only", "set_gender": "Voice", "set_male": "Male", "set_female": "Female",
+    "set_speed": "Speed", "set_slow": "Slow", "set_normal": "Normal", "set_fast": "Fast",
+    "set_test_voice": "Test voice",
+    "set_hotkeys": "Shortcuts that work in any app", "set_hk_voice": "Voice mode", "set_hk_type": "Type mode",
+    "set_hk_record": "Press keys...", "set_hk_reset": "Reset to defaults",
+    "set_hk_hint_mac": "On Mac, allow \"Input Monitoring\" once: System Settings → Privacy & Security.",
+    "set_hk_hint": "Click a shortcut, then press the new key combination.",
+    "set_brain": "Main brain (helps understanding)", "set_none": "None", "set_other": "Other",
+    "set_key": "API key", "set_model": "Model", "set_url": "URL", "set_get_key": "Get a key",
+    "set_show": "Show", "set_ai_hint": "Give tasks to connected AIs: \"Ask Claude ...\". Keys stay on this computer.",
+    "set_save": "Save", "set_cancel": "Cancel", "set_saved": "Settings saved.",
+    "st_hotkey": "Press {key} to talk",
+    "orb_settings": "Settings",
+})
+
+EN.update({
+    "ai_started": "Okay, I've handed it to {p}. I'll tell you when it's ready.",
+    "ai_done": "{p} answered:",
+    "ai_failed": "Couldn't reach {p}: {e}",
+    "ai_not_set": "{p} isn't connected yet. Add its key in Settings → AI.",
+    "ai_ask_what": "What should I ask {p}?",
+    "ai_full_in_chat": "The full answer is in the chat.",
 })
 
 EN.update({

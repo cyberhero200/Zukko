@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from . import NAME, intents
 from .i18n import t
 from .llm import AI
-from .skills import Skills
+from .skills import Skills, notify_os
 
 
 @dataclass
@@ -17,6 +17,7 @@ class Reply:
     sleep: bool = False     # stop listening until the wake word / button
     silent: bool = False    # do not speak (e.g. "stop")
     update: bool = False    # UI should check for updates
+    settings: bool = False  # UI should open the settings window
 
 
 # Intents whose skill takes no arguments.
@@ -53,6 +54,28 @@ class Brain:
             elif routed and routed[0] == "answer":
                 return Reply(routed[1])
         return self._run(it)
+
+    def _delegate(self, name: str, task: str) -> Reply:
+        """Send a task to ChatGPT / Claude / Gemini / Ollama in the background; announce when done."""
+        import threading
+        from .llm import display_name
+        title = display_name(name)
+        if not self.ai.configured(name):
+            return Reply(t("ai_not_set", p=title))
+        if not task:
+            return Reply(t("ai_ask_what", p=title))
+
+        def work():
+            try:
+                answer = self.ai.run_task(name, task)
+                msg = t("ai_done", p=title) + "\n" + answer
+            except Exception as e:
+                msg = t("ai_failed", p=title, e=str(e)[:120])
+            notify_os(self.name, t("ai_done", p=title) if "\n" in msg else msg)
+            self.skills.notify(msg)
+
+        threading.Thread(target=work, daemon=True).start()
+        return Reply(t("ai_started", p=title))
 
     def _run(self, it) -> Reply:
         s, n, a = self.skills, it.name, it.args
@@ -99,6 +122,10 @@ class Brain:
             return Reply(s.open_folder(a["folder"]))
         if n == "check_update":
             return Reply("", update=True)
+        if n == "open_settings":
+            return Reply("", settings=True)
+        if n == "delegate":
+            return self._delegate(a.get("provider", ""), a.get("task", ""))
         if n == "find_file":
             return Reply(s.find_file(a.get("query", "")))
 

@@ -8,3 +8,5 @@ pillow>=9.0
 certifi
 # Natural Uzbek voice when online (Sardor / Madina). Optional: falls back to espeak-ng
 edge-tts>=6.1
+# Global shortcuts (voice / type mode from any app)
+pynput>=1.7.6

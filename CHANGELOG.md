@@ -1,5 +1,13 @@
 # O'zgarishlar · Changelog
 
+## 0.5.0 — 2026-12-05
+
+- 👂 **Doim eshitib turmaydi:** faqat "Zukko" deganingizdan keyingi gapni oladi. Yoki "Faqat tugma bilan" rejimi — tugmani bosmaguningizcha hech narsa qabul qilinmaydi
+- ⌨️ **Global tugmalar** (istalgan dasturda ishlaydi): `Ctrl+Alt+Z` — ovoz rejimi, `Ctrl+Alt+X` — yozish rejimi. Sozlamalardan o'zingizga moslab o'zgartiring (tugmalarni bosib yozib olinadi)
+- 🤖 **ChatGPT, Claude, Gemini, Ollama va boshqalar** (OpenRouter, Groq, DeepSeek...): "Claude'dan so'ra: ...", "ChatGPT'ga ayt ...", "ask Gemini to ..." — vazifa orqa fonda bajariladi, tayyor bo'lganda Zukko aytadi va bildirishnoma chiqaradi
+- ⚙️ **Sozlamalar oynasi:** til, ko'rinish (shar/oyna), shar joyi, animatsiya, yangilanish, shahar, tinglash rejimi, ovoz sifati, Sardor/Madina, tezlik, tugmalar, AI kalitlari va modellari. Mac'da ⌘, bilan ham ochiladi
+- 🗣 "Sozlamalarni och" buyrug'i
+
 ## 0.4.0 — 2026-12-05
 
 - 🔮 **Zukko Orb:** tepada (notch tagida) yoki pastda kichkina shisha shar. Tinch turganda "nafas oladi", tinglaganda ovozingizga qarab to'lqinlanadi, o'ylaganda oltin halqa aylanadi, gapirganda to'lqinlar jonlanadi

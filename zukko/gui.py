@@ -34,6 +34,11 @@ class App:
         self.assistant = Assistant(cfg, lambda kind, text: self.events.put((kind, text)))
         self._retranslate()
         self.root.protocol("WM_DELETE_WINDOW", self.on_window_close)
+        try:  # macOS: Zukko menu → Settings… (⌘,) and Quit
+            self.root.createcommand("tk::mac::ShowPreferences", self.open_settings)
+            self.root.createcommand("tk::mac::Quit", self.close)
+        except tk.TclError:
+            pass
         self.root.after(50, self._pump)
         self.root.after(300, self._startup)
 
@@ -81,6 +86,8 @@ class App:
         lang_menu.pack(anchor="e", pady=(4, 0))
         self.orb_btn = FlatButton(right, "", lambda: self.to_orb(), kind="ghost", font=("Segoe UI", 9, "bold"), padx=4, pady=2)
         self.orb_btn.pack(anchor="e", pady=(4, 0))
+        self.settings_btn = FlatButton(right, "", lambda: self.open_settings(), kind="ghost", font=("Segoe UI", 9, "bold"), padx=4, pady=2)
+        self.settings_btn.pack(anchor="e")
 
         body = tk.Frame(self.root, bg=C["bg"])
         self.chat = tk.Text(body, bg=C["bg"], fg=C["text"], font=FONT, wrap="word", bd=0,
@@ -102,7 +109,7 @@ class App:
 
         foot = tk.Frame(self.root, bg=C["bg"], padx=10, pady=4)
         foot.pack(side="bottom", fill="x")
-        self.wake_var = tk.BooleanVar(value=self.cfg.get("wake_word_enabled", True))
+        self.wake_var = tk.BooleanVar(value=self.cfg.get("listen_mode", "wake") == "wake")
         self.wake_check = self._check(foot, self.wake_var, self.on_wake_toggle)
         self.wake_check.pack(side="left")
         self.voice_var = tk.BooleanVar(value=self.cfg.get("speak", True))
@@ -135,6 +142,7 @@ class App:
         self.wake_check.configure(text=t("ui_wake", name=self.name))
         self.voice_check.configure(text=t("ui_voice"))
         self.orb_btn.configure(text="◦ " + t("ui_to_orb"))
+        self.settings_btn.configure(text="⚙ " + t("orb_settings"))
         self.status.configure(text=self.assistant.idle_status())
 
     # --- Chat -------------------------------------------------------------------
@@ -163,6 +171,24 @@ class App:
                         self.orb.on_partial(text)
                 elif kind == "status":
                     self.status.configure(text=text)
+                elif kind == "open_settings":
+                    self.open_settings()
+                elif kind == "hotkey_voice":
+                    self._activate()
+                    if self.assistant.listener:
+                        self.assistant.wake()
+                        if self.orb:
+                            self.orb._layout(force=True)
+                    elif self.orb:
+                        self.orb.open_card()
+                    else:
+                        self.show_window()
+                elif kind == "hotkey_type":
+                    self._activate()
+                    if self.orb and not self.root.winfo_viewable():
+                        self.orb.open_card()
+                    else:
+                        self.show_window()
                 elif kind == "check_update":
                     self.check_updates(manual=True)
                 elif kind == "update_found":
@@ -183,6 +209,7 @@ class App:
         self._prepare_voice()
         if self.cfg.get("auto_update", True):
             self.root.after(4000, self.check_updates)
+        self.start_hotkeys()
 
     def _prepare_voice(self):
         if not deps_ok():
@@ -207,6 +234,58 @@ class App:
         except Exception as e:
             self.events.put(("bot", t("ui_model_fail", e=e)))
             self.events.put(("status", t("ui_text_mode")))
+
+    # --- Shortcuts & settings -------------------------------------------------------
+    def start_hotkeys(self):
+        from .hotkeys import Hotkeys
+        if getattr(self, "hotkeys", None):
+            self.hotkeys.stop()
+        self.hotkeys = Hotkeys(self.cfg, lambda: self.events.put(("hotkey_voice", "")),
+                               lambda: self.events.put(("hotkey_type", "")))
+        self.hotkeys.start()
+
+    def _activate(self):
+        """Bring Zukko to the front so the type box gets the keyboard (macOS needs this)."""
+        import platform
+        import subprocess
+        import sys
+        if platform.system() == "Darwin" and getattr(sys, "frozen", False):
+            subprocess.Popen(["open", "-b", "uz.zukko.app"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            self.root.focus_force()
+        except tk.TclError:
+            pass
+
+    def open_settings(self):
+        from .settings import Settings
+        if getattr(self, "_settings", None) and self._settings.win.winfo_exists():
+            self._settings.win.lift()
+            return
+        self._activate()
+        self._settings = Settings(self)
+
+    def apply_settings(self, old: dict):
+        cfg = self.cfg
+        self._retranslate()
+        self.wake_var.set(cfg.get("listen_mode", "wake") == "wake")
+        self.voice_var.set(cfg.get("speak", True))
+        self.lang_var.set(LANGS.get(cfg.get("language", "uz"), LANGS["uz"]))
+        self.start_hotkeys()
+        if cfg.get("language") != old.get("language") and self.assistant.listener:
+            self.assistant.stop_listening()
+            self._prepare_voice()
+        if cfg.get("ui_mode") == "orb" and not self.orb:
+            self.start_orb()
+        elif cfg.get("ui_mode") == "window" and self.orb:
+            self.orb.win.destroy()
+            self.orb = None
+            self.show_window()
+        if self.orb:
+            self.orb.animate = cfg.get("animations", True)
+            self.orb._layout(force=True)
+        self.add("bot", t("set_saved"))
+        if self.orb:
+            self.orb.on_message("bot", t("set_saved"))
 
     # --- Orb ---------------------------------------------------------------------
     def start_orb(self):
@@ -305,7 +384,7 @@ class App:
             self._prepare_voice()
 
     def on_wake_toggle(self):
-        self.cfg["wake_word_enabled"] = self.wake_var.get()
+        self.cfg["listen_mode"] = "wake" if self.wake_var.get() else "hotkey"
         config.save(self.cfg)
         self.status.configure(text=self.assistant.idle_status())
 
@@ -316,6 +395,8 @@ class App:
             self.assistant.speaker.stop()
 
     def close(self):
+        if getattr(self, "hotkeys", None):
+            self.hotkeys.stop()
         if self.orb:
             try:
                 self.orb.win.destroy()

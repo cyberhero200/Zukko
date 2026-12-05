@@ -58,13 +58,14 @@ def download_model(progress=None, cfg=None) -> None:
 class Listener:
     """Background thread that turns microphone audio into text."""
 
-    def __init__(self, cfg: dict, on_text, on_partial=None, on_error=None):
+    def __init__(self, cfg: dict, on_text, on_partial=None, on_error=None, gate=None):
         self.cfg = cfg
         self.on_text = on_text
         self.on_partial = on_partial or (lambda t: None)
         self.on_error = on_error or (lambda e: None)
         self.paused = False     # True while Zukko is talking (so it won't hear itself)
         self.level = 0.0        # 0..1 microphone loudness, for the orb animation
+        self.gate = gate or (lambda: True)  # False = drop audio (shortcut-only mode while not awake)
         self._stop = threading.Event()
         self._thread = None
 
@@ -96,7 +97,7 @@ class Listener:
                 self.level = min(1.0, peak / 12000.0)
             except Exception:
                 pass
-            if not self.paused:
+            if not self.paused and self.gate():
                 try:
                     audio.put_nowait(bytes(indata))
                 except queue.Full:
@@ -107,7 +108,7 @@ class Listener:
                                    channels=1, callback=callback):
                 was_paused = False
                 while not self._stop.is_set():
-                    if self.paused:
+                    if self.paused or not self.gate():
                         was_paused = True
                         self._stop.wait(0.1)
                         continue

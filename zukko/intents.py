@@ -137,9 +137,37 @@ def _aliases(t: str) -> str:
     return t
 
 
+_AI_NAMES = [
+    ("chatgpt", r"chat ?gpt|chatgpt|chatjpt|chat jipiti|gpt|jipiti"),
+    ("claude", r"claude|klod|klaud|kloud|clod"),
+    ("gemini", r"gemini|jemini|djemini|gemeni"),
+    ("ollama", r"ollama|olama"),
+]
+
+
+def _parse_delegate(t: str):
+    """'Claude'dan so'ra: ...', 'ChatGPT'ga ayt ...', 'ask Gemini to ...'."""
+    for key, names in _AI_NAMES:
+        m = re.search(r"\b(" + names + r")(dan|ga|ka|ni|da)?\b", t)
+        if not m:
+            continue
+        verb = r"\b(sora|soragin|sorab ber|sorang|soroq|ayt|aytib ber|yozdir|qildir|ber|topshir|ask|tell|have)\w*"
+        if not (_has(verb, t) or _has(r"^(ask|tell)\b", t)):
+            continue
+        rest = (t[:m.start()] + " " + t[m.end():])
+        task = _remove([verb, r"\b(to|please|iltimos|ni|menga|uchun)\b"], rest)
+        return Intent("delegate", {"provider": key, "task": task})
+    return None
+
+
 def _parse_uz(t: str):
     t = _aliases(t)
     words = t.split()
+    d = _parse_delegate(t)
+    if d:
+        return d
+    if _has(r"\b(sozlamalar|sozlamalarni|nastroyk|settings|parametr)\w*", t) and _has(r"\b(och|ochib|open|kor)\w*", t) and not _has(r"\bkompyuter|tizim", t):
+        return Intent("open_settings")
     if _has(r"\b(musiqa|qoshiq|muzika)\w* (qoy|qoyib|eshittir|yoq)\w*", t) and not _has(r"\byoutube|yutub", t):
         q = _remove([r"\b(musiqa|qoshiq|muzika)\w*", r"\b(qoy|qoyib|ber|eshittir|yoq)\w*"], t)
         return Intent("youtube", {"query": (q + " qoshiqlari").strip() if q else "ozbek qoshiqlari"})
@@ -306,6 +334,8 @@ _EN_FOLDERS = {"documents": "documents", "docs": "documents", "downloads": "down
 def _parse_en(t: str):
     t = t.replace("task manager", "taskmanager").replace("you tube", "youtube")
     words = t.split()
+    if _has(r"\b(zukko|app|assistant) settings\b|\bopen settings\b|\bpreferences\b", t):
+        return Intent("open_settings")
     if _has(r"\b(bye|goodbye|good bye|quit|exit|close the app)\b", t):
         return Intent("exit")
     if t in ("stop", "shut up", "be quiet", "silence", "enough"):
@@ -447,6 +477,12 @@ def parse(raw: str) -> Intent:
     if not t:
         return Intent("empty")
     first = _parse_uz(t) or _parse_en(t)
+    if first and first.name == "delegate":
+        clean = re.sub(r"(?i)^\s*(ask|tell|have)?\s*[\w ]*?(chat ?gpt|claude|gemini|ollama|klod|jemini)[\w'ʻ’`]*\s*"
+                       r"(so[\'ʻ’`]?ra\w*|ayt\w*|to)?\s*[:,\-–]?\s*", "", raw).strip()
+        if clean and clean != raw.strip():
+            first.args["task"] = clean
+        return first
     if first and first.name != "open_unknown":
         return first
     fixed = _correct(t)

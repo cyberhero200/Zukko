@@ -60,6 +60,8 @@ Zukko:  Afandi kalkulyator sotib olibdi...
 - 🧠 **Ixtiyoriy AI miya:** xohlasangiz, lokal (Ollama) yoki bulutli AI (OpenAI-ga mos API, Claude) ulab, istalgan savolga javob oling.
 - 🔮 **Zukko Orb:** Jarvis'dek tepada (notch tagida) suzib turuvchi shisha shar — ovozingizga qarab jonlanadi, javobni kichkina kartochkada ko'rsatadi.
 - 🗣 **Tabiiy o'zbek ovozi:** internet bo'lsa Sardor/Madina ovozi, internetsiz — oflayn ovoz.
+- ⌨️ **Global tugmalar:** `Ctrl+Alt+Z` gapirish, `Ctrl+Alt+X` yozish — istalgan dasturda. Sozlamalardan o'zgartiring.
+- 🤖 **ChatGPT, Claude, Gemini ulash:** "Claude'dan so'ra: ..." — vazifa bajarilgach Zukko xabar beradi.
 - 🪶 **Yengil:** oyna oddiy tkinter'da, faqat 2 ta kutubxona. Oynasiz konsol rejimi ham bor.
 
 <p align="center"><img src="branding/screenshot.png" alt="Zukko oynasi" width="360"></p>
@@ -126,6 +128,8 @@ Modelni boshqa kompyuterda <a href="https://alphacephei.com/vosk/models/vosk-mod
 | *Besh karra uch necha bo'ladi?* | Hisoblaydi |
 | *Latifa ayt* · *Tanga tashla* · *Zar tashla* | Kayfiyat ko'taradi |
 | *Yordam* | Hamma imkoniyatlarni aytadi |
+| *Claude'dan so'ra: referat rejasini yoz* | Vazifani AI'ga beradi, tayyor bo'lganda aytadi |
+| *Sozlamalarni och* | Sozlamalar oynasi |
 | *Uxla* · *Xayr* | Tinglashni to'xtatadi · dasturni yopadi |
 
 ⌨️ **● Gapiring** tugmasi yoki `Ctrl + Space` — "Zukko" demasdan buyruq berish. Yozib ham buyruq berish mumkin.
@@ -208,6 +212,7 @@ def coffee(self):
 - [x] English tili, fayl qidirish, xatolarni tuzatish, ixtiyoriy AI miya
 - [x] Ilova ichida bir tugmada yangilash
 - [x] Zukko Orb, tabiiy ovoz, bir tugmada o'rnatish
+- [x] Global tugmalar, ChatGPT/Claude/Gemini ulash, sozlamalar oynasi
 - [ ] 📱 Android ilovasi
 - [ ] To'liq oflayn tabiiy o'zbek ovozi (yengil neyron TTS)
 - [ ] Ilova ichida sozlamalar oynasi

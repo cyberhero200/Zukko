@@ -35,18 +35,44 @@ def test_calc_and_divide_by_zero():
 
 
 def test_ai_router_maps_misheard_request(monkeypatch):
-    b = Brain({"name": "Zukko", "ai": {"provider": "openai"}})
+    b = Brain({"name": "Zukko", "ai": {"brain": "chatgpt", "providers": {"chatgpt": {"api_key": "k"}}}})
     monkeypatch.setattr(b.ai, "ask", lambda text, system_override=None: '{"intent": "calc", "args": {"a": 7, "op": "*", "b": 6}}')
     assert b.handle("yetti marotaba olti qancha chiqadi").text == "Javob: 42."
 
 
 def test_ai_router_shutdown_still_confirms(monkeypatch):
-    b = Brain({"name": "Zukko", "ai": {"provider": "openai"}})
+    b = Brain({"name": "Zukko", "ai": {"brain": "chatgpt", "providers": {"chatgpt": {"api_key": "k"}}}})
     monkeypatch.setattr(b.ai, "ask", lambda text, system_override=None: '{"intent": "shutdown", "args": {}}')
     assert "Rostdan" in b.handle("kompni tinchit").text
 
 
 def test_ai_router_answer(monkeypatch):
-    b = Brain({"name": "Zukko", "ai": {"provider": "openai"}})
+    b = Brain({"name": "Zukko", "ai": {"brain": "chatgpt", "providers": {"chatgpt": {"api_key": "k"}}}})
     monkeypatch.setattr(b.ai, "ask", lambda text, system_override=None: '{"answer": "Amir Temur buyuk sarkarda."}')
     assert b.handle("Amir Temur kim").text == "Amir Temur buyuk sarkarda."
+
+
+def test_delegate_runs_in_background_and_notifies(monkeypatch):
+    import time
+    got = []
+    b = Brain({"name": "Zukko", "ai": {"providers": {"claude": {"api_key": "k"}}}}, notify=got.append)
+    monkeypatch.setattr(b.ai, "run_task", lambda name, task: "Reja: 1) Kirish 2) Asosiy qism")
+    r = b.handle("Claude'dan so'ra: referat rejasini yozib ber")
+    assert "Claude" in r.text
+    for _ in range(50):
+        if got:
+            break
+        time.sleep(0.02)
+    assert got and got[0].startswith("Claude javob berdi:") and "Kirish" in got[0]
+
+
+def test_delegate_not_connected():
+    b = Brain({"name": "Zukko"})
+    assert "ulanmagan" in b.handle("ChatGPT'dan so'ra salom").text
+
+
+def test_old_ai_config_is_migrated():
+    from zukko.llm import AI
+    cfg = {"ai": {"provider": "anthropic", "api_key": "sk", "model": "m"}}
+    ai = AI(cfg)
+    assert ai.brain == "claude" and cfg["ai"]["providers"]["claude"]["api_key"] == "sk" and ai.enabled

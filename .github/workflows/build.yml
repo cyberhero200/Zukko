@@ -19,7 +19,7 @@ on:
       version:
         description: "Version to release (e.g. 0.2.0)"
         required: true
-        default: "0.4.0"
+        default: "0.5.0"
 
 permissions:
   contents: write
@@ -71,6 +71,7 @@ jobs:
             --osx-bundle-identifier uz.zukko.app \
             --add-data "zukko/assets${SEP}zukko/assets" \
             --collect-all vosk --collect-all _sounddevice_data --collect-data certifi \
+            --collect-submodules pynput --collect-submodules edge_tts \
             run_zukko.py
 
       # ---------------- Windows: .exe installer ----------------

@@ -376,6 +376,7 @@ class Orb:
         m = tk.Menu(self.win, tearoff=0)
         m.add_command(label=t("orb_open"), command=self.app.show_window)
         m.add_command(label=t("orb_type"), command=self.open_card)
+        m.add_command(label=t("orb_settings"), command=self.app.open_settings)
         m.add_separator()
         pos = self._position()
         m.add_command(label=("✓ " if pos == "top" else "   ") + t("orb_top"), command=lambda: self._set_pos("top"))

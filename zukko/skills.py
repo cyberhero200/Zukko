@@ -127,6 +127,19 @@ def find_files(query: str, roots=None, limit_seconds: float = 6.0, max_results: 
     return [f[2] for f in found[:max_results]]
 
 
+def notify_os(title: str, body: str) -> None:
+    """A system notification (macOS / Linux). Never raises."""
+    body = (body or "")[:180]
+    try:
+        if OS == "Darwin":
+            script = 'display notification "%s" with title "%s"' % (body.replace('"', "'"), title.replace('"', "'"))
+            subprocess.Popen(["osascript", "-e", script], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        elif OS == "Linux" and shutil.which("notify-send"):
+            subprocess.Popen(["notify-send", title, body], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except Exception:
+        pass
+
+
 class Skills:
     def __init__(self, cfg: dict, notify=None):
         self.cfg = cfg

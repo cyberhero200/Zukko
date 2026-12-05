@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 from pathlib import Path
@@ -42,7 +43,10 @@ DEFAULTS = {
     "skip_version": "",      # a version the user chose to skip
     # Spellings the speech model may produce when you say "Zukko".
     "wake_words": ["zukko", "zuko", "zukka", "sukko", "zuqqo", "zuqo", "zukku", "zucco", "zooko"],
-    "wake_word_enabled": True,
+    "listen_mode": "wake",   # "wake" = only after you say "Zukko" | "hotkey" = only after the shortcut
+    "hotkeys_enabled": True,
+    "hotkey_voice": "<ctrl>+<alt>+z",   # start talking (works in any app)
+    "hotkey_type": "<ctrl>+<alt>+x",    # open the quick type box
     "city": "Tashkent",
     "speak": True,
     "voice_engine": "auto",  # "auto" natural voice online + espeak offline | "neural" | "espeak"
@@ -53,12 +57,10 @@ DEFAULTS = {
     "espeak_path": "",       # leave empty to auto-detect
     "model_path": "",        # leave empty to use ~/.zukko/models/<model for language>
     "ai": {
-        # Optional AI brain for questions the built-in commands don't cover.
-        # provider: "none" | "ollama" (local) | "openai" (any compatible API) | "anthropic"
-        "provider": "none",
-        "url": "",
-        "model": "",
-        "api_key": "",
+        # Optional AI connections (Settings → AI). "brain" helps understand requests;
+        # any connected provider can take tasks: "Claude'dan so'ra: ..."
+        "brain": "none",     # none | chatgpt | claude | gemini | ollama | custom
+        "providers": {},     # filled with defaults on first run
     },
 }
 
@@ -75,14 +77,16 @@ def _merge(base: dict, extra: dict) -> dict:
 
 def load() -> dict:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    cfg = dict(DEFAULTS)
+    cfg = copy.deepcopy(DEFAULTS)
     if CONFIG_FILE.exists():
         try:
-            cfg = _merge(DEFAULTS, json.loads(CONFIG_FILE.read_text(encoding="utf-8")))
+            cfg = _merge(copy.deepcopy(DEFAULTS), json.loads(CONFIG_FILE.read_text(encoding="utf-8")))
         except (ValueError, OSError):
             pass
     else:
         save(cfg)
+    if cfg.pop("wake_word_enabled", None) is False:  # old setting from 0.1-0.4
+        cfg["listen_mode"] = "hotkey"
     from .i18n import set_lang
     set_lang(cfg.get("language", "uz"))
     return cfg
