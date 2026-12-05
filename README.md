@@ -1,148 +1,224 @@
 <p align="center">
-  <img src="branding/banner.png" alt="Zukko" width="100%">
+  <img src="branding/banner.png" alt="Zukko — o'zbek tilida gapiradigan kompyuter yordamchisi" width="100%">
 </p>
 
 <p align="center">
-  <b>Zukko</b> (o'zbekcha "aqlli, ziyrak") — o'zbek tilida gapiradigan, <b>internetsiz</b> ishlaydigan kompyuter yordamchisi.<br>
-  Eski kompyuterlarda ham ishlaydi. Ochiq kodli va bepul.
+  <a href="https://github.com/cyberhero200/zukko/releases/latest"><img src="https://img.shields.io/github/v/release/cyberhero200/zukko?label=yuklab%20olish&color=0099B5" alt="Release"></a>
+  <a href="https://github.com/cyberhero200/zukko/releases"><img src="https://img.shields.io/github/downloads/cyberhero200/zukko/total?color=1EB53A&label=yuklashlar" alt="Downloads"></a>
+  <a href="https://github.com/cyberhero200/zukko/stargazers"><img src="https://img.shields.io/github/stars/cyberhero200/zukko?style=flat&color=F2B632" alt="Stars"></a>
+  <img src="https://img.shields.io/badge/platforma-Windows%20%7C%20macOS%20%7C%20Linux-10284A" alt="Platforms">
+  <img src="https://img.shields.io/badge/internet-kerak%20emas-3FE0D0" alt="Offline">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/litsenziya-MIT-blue" alt="MIT"></a>
+</p>
+
+<h3 align="center">Siri o'zbekcha bilmaydi. Zukko biladi. 🇺🇿</h3>
+
+<p align="center">
+  <b>Zukko</b> (<i>o'zbekcha: "aqlli, ziyrak"</i>) — o'zbek tilida tushunadigan va gapiradigan kompyuter yordamchisi.<br>
+  <b>Internetsiz</b> ishlaydi, <b>eski kompyuterlarda</b> ham uchadi, butunlay <b>bepul</b> va <b>ochiq kodli</b>.
 </p>
 
 <p align="center">
-  <a href="#ozbekcha">O'zbekcha</a> · <a href="#english">English</a>
+  <a href="#-yuklab-olish">Yuklab olish</a> ·
+  <a href="#-nimalar-qila-oladi">Imkoniyatlar</a> ·
+  <a href="#-dasturchilar-uchun">Dasturchilar uchun</a> ·
+  <a href="#-hissa-qoshish">Hissa qo'shish</a> ·
+  <a href="#english">English</a>
 </p>
 
 ---
 
-## O'zbekcha
+```text
+Siz:    Zukko!
+Zukko:  Labbay?
+Siz:    YouTube'da Sherali Jo'rayev qo'shiqlarini qo'y
+Zukko:  YouTube'da qidiryapman: Sherali Jo'rayev qo'shiqlari.
+Siz:    Besh daqiqaga taymer qo'y
+Zukko:  Taymer qo'yildi: besh daqiqa.
+Siz:    Latifa ayt
+Zukko:  Afandi kalkulyator sotib olibdi...
+```
 
-### Nima bu?
+## ✨ Nega Zukko?
 
-Zukko — Jarvis'ga o'xshagan yordamchi, lekin uning ona tili **o'zbek tili**. Siz gapirasiz, u tushunadi va bajaradi:
+|  | Siri / Alexa / Google | **Zukko** |
+|---|:---:|:---:|
+| O'zbek tilini tushunadi | ❌ | ✅ |
+| Internetsiz ishlaydi | ❌ | ✅ |
+| Ovozingiz kompyuterdan chiqmaydi | ❌ | ✅ |
+| 10 yillik noutbukda ishlaydi | ❌ | ✅ (~400 MB RAM) |
+| Windows 7 | ❌ | ✅ |
+| Bepul va ochiq kodli | ❌ | ✅ |
+| Afandi latifalarini biladi | ❌ | ✅ 😄 |
 
-> **Siz:** Zukko, YouTube'da Sherali Jo'rayev qo'shiqlarini qo'y
-> **Zukko:** YouTube'da qidiryapman: Sherali Jo'rayev qo'shiqlari.
-
-- 🔒 **Internetsiz ishlaydi.** Ovozingiz kompyuterdan tashqariga chiqmaydi.
-- 🐢 **Eski kompyuterda ham.** ~400 MB RAM, 2 yadroli protsessor yetarli. Windows 7 (64-bit) ham qo'llab-quvvatlanadi.
-- 🇺🇿 **O'zbekcha birinchi o'rinda.** Lotin va kirill yozuvini tushunadi (`o'chir`, `oʻchir`, `ўчир` — hammasi bir xil).
-- 🧩 **Ochiq kodli.** O'zingiz yangi buyruq qo'shishingiz mumkin.
+- 🔒 **Maxfiylik:** nutqni tanish to'liq kompyuterning o'zida bo'ladi. Hech qanday server, hech qanday kalit.
+- 🔤 **Lotin va kirill:** `o'chir`, `oʻchir`, `ochir`, `ўчир` — hammasini bir xil tushunadi.
+- 🔢 **O'zbekcha sonlar:** "yigirma besh qo'shuv o'n necha bo'ladi?" → "Javob: 35."
+- 🪶 **Yengil:** oyna oddiy tkinter'da, faqat 2 ta kutubxona. Oynasiz konsol rejimi ham bor.
 
 <p align="center"><img src="branding/screenshot.png" alt="Zukko oynasi" width="360"></p>
 
-### Nimalar qila oladi?
+## 📥 Yuklab olish
 
-| Buyruq (misol) | Nima qiladi |
+[**Releases**](https://github.com/cyberhero200/zukko/releases/latest) sahifasidan o'z tizimingiz uchun faylni oling:
+
+| Tizim | Fayl | O'rnatish |
+|---|---|---|
+| 🪟 Windows 10 / 11 | `Zukko-Setup-Windows.exe` | Ishga tushiring → *Next* → *Install*. Admin paroli kerak emas. |
+| 🪟 Windows 7 / 8 (64-bit) | `Zukko-Setup-Windows7.exe` | Xuddi shunday. |
+| 🍎 Mac (M1–M4) | `Zukko-macOS-AppleSilicon.dmg` | Oching va *Applications* ga sudrang. |
+| 🍎 Mac (Intel) | `Zukko-macOS-Intel.dmg` | Xuddi shunday. |
+| 🐧 Ubuntu / Debian / Mint | `zukko_X.Y.Z_amd64.deb` | `sudo apt install ./zukko_*.deb` |
+| 🐧 Boshqa Linux | `Zukko-Linux-x86_64.AppImage` | `chmod +x` qiling va ishga tushiring. |
+
+**Birinchi ishga tushirish:** Zukko o'zbek nutq modelini (49 MB) bir marta yuklab olishni so'raydi. Shundan keyin internet umuman kerak emas.
+
+<details>
+<summary><b>"Windows protected your PC" yoki "Mac ochmayapti" chiqsa</b></summary>
+
+Ilova hali raqamli imzoga ega emas (bu yiliga ~100$ turadi — <a href="#-qollab-quvvatlash">yordam bering</a> 🙂).
+
+- **Windows:** *More info* → *Run anyway*.
+- **Mac:** ilovani o'ng tugma bilan bosing → *Open* → *Open*.
+</details>
+
+<details>
+<summary><b>Ovoz chiqmayapti</b></summary>
+
+Zukko ovoz uchun bepul <a href="https://github.com/espeak-ng/espeak-ng">espeak-ng</a> dasturidan foydalanadi (2 MB).
+
+- **Windows:** o'rnatuvchiga qo'shilgan. Ovoz chiqmasa, <a href="https://github.com/espeak-ng/espeak-ng/releases">espeak-ng .msi</a> ni o'rnating.
+- **Mac:** <code>brew install espeak-ng</code>
+- **Linux:** <code>sudo apt install espeak-ng</code>
+</details>
+
+<details>
+<summary><b>Internetsiz kompyuterga o'rnatish</b></summary>
+
+Modelni boshqa kompyuterda <a href="https://alphacephei.com/vosk/models/vosk-model-small-uz-0.22.zip">yuklab oling</a>, fleshkada olib keling va <code>~/.zukko/models/</code> papkasiga oching (Windows'da: <code>C:\Users\SIZ\.zukko\models\</code>).
+</details>
+
+## 🗣 Nimalar qila oladi?
+
+| Deng... | Zukko nima qiladi |
 |---|---|
 | *Zukko* | Uyg'onadi: "Labbay?" |
-| *Soat necha?* / *Bugun nechanchi sana?* | Vaqt va sanani aytadi |
-| *YouTube'ni och* / *Telegramni och* / *Kalkulyatorni och* | Sayt yoki dasturni ochadi |
+| *Soat necha?* · *Bugun nechanchi sana?* | Vaqt va sanani aytadi |
+| *YouTube'ni och* · *Telegramni och* · *Kalkulyatorni och* | Sayt yoki dasturni ochadi |
 | *Navoiy haqida qidir* | Google'da qidiradi |
 | *YouTube'da Yulduz Usmonova qo'y* | YouTube'da qidiradi |
-| *Besh daqiqaga taymer qo'y* | Taymer qo'yadi |
-| *Non olishni eslab qol* / *Eslatmalarimni o'qi* | Eslatma yozadi va o'qiydi |
-| *Ovozni ko'tar* / *pasaytir* / *o'chir* | Ovozni boshqaradi |
+| *Besh daqiqaga taymer qo'y* | Taymer qo'yadi va vaqti kelganda aytadi |
+| *Non olishni eslab qol* · *Eslatmalarimni o'qi* | Eslatma yozadi va o'qib beradi |
+| *Ovozni ko'tar* · *pasaytir* · *o'chir* | Ovozni boshqaradi |
 | *Skrinshot ol* | Ekran rasmini saqlaydi |
-| *Kompyuterni qulfla* / *o'chir* / *qayta yukla* | Tizimni boshqaradi (o'chirishdan oldin so'raydi) |
-| *Samarqandda ob-havo qanday?* | Ob-havo (faqat shu buyruq internet so'raydi) |
-| *Yigirma besh qo'shuv o'n necha bo'ladi?* | Hisoblaydi |
-| *Latifa ayt* / *Tanga tashla* | Kayfiyat ko'taradi |
+| *Kompyuterni qulfla* · *o'chir* · *qayta yukla* | Tizimni boshqaradi (o'chirishdan oldin so'raydi!) |
+| *Samarqandda ob-havo qanday?* | Ob-havo (internet bo'lsa) |
+| *Besh karra uch necha bo'ladi?* | Hisoblaydi |
+| *Latifa ayt* · *Tanga tashla* · *Zar tashla* | Kayfiyat ko'taradi |
 | *Yordam* | Hamma imkoniyatlarni aytadi |
-| *Uxla* / *Xayr* | Tinglashni to'xtatadi / dasturni yopadi |
+| *Uxla* · *Xayr* | Tinglashni to'xtatadi · dasturni yopadi |
 
-Mikrofon tugmasi: **● Gapiring** yoki `Ctrl + Space` — shunda "Zukko" demasdan ham buyruq berasiz.
+⌨️ **● Gapiring** tugmasi yoki `Ctrl + Space` — "Zukko" demasdan buyruq berish. Yozib ham buyruq berish mumkin.
 
-### O'rnatish (oddiy foydalanuvchilar uchun)
-
-1. [Releases](../../releases/latest) sahifasidan o'z tizimingiz uchun faylni yuklab oling:
-
-   | Tizim | Fayl |
-   |---|---|
-   | Windows 10 / 11 | `Zukko-Setup-Windows.exe` |
-   | Windows 7 / 8 (64-bit) | `Zukko-Setup-Windows7.exe` |
-   | Mac (M1, M2, M3, M4) | `Zukko-macOS-AppleSilicon.dmg` |
-   | Mac (Intel, eski) | `Zukko-macOS-Intel.dmg` |
-   | Ubuntu / Debian / Mint | `zukko_X.Y.Z_amd64.deb` |
-   | Boshqa Linux | `Zukko-Linux-x86_64.AppImage` |
-
-2. O'rnating:
-   - **Windows:** `.exe` ni ishga tushiring → *Keyingi* → *O'rnatish*. Admin paroli kerak emas. "Windows protected your PC" chiqsa: *More info* → *Run anyway*.
-   - **Mac:** `.dmg` ni oching, Zukko'ni *Applications* papkasiga sudrang. Birinchi marta: o'ng tugma → *Open* (ilova hali Apple tomonidan imzolanmagan).
-   - **Linux:** `sudo apt install ./zukko_*.deb` yoki AppImage'ga `chmod +x` qilib ishga tushiring.
-3. Birinchi marta ishga tushganda Zukko o'zbek nutqi modelini (49 MB) yuklab olishni so'raydi. Bir marta yuklanadi — keyin internet kerak emas.
-
-> Ovozli javob uchun **espeak-ng** kerak (2 MB). Windows o'rnatuvchisiga u avtomatik qo'shiladi; agar ovoz chiqmasa, [espeak-ng'ni o'rnating](https://github.com/espeak-ng/espeak-ng/releases) (`.msi` fayl). macOS: `brew install espeak-ng`. Linux: `sudo apt install espeak-ng`.
-
-### Dasturchilar uchun
+## 🛠 Dasturchilar uchun
 
 ```bash
 git clone https://github.com/cyberhero200/zukko.git
 cd zukko
 pip install -r requirements.txt
 python -m zukko              # oyna
-python -m zukko --cli        # konsol rejimi (eng yengil)
+python -m zukko --cli        # konsol (eng yengil)
 python -m zukko --no-voice   # faqat matn
-python -m pytest             # testlar
+python -m pytest             # 56 ta test
 ```
 
-Internetsiz kompyuterga o'rnatish: modelni boshqa kompyuterda [yuklab oling](https://alphacephei.com/vosk/models/vosk-model-small-uz-0.22.zip) va `~/.zukko/models/` papkasiga oching.
+Sozlamalar: `~/.zukko/config.json` — ism, uyg'otish so'zlari, shahar, ovoz tezligi va balandligi.
 
-Sozlamalar `~/.zukko/config.json` faylida: ism, uyg'otish so'zlari, shahar, ovoz tezligi va h.k.
+### Qanday ishlaydi
 
-### Loyiha tuzilishi
-
-```
-zukko/
-  text.py       o'zbek matnini tozalash, kirill → lotin, sonlarni so'z bilan
-  intents.py    buyruqlarni tushunish (qoidalar asosida, AI kerak emas)
-  skills.py     kompyuterda bajariladigan ishlar
-  brain.py      buyruq → javob
-  listener.py   quloq: Vosk (oflayn nutqni tanish)
-  speaker.py    og'iz: espeak-ng (oflayn ovoz)
-  assistant.py  hammasini birlashtiradi, "Zukko" so'zini kutadi
-  gui.py        oyna (tkinter)
-  llm.py        ixtiyoriy: lokal Ollama bilan erkin suhbat
+```text
+ 🎤 mikrofon ─▶ Vosk (oflayn, o'zbekcha) ─▶ "Zukko" so'zini kutish ─▶ buyruqni tushunish ─▶ bajarish ─▶ espeak-ng 🔊
+                listener.py                   assistant.py             intents.py           skills.py    speaker.py
 ```
 
-### Yangi buyruq qo'shish
+| Fayl | Vazifasi |
+|---|---|
+| `text.py` | O'zbek matnini tozalash, kirill → lotin, sonlar ↔ so'zlar |
+| `intents.py` | Buyruqni tushunish (qoidalar, AI kerak emas) |
+| `skills.py` | Kompyuterda bajariladigan ishlar (faqat standart kutubxona) |
+| `brain.py` | Buyruq → javob, tasdiqlash ("Rostdan o'chiraymi?") |
+| `listener.py` · `speaker.py` | Quloq (Vosk) va og'iz (espeak-ng) |
+| `gui.py` · `__main__.py` | Oyna va konsol |
+| `llm.py` | Ixtiyoriy: lokal [Ollama](https://ollama.com) bilan erkin suhbat |
 
-1. `zukko/intents.py` ichida qoida qo'shing: `if _has(r"\bkofe\b", t): return Intent("coffee")`
-2. `zukko/skills.py` ichida funksiya yozing: `def coffee(self): return "Kofe tayyor emas, lekin men tayyorman!"`
-3. `zukko/brain.py` ichida ulang va `tests/test_intents.py` ga test qo'shing.
+### 5 daqiqada yangi buyruq qo'shish
 
-### Reja
+```python
+# 1. zukko/intents.py
+if _has(r"\bkofe\b", t):
+    return Intent("coffee")
+
+# 2. zukko/skills.py
+def coffee(self):
+    return "Kofe qaynata olmayman, lekin sizga omad tilayman!"
+
+# 3. zukko/brain.py  ->  "coffee" ni ro'yxatga qo'shing
+# 4. tests/test_intents.py  ->  ("kofe qayerda", "coffee", {})
+```
+
+## 🗺 Reja
 
 - [x] Oflayn o'zbek nutqini tanish va ovozli javob
-- [x] 25+ buyruq, uyg'otish so'zi, oyna va konsol rejimi
+- [x] 25+ buyruq, uyg'otish so'zi, oyna va konsol
+- [x] Windows, macOS, Linux o'rnatuvchilari
+- [ ] 📱 Android ilovasi
 - [ ] Tabiiyroq o'zbek ovozi (yengil neyron TTS)
 - [ ] Ilova ichida sozlamalar oynasi
-- [ ] Plaginlar: foydalanuvchilar o'z buyruqlarini qo'shishi
-- [ ] Zukko Pro (keyinchalik): qo'shimcha imkoniyatlar. Asosiy dastur doim bepul qoladi.
+- [ ] Plaginlar: o'z buyruqlaringizni kodsiz qo'shish
+- [ ] Shevalarni yaxshiroq tushunish (Xorazm, Farg'ona, Surxondaryo...)
 
-### Hissa qo'shish
+Asosiy dastur **doim bepul** qoladi.
 
-Xato topdingizmi yoki yangi g'oya bormi? [Issue](../../issues) oching yoki Pull Request yuboring. Ayniqsa kerak: turli shevalarda buyruqlarni sinab ko'rish, yangi buyruqlar va latifalar 😄
+## 🤝 Hissa qo'shish
 
-Loyiha yoqqan bo'lsa, ⭐ bosib qo'ying — bu boshqalarga ham topishga yordam beradi.
+Kod yozmasangiz ham yordam bera olasiz:
+
+- 🗣 **Sinab ko'ring** va qaysi gaplar tushunilmaganini [issue](https://github.com/cyberhero200/zukko/issues/new/choose) da yozing — ayniqsa o'z shevangizda.
+- 💡 **Yangi buyruq taklif qiling.**
+- 😄 **Latifa qo'shing** — `zukko/skills.py` dagi `JOKES` ro'yxatiga.
+- 🌍 **Do'stlaringizga ulashing.**
+
+Batafsil: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## ☕ Qo'llab-quvvatlash
+
+Zukko foydali bo'lsa:
+
+1. ⭐ **Yulduzcha bosing** — bu bepul va boshqalarga loyihani topishga yordam beradi.
+2. Ilovaga raqamli imzo olish va Android versiyasi uchun xayriya qilishingiz mumkin (havola tez orada).
 
 ---
 
 ## English
 
-**Zukko** is an offline, lightweight voice assistant for PCs whose main language is **Uzbek**.
+**Zukko** (Uzbek for *"clever"*) is a free, open-source voice assistant for PCs whose main language is **Uzbek** — the language big assistants like Siri, Alexa and Google Assistant don't support.
 
-- **Fully offline:** speech recognition with [Vosk](https://alphacephei.com/vosk/) (small Uzbek model, 49 MB) and speech output with [espeak-ng](https://github.com/espeak-ng/espeak-ng). No cloud, no API keys.
-- **Runs on old hardware:** ~400 MB RAM, any dual-core CPU, Windows 7+ (64-bit), macOS, Linux. The UI is plain tkinter.
-- **Uzbek-first:** understands Latin and Cyrillic script, all apostrophe variants, Uzbek number words and case suffixes.
-- **Rule-based brain:** 25+ commands (apps, websites, search, timers, notes, volume, screenshots, lock/shutdown with confirmation, weather, math, jokes). Optional free chat through a local [Ollama](https://ollama.com) model.
+- **100% offline:** speech recognition with [Vosk](https://alphacephei.com/vosk/) (small Uzbek model, 49 MB) and speech output with [espeak-ng](https://github.com/espeak-ng/espeak-ng). No cloud, no API keys, your voice never leaves your computer.
+- **Runs on old hardware:** ~400 MB RAM, any dual-core CPU, Windows 7+ (64-bit), macOS, Linux.
+- **Uzbek-first:** Latin and Cyrillic script, every apostrophe variant, Uzbek number words and case suffixes.
+- **25+ commands:** apps, websites, Google/YouTube search, timers, notes, volume, screenshots, lock/shutdown (with confirmation), weather, math, jokes. Optional free-form chat through a local [Ollama](https://ollama.com) model.
+- **Installers** for Windows (`.exe`), macOS (`.dmg`) and Linux (`.deb`, `.AppImage`) are built automatically by GitHub Actions on every release.
 
 ```bash
 pip install -r requirements.txt
-python -m zukko           # window
-python -m zukko --cli     # console mode
+python -m zukko          # window
+python -m zukko --cli    # console mode
 ```
 
-Tagging a release (`git tag v0.1.0 && git push --tags`) builds installers via GitHub Actions: `.exe` (Windows 10/11 and Windows 7), `.dmg` (Apple Silicon and Intel Macs), `.deb` and `.AppImage` (Linux).
+Contributions are very welcome, especially testing with different Uzbek dialects. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## License
+## 📄 License
 
-[MIT](LICENSE). The Uzbek speech model is by Alpha Cephei (Apache 2.0); espeak-ng is GPLv3 and is shipped as a separate program next to Zukko.
+[MIT](LICENSE) © Behruz Rustamov. The Uzbek speech model is by [Alpha Cephei](https://alphacephei.com/vosk/) (Apache 2.0). espeak-ng is GPLv3 and is shipped as a separate program next to Zukko.
+
+<p align="center"><sub>O'zbekistonda ❤️ bilan yaratilgan</sub></p>

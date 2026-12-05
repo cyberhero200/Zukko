@@ -1,0 +1,35 @@
+name: 🐞 Xato / Bug
+description: Zukko noto'g'ri ishladi yoki gapni tushunmadi
+labels: [bug]
+body:
+  - type: textarea
+    id: said
+    attributes:
+      label: Nima dedingiz yoki nima qildingiz?
+      placeholder: "Masalan: \"Zukko, telegramni och\""
+    validations:
+      required: true
+  - type: textarea
+    id: got
+    attributes:
+      label: Zukko nima qildi?
+      placeholder: "Masalan: \"Kechirasiz, tushunmadim\" dedi"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Tizim
+      options: [Windows 10/11, Windows 7/8, macOS, Linux]
+    validations:
+      required: true
+  - type: input
+    id: dialect
+    attributes:
+      label: Shevangiz (ixtiyoriy)
+      placeholder: Toshkent, Farg'ona, Xorazm, Samarqand...
+  - type: input
+    id: version
+    attributes:
+      label: Zukko versiyasi
+      placeholder: "0.1.0"

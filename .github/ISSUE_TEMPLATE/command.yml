@@ -1,0 +1,20 @@
+name: 💡 Yangi buyruq / Feature
+description: Zukko yana nima qila olishi kerak?
+labels: [enhancement]
+body:
+  - type: textarea
+    id: phrase
+    attributes:
+      label: Qanday deysiz?
+      description: Bir xil narsani aytishning bir nechta usulini yozing
+      placeholder: |
+        Wi-Fi'ni o'chir
+        internetni uzib qo'y
+    validations:
+      required: true
+  - type: textarea
+    id: action
+    attributes:
+      label: Zukko nima qilishi kerak?
+    validations:
+      required: true
