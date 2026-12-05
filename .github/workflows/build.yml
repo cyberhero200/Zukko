@@ -5,7 +5,7 @@ name: Build & release
 #   Zukko-Setup-Windows.exe        Windows 10/11 installer
 #   Zukko-Setup-Windows7.exe       Windows 7/8 (64-bit) installer
 #   Zukko-macOS-AppleSilicon-M1-M5.dmg   Mac with any M chip (M1...M5)
-#   Zukko-macOS-Intel.dmg          older Intel Macs
+
 #   zukko_X.Y.Z_amd64.deb          Ubuntu / Debian / Mint
 #   Zukko-Linux-x86_64.AppImage    any Linux
 on:
@@ -45,7 +45,6 @@ jobs:
           - { os: windows-latest, python: "3.11", target: windows,  name: Zukko-Setup-Windows }
           - { os: windows-latest, python: "3.8",  target: windows,  name: Zukko-Setup-Windows7 }
           - { os: macos-latest,   python: "3.11", target: macos,    name: Zukko-macOS-AppleSilicon-M1-M5 }
-          - { os: macos-13,       python: "3.11", target: macos,    name: Zukko-macOS-Intel }
           - { os: ubuntu-22.04,   python: "3.11", target: linux,    name: Zukko-Linux }
     runs-on: ${{ matrix.os }}
     env:

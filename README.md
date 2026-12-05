@@ -71,7 +71,6 @@ Zukko:  Afandi kalkulyator sotib olibdi...
 | 🪟 Windows 10 / 11 | `Zukko-Setup-Windows.exe` | Ishga tushiring → *Next* → *Install*. Admin paroli kerak emas. |
 | 🪟 Windows 7 / 8 (64-bit) | `Zukko-Setup-Windows7.exe` | Xuddi shunday. |
 | 🍎 Mac (M1, M2, M3, M4, M5) | `Zukko-macOS-AppleSilicon-M1-M5.dmg` | Oching va Zukko'ni *Applications* ga sudrang. |
-| 🍎 Mac (Intel) | `Zukko-macOS-Intel.dmg` | Xuddi shunday. |
 | 🐧 Ubuntu / Debian / Mint | `zukko_X.Y.Z_amd64.deb` | `sudo apt install ./zukko_*.deb` |
 | 🐧 Boshqa Linux | `Zukko-Linux-x86_64.AppImage` | `chmod +x` qiling va ishga tushiring. |
 
