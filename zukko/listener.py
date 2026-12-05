@@ -64,6 +64,7 @@ class Listener:
         self.on_partial = on_partial or (lambda t: None)
         self.on_error = on_error or (lambda e: None)
         self.paused = False     # True while Zukko is talking (so it won't hear itself)
+        self.level = 0.0        # 0..1 microphone loudness, for the orb animation
         self._stop = threading.Event()
         self._thread = None
 
@@ -88,6 +89,13 @@ class Listener:
         audio = queue.Queue(maxsize=50)
 
         def callback(indata, frames, time, status):
+            try:
+                import array as _array
+                samples = _array.array("h", bytes(indata))
+                peak = max(max(samples), -min(samples)) if samples else 0
+                self.level = min(1.0, peak / 12000.0)
+            except Exception:
+                pass
             if not self.paused:
                 try:
                     audio.put_nowait(bytes(indata))
@@ -95,7 +103,7 @@ class Listener:
                     pass
 
         try:
-            with sd.RawInputStream(samplerate=SAMPLE_RATE, blocksize=4000, dtype="int16",
+            with sd.RawInputStream(samplerate=SAMPLE_RATE, blocksize=1600, dtype="int16",
                                    channels=1, callback=callback):
                 was_paused = False
                 while not self._stop.is_set():

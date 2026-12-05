@@ -29,6 +29,25 @@ SYSTEM = {
 }
 
 
+ROUTER = """You turn a user's request (Uzbek, English or Russian, maybe misheard by speech recognition)
+into ONE command for a desktop assistant, or answer it.
+Reply with JSON only, no other text:
+  {"intent": "<name>", "args": {...}}   when it is one of these commands
+  {"answer": "<short reply in %s>"}     otherwise
+Commands (args in brackets):
+  time, date, joke, screenshot, lock, battery, recent_files, notes_read, help,
+  timer {"seconds": int}, note_add {"text": str}, volume {"action": "up|down|mute|unmute"},
+  weather {"city": str|null}, youtube {"query": str}, search {"query": str},
+  open_url {"url": str}, open_app {"app": "calculator|notepad|browser|files|terminal|settings|taskmgr|paint|telegram"},
+  open_folder {"folder": "documents|downloads|pictures|music|videos|desktop|home"},
+  find_file {"query": str}, calc {"a": number, "op": "+|-|*|/", "b": number},
+  shutdown, restart (the app asks the user to confirm)."""
+
+ALLOWED = {"time", "date", "joke", "screenshot", "lock", "battery", "recent_files", "notes_read", "help",
+           "timer", "note_add", "volume", "weather", "youtube", "search", "open_url", "open_app",
+           "open_folder", "find_file", "calc", "shutdown", "restart"}
+
+
 class AI:
     def __init__(self, cfg: dict):
         self.cfg = cfg
@@ -48,10 +67,32 @@ class AI:
         with urlopen(req, timeout=int(self.conf.get("timeout", 60))) as r:
             return json.loads(r.read().decode("utf-8"))
 
-    def ask(self, text: str):
+    def route(self, text: str):
+        """Ask the AI to map a request to a command. Returns ("intent", name, args) or ("answer", text) or None."""
+        language = "Uzbek (Latin script)" if lang() == "uz" else "English"
+        saved = self.history
+        self.history = []
+        try:
+            raw = self.ask(text, system_override=ROUTER % language)
+        finally:
+            self.history = saved
+        if not raw:
+            return None
+        try:
+            start, end = raw.index("{"), raw.rindex("}") + 1
+            data = json.loads(raw[start:end])
+        except (ValueError, TypeError):
+            return ("answer", raw)
+        if data.get("intent") in ALLOWED:
+            return ("intent", data["intent"], data.get("args") or {})
+        if data.get("answer"):
+            return ("answer", str(data["answer"]))
+        return None
+
+    def ask(self, text: str, system_override=None):
         c = self.conf
         provider = c.get("provider")
-        system = SYSTEM[lang()].format(name=self.cfg.get("name", "Zukko"))
+        system = system_override or SYSTEM[lang()].format(name=self.cfg.get("name", "Zukko"))
         self.history = (self.history + [{"role": "user", "content": text}])[-10:]
         try:
             if provider == "ollama":

@@ -64,6 +64,21 @@ def main(argv=None) -> None:
         return
     try:
         from .gui import main as gui_main
+        from . import install_helper
+
+        def ask_install():
+            import tkinter as tk
+            from tkinter import messagebox
+            from .i18n import t
+            r = tk.Tk()
+            r.withdraw()
+            ok = messagebox.askyesno(NAME, t("inst_ask"))
+            r.destroy()
+            return ok
+
+        if install_helper.move_to_applications_if_needed(ask_install):
+            return
+        install_helper.cleanup_after_install(cfg)
         if not cfg.get("onboarded"):
             from .onboarding import run as onboarding_run
             onboarding_run(cfg)

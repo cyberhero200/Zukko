@@ -81,3 +81,19 @@ def test_yes():
     assert is_yes("ha")
     assert is_yes("Albatta!")
     assert not is_yes("yo'q")
+
+
+@pytest.mark.parametrize("raw,name", [
+    ("brauzerni otkroy", "open_app"),
+    ("Ютубни открой", "open_url"),
+    ("skolko vremeni", "time"),
+    ("pogoda qanaqa", "weather"),
+    ("gromche", "volume"),
+    ("spasibo", "thanks"),
+    ("privet zukko", "greet"),
+    ("musiqa qo'y", "youtube"),
+    ("Shahzoda musiqasini qo'yib ber", "youtube"),
+    ("kulgili narsa ayt", "joke"),
+])
+def test_everyday_and_russian_mixed(raw, name):
+    assert parse(raw).name == name, parse(raw)

@@ -112,8 +112,37 @@ def _calc(text: str):
     return None
 
 
+# Everyday phrasings (incl. Russian words common in Uzbek speech) -> words the rules know.
+_ALIASES = [
+    (r"\b(otkroy|otkroi|otkroy|zapusti|zapustit|vklyuchi|vkluchi|ochiber|ochvorchi)\b", "och"),
+    (r"\b(nayti|naydi|poishi|poisk|guglla|google qil|gugl qil|googlela)\b", "qidir"),
+    (r"\b(skolko vremeni|kotoriy chas|vremya)\b", "soat necha"),
+    (r"\b(pogoda|havo qanaqa|havo qanaqangi|bugun havo|ertaga havo)\b", "ob havo"),
+    (r"\b(gromche|pogromche)\b", "ovozni kotar"),
+    (r"\b(tishe|potishe)\b", "ovozni pasaytir"),
+    (r"\b(vyklyuchi zvuk|bez zvuka|ovozsiz qil)\b", "ovozni ochir"),
+    (r"\b(spasibo|rahmat senga|katta rahmat)\b", "rahmat"),
+    (r"\b(privet|zdravstvuy|salom alaykum|assalom alaykum)\b", "salom"),
+    (r"\b(poka|dosvidaniya|korishamiz)\b", "xayr"),
+    (r"\b(zablokiruy|blokirovka)\b", "qulfla"),
+    (r"\b(anekdot rasskazhi|kulgili narsa ayt|hazillash|kuldir meni)\b", "latifa ayt"),
+    (r"\b(sen nimasan|kim bolasan)\b", "sen kimsan"),
+    (r"\bnechchi boldi\b", "soat necha"),
+]
+
+
+def _aliases(t: str) -> str:
+    for pat, rep in _ALIASES:
+        t = re.sub(pat, rep, t)
+    return t
+
+
 def _parse_uz(t: str):
+    t = _aliases(t)
     words = t.split()
+    if _has(r"\b(musiqa|qoshiq|muzika)\w* (qoy|qoyib|eshittir|yoq)\w*", t) and not _has(r"\byoutube|yutub", t):
+        q = _remove([r"\b(musiqa|qoshiq|muzika)\w*", r"\b(qoy|qoyib|ber|eshittir|yoq)\w*"], t)
+        return Intent("youtube", {"query": (q + " qoshiqlari").strip() if q else "ozbek qoshiqlari"})
 
     # --- Small talk -------------------------------------------------------
     if _has(r"\b(xayr|hayr|korishguncha|chiqish|dasturni yop)\b", t):

@@ -35,6 +35,9 @@ DEFAULTS = {
     "name": "Zukko",
     "language": "uz",        # "uz" (main) or "en"
     "onboarded": False,      # first-run welcome guide shown?
+    "ui_mode": "orb",        # "orb" (floating glass orb) or "window" (classic chat window)
+    "orb_position": "top",   # "top" (under the notch) or "bottom"
+    "animations": True,      # turn off for very old PCs / reduced motion
     "auto_update": True,     # check GitHub for a new version on start (asks before installing)
     "skip_version": "",      # a version the user chose to skip
     # Spellings the speech model may produce when you say "Zukko".
@@ -42,7 +45,9 @@ DEFAULTS = {
     "wake_word_enabled": True,
     "city": "Tashkent",
     "speak": True,
-    "voice_speed": 150,      # espeak-ng words per minute
+    "voice_engine": "auto",  # "auto" natural voice online + espeak offline | "neural" | "espeak"
+    "voice_gender": "male",  # natural voice: "male" (Sardor) or "female" (Madina)
+    "voice_speed": 145,      # espeak-ng words per minute
     "voice_pitch": 45,       # 0..99
     "voice_variant": "m3",   # espeak-ng variant: m1..m7 (male), f1..f5 (female)
     "espeak_path": "",       # leave empty to auto-detect

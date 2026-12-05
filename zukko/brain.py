@@ -43,6 +43,18 @@ class Brain:
             return Reply(t("cancelled"))
 
         it = intents.parse(text)
+        if it.name in ("unknown", "open_unknown") and self.ai.enabled:
+            routed = self.ai.route(text)
+            if routed and routed[0] == "intent":
+                args = dict(routed[2])
+                if routed[1] in ("shutdown", "restart"):
+                    args["needs_confirm"] = True
+                it = intents.Intent(routed[1], args)
+            elif routed and routed[0] == "answer":
+                return Reply(routed[1])
+        return self._run(it)
+
+    def _run(self, it) -> Reply:
         s, n, a = self.skills, it.name, it.args
 
         if n in ("empty", "stop"):
@@ -59,11 +71,18 @@ class Brain:
         if n in _SIMPLE:
             return Reply(getattr(s, n)())
         if n == "timer":
-            return Reply(s.timer(a.get("seconds")))
+            try:
+                return Reply(s.timer(int(a.get("seconds") or 0) or None))
+            except (TypeError, ValueError):
+                return Reply(s.timer(None))
         if n == "note_add":
             return Reply(s.note_add(a.get("text", "")))
         if n == "calc":
-            return Reply(s.calc(a["a"], a["op"], a["b"]))
+            try:
+                return Reply(s.calc(float(a["a"]) if "." in str(a["a"]) else int(a["a"]), a["op"],
+                                    float(a["b"]) if "." in str(a["b"]) else int(a["b"])))
+            except (KeyError, TypeError, ValueError):
+                return Reply(t("unknown"))
         if n == "volume":
             return Reply(s.volume(a["action"]))
         if n == "weather":
@@ -83,11 +102,6 @@ class Brain:
         if n == "find_file":
             return Reply(s.find_file(a.get("query", "")))
 
-        # Not a known command: ask the optional AI brain (local or cloud).
-        if self.ai.enabled:
-            answer = self.ai.ask(text)
-            if answer:
-                return Reply(answer)
         if n == "open_unknown":
             return Reply(t("open_unknown", name=a.get("name") or "?"))
         return Reply(t("unknown"))

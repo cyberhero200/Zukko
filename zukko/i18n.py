@@ -242,6 +242,22 @@ def t(key: str, **kw) -> str:
 # First-run welcome guide
 # ---------------------------------------------------------------------------
 UZ.update({
+    "inst_ask": "Zukko hozir disk obrazidan ochildi.\nApplications papkasiga o'rnatib, disk obrazini o'zim chiqarib (eject), yuklangan faylni Bin'ga tashlab qo'yaymi?",
+})
+
+UZ.update({
+    "orb_open": "Chatni ochish",
+    "orb_type": "Yozib so'rash",
+    "orb_top": "Tepada",
+    "orb_bottom": "Pastda",
+    "orb_center": "O'rtaga qaytarish",
+    "orb_quit": "{name}'dan chiqish",
+    "orb_hint": "Yozing yoki \"Zukko\" deng.",
+    "orb_ready": "Tayyorman! \"Zukko\" deng yoki meni bosing.",
+    "ui_to_orb": "Kichraytirish",
+})
+
+UZ.update({
     "up_title": "Yangi versiya chiqdi!",
     "up_text": "Zukko {new} tayyor (sizda {old}).\nHozir yangilaymi?",
     "up_yes": "Yangilash",
@@ -302,6 +318,22 @@ UZ.update({
     "ob_howto_examples": ["Soat necha?", "YouTube'ni och", "Besh daqiqaga taymer qo'y", "Referat faylini top", "Latifa ayt"],
     "ob_done_title": "Hammasi tayyor!",
     "ob_done_text": "Zukko sizning xizmatingizda.\nYoqqan bo'lsa, GitHub'da ⭐ bosib qo'ying!",
+})
+
+EN.update({
+    "inst_ask": "Zukko is running from the disk image.\nInstall it to Applications, eject the disk image and move the downloaded file to the Trash?",
+})
+
+EN.update({
+    "orb_open": "Open chat",
+    "orb_type": "Type a question",
+    "orb_top": "Top",
+    "orb_bottom": "Bottom",
+    "orb_center": "Re-center",
+    "orb_quit": "Quit {name}",
+    "orb_hint": "Type here or say \"Zukko\".",
+    "orb_ready": "Ready! Say \"Zukko\" or click me.",
+    "ui_to_orb": "Minimize",
 })
 
 EN.update({

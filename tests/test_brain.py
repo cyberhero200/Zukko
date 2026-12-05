@@ -32,3 +32,21 @@ def test_calc_and_divide_by_zero():
     b = make()
     assert b.handle("yigirma besh qo'shuv besh necha").text == "Javob: 30."
     assert "Nolga" in b.handle("besh bo'linsa nol necha").text
+
+
+def test_ai_router_maps_misheard_request(monkeypatch):
+    b = Brain({"name": "Zukko", "ai": {"provider": "openai"}})
+    monkeypatch.setattr(b.ai, "ask", lambda text, system_override=None: '{"intent": "calc", "args": {"a": 7, "op": "*", "b": 6}}')
+    assert b.handle("yetti marotaba olti qancha chiqadi").text == "Javob: 42."
+
+
+def test_ai_router_shutdown_still_confirms(monkeypatch):
+    b = Brain({"name": "Zukko", "ai": {"provider": "openai"}})
+    monkeypatch.setattr(b.ai, "ask", lambda text, system_override=None: '{"intent": "shutdown", "args": {}}')
+    assert "Rostdan" in b.handle("kompni tinchit").text
+
+
+def test_ai_router_answer(monkeypatch):
+    b = Brain({"name": "Zukko", "ai": {"provider": "openai"}})
+    monkeypatch.setattr(b.ai, "ask", lambda text, system_override=None: '{"answer": "Amir Temur buyuk sarkarda."}')
+    assert b.handle("Amir Temur kim").text == "Amir Temur buyuk sarkarda."

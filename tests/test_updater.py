@@ -1,3 +1,4 @@
+import os
 import json
 import io
 
@@ -57,3 +58,22 @@ def test_update_intent():
     from zukko.intents import parse
     assert parse("yangilanish bormi").name == "check_update"
     assert parse("check for updates").name == "check_update"
+
+
+def test_install_helper_finds_only_zukko_installers(tmp_path, monkeypatch):
+    from zukko import install_helper
+    d = tmp_path / "Downloads"
+    d.mkdir()
+    for n in ("Zukko-macOS-AppleSilicon-M1-M5.dmg", "Zukko-macOS-AppleSilicon-M1-M5 (1).dmg", "other.dmg", "Zukko-Setup-Windows.exe"):
+        (d / n).write_text("x")
+    monkeypatch.setattr(install_helper.Path, "home", staticmethod(lambda: tmp_path))
+    monkeypatch.setattr(install_helper, "OS", "Darwin")
+    names = sorted(os.path.basename(f) for f in install_helper._installers())
+    assert names == ["Zukko-macOS-AppleSilicon-M1-M5 (1).dmg", "Zukko-macOS-AppleSilicon-M1-M5.dmg"]
+    monkeypatch.setattr(install_helper, "OS", "Windows")
+    assert [os.path.basename(f) for f in install_helper._installers()] == ["Zukko-Setup-Windows.exe"]
+
+
+def test_cleanup_skips_when_not_packaged():
+    from zukko import install_helper
+    assert install_helper.cleanup_after_install({}) == 0

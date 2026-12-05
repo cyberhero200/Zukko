@@ -1,5 +1,14 @@
 # O'zgarishlar · Changelog
 
+## 0.4.0 — 2026-12-05
+
+- 🔮 **Zukko Orb:** tepada (notch tagida) yoki pastda kichkina shisha shar. Tinch turganda "nafas oladi", tinglaganda ovozingizga qarab to'lqinlanadi, o'ylaganda oltin halqa aylanadi, gapirganda to'lqinlar jonlanadi
+- 💬 Javob kichkina shisha kartochkada chiqadi, ichida yozish maydoni bor. ⤢ tugmasi to'liq oynani ochadi, "Kichraytirish" yana sharga qaytaradi
+- 🖱 Sharni bosing — tinglaydi; ikki marta bosing — chat; o'ng tugma — menyu (tepada/pastda, chiqish); yon tomonga suring — joyini o'zgartiradi
+- 🗣 **Tabiiy o'zbek ovozi** (Sardor / Madina) internet bo'lsa; internetsiz — oflayn ovoz. Faqat javob matni yuboriladi, mikrofoningiz hech qachon
+- 🧠 **Yaxshiroq tushunish:** kundalik va ruscha aralash gaplar ("brauzerni otkroy", "pogoda qanaqa", "gromche"), "musiqa qo'y"; AI ulangan bo'lsa noto'g'ri eshitilgan gaplarni ham buyruqqa aylantiradi
+- 📦 **Bir tugmada o'rnatish (Mac):** disk obrazidan ochilsa, o'zi Applications'ga o'rnatadi; keyin disk obrazini chiqaradi (eject) va yuklangan faylni Bin'ga tashlaydi. Windows'da o'rnatuvchi fayl Recycle Bin'ga tushadi
+
 ## 0.3.0 — 2026-12-05
 
 - 🔄 **Ilova ichida yangilash:** Zukko yangi versiya chiqqanini o'zi tekshiradi, "Yangilaymi?" deb so'raydi va bir tugmada yuklab, o'rnatib, qayta ochiladi

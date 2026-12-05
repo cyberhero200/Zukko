@@ -33,7 +33,7 @@ class App:
         self._build()
         self.assistant = Assistant(cfg, lambda kind, text: self.events.put((kind, text)))
         self._retranslate()
-        self.root.protocol("WM_DELETE_WINDOW", self.close)
+        self.root.protocol("WM_DELETE_WINDOW", self.on_window_close)
         self.root.after(50, self._pump)
         self.root.after(300, self._startup)
 
@@ -79,6 +79,8 @@ class App:
                             activeforeground="#FFFFFF", bd=0, highlightthickness=0, relief="flat")
         lang_menu["menu"].configure(font=SMALL, bg=C["bot"], fg=C["text"], activebackground=C["user"])
         lang_menu.pack(anchor="e", pady=(4, 0))
+        self.orb_btn = FlatButton(right, "", lambda: self.to_orb(), kind="ghost", font=("Segoe UI", 9, "bold"), padx=4, pady=2)
+        self.orb_btn.pack(anchor="e", pady=(4, 0))
 
         body = tk.Frame(self.root, bg=C["bg"])
         self.chat = tk.Text(body, bg=C["bg"], fg=C["text"], font=FONT, wrap="word", bd=0,
@@ -125,12 +127,14 @@ class App:
         self.entry.focus_set()
         self._sent = []
         self._pending_update = None
+        self.orb = None
 
     def _retranslate(self):
         self.root.title(t("ui_title", name=self.name))
         self.mic.configure(text=t("ui_talk"))
         self.wake_check.configure(text=t("ui_wake", name=self.name))
         self.voice_check.configure(text=t("ui_voice"))
+        self.orb_btn.configure(text="◦ " + t("ui_to_orb"))
         self.status.configure(text=self.assistant.idle_status())
 
     # --- Chat -------------------------------------------------------------------
@@ -151,8 +155,12 @@ class App:
                 kind, text = self.events.get_nowait()
                 if kind in ("user", "bot"):
                     self.add(kind, text)
+                    if self.orb:
+                        self.orb.on_message(kind, text)
                 elif kind == "partial":
                     self.partial.configure(text=("… " + text) if text else "")
+                    if self.orb:
+                        self.orb.on_partial(text)
                 elif kind == "status":
                     self.status.configure(text=text)
                 elif kind == "check_update":
@@ -168,6 +176,8 @@ class App:
     # --- Startup: voice model -----------------------------------------------------
     def _startup(self):
         self.add("bot", t("ui_hello", name=self.name))
+        if self.cfg.get("ui_mode", "orb") == "orb":
+            self.start_orb()
         if not self.assistant.speaker.available:
             self.add("bot", t("ui_no_tts"))
         self._prepare_voice()
@@ -197,6 +207,41 @@ class App:
         except Exception as e:
             self.events.put(("bot", t("ui_model_fail", e=e)))
             self.events.put(("status", t("ui_text_mode")))
+
+    # --- Orb ---------------------------------------------------------------------
+    def start_orb(self):
+        try:
+            from .orb import Orb
+            self.orb = Orb(self)
+        except Exception as e:  # never lose the app because of the orb
+            self.orb = None
+            self.add("bot", "Orb: %s" % e)
+            return
+        self.root.withdraw()
+        self.orb.on_message("bot", t("orb_ready"))
+
+    def show_window(self):
+        self.root.deiconify()
+        self.root.lift()
+        self.root.focus_force()
+        self.entry.focus_set()
+        if self.orb:
+            self.orb.card = None
+            self.orb._layout(force=True)
+
+    def to_orb(self):
+        if not self.orb:
+            self.cfg["ui_mode"] = "orb"
+            config.save(self.cfg)
+            self.start_orb()
+        else:
+            self.root.withdraw()
+
+    def on_window_close(self):
+        if self.orb:
+            self.root.withdraw()
+        else:
+            self.close()
 
     # --- Updates -----------------------------------------------------------------
     def check_updates(self, manual=False):
@@ -271,6 +316,11 @@ class App:
             self.assistant.speaker.stop()
 
     def close(self):
+        if self.orb:
+            try:
+                self.orb.win.destroy()
+            except tk.TclError:
+                pass
         self.assistant.shutdown()
         self.root.destroy()
 

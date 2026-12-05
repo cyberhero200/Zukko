@@ -31,6 +31,8 @@ class Assistant:
         self.speaker = Speaker(cfg)
         self.listener = None
         self.awake_until = 0.0
+        self.thinking = False   # for the orb: brain is working
+        self.speaking = False   # for the orb: voice is playing
         self._busy = threading.Lock()
 
     # --- Voice --------------------------------------------------------------
@@ -88,10 +90,13 @@ class Assistant:
     def _handle(self, text: str) -> None:
         with self._busy:
             self.emit("user", text)
+            self.thinking = True
             try:
                 reply = self.brain.handle(text)
             except Exception as e:  # never crash on a command
                 reply = Reply(t("error", e=e))
+            finally:
+                self.thinking = False
             self._answer(reply)
 
     def _answer(self, reply: Reply, show_user=None) -> None:
@@ -114,9 +119,11 @@ class Assistant:
     def _say(self, text: str) -> None:
         if self.listener:
             self.listener.paused = True
+        self.speaking = bool(text) and self.speaker.available and self.cfg.get("speak", True)
         try:
             self.speaker.speak(text)
         finally:
+            self.speaking = False
             if self.listener:
                 time.sleep(0.2)
                 self.listener.paused = False
@@ -124,6 +131,20 @@ class Assistant:
     def _notify(self, text: str) -> None:
         self.emit("bot", text)
         self._say(text)
+
+    def state(self) -> str:
+        """idle | listening | thinking | speaking  (for the orb)."""
+        if self.speaking:
+            return "speaking"
+        if self.thinking:
+            return "thinking"
+        if self.listener and time.time() < self.awake_until:
+            return "listening"
+        return "idle"
+
+    @property
+    def level(self) -> float:
+        return self.listener.level if self.listener else 0.0
 
     def idle_status(self) -> str:
         if not self.listener:

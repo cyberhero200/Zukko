@@ -58,6 +58,8 @@ Zukko:  Afandi kalkulyator sotib olibdi...
 - 📂 **Fayllaringizni topadi:** "referat faylini top" — kompyuterdan qidirib, ochib beradi.
 - 🇬🇧 **English ham bor:** sozlamalardan tanlang. Lekin asosiy til — o'zbek tili.
 - 🧠 **Ixtiyoriy AI miya:** xohlasangiz, lokal (Ollama) yoki bulutli AI (OpenAI-ga mos API, Claude) ulab, istalgan savolga javob oling.
+- 🔮 **Zukko Orb:** Jarvis'dek tepada (notch tagida) suzib turuvchi shisha shar — ovozingizga qarab jonlanadi, javobni kichkina kartochkada ko'rsatadi.
+- 🗣 **Tabiiy o'zbek ovozi:** internet bo'lsa Sardor/Madina ovozi, internetsiz — oflayn ovoz.
 - 🪶 **Yengil:** oyna oddiy tkinter'da, faqat 2 ta kutubxona. Oynasiz konsol rejimi ham bor.
 
 <p align="center"><img src="branding/screenshot.png" alt="Zukko oynasi" width="360"></p>
@@ -205,8 +207,9 @@ def coffee(self):
 - [x] Windows, macOS, Linux o'rnatuvchilari
 - [x] English tili, fayl qidirish, xatolarni tuzatish, ixtiyoriy AI miya
 - [x] Ilova ichida bir tugmada yangilash
+- [x] Zukko Orb, tabiiy ovoz, bir tugmada o'rnatish
 - [ ] 📱 Android ilovasi
-- [ ] Tabiiyroq o'zbek ovozi (yengil neyron TTS)
+- [ ] To'liq oflayn tabiiy o'zbek ovozi (yengil neyron TTS)
 - [ ] Ilova ichida sozlamalar oynasi
 - [ ] Plaginlar: o'z buyruqlaringizni kodsiz qo'shish
 - [ ] Shevalarni yaxshiroq tushunish (Xorazm, Farg'ona, Surxondaryo...)
