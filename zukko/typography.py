@@ -31,7 +31,7 @@ def init(root) -> None:
                 return n
         return fallback
 
-    system = tkfont.nametofont("TkDefaultFont", root=root).actual("family")
+    system = tkfont.nametofont("TkDefaultFont").actual("family")
     if OS == "Darwin":
         ui = first("SF Pro Text", ".AppleSystemUIFont", "Helvetica Neue", fallback=system)
         display = first("SF Pro Display", "SF Pro", ".AppleSystemUIFont", fallback=ui)
@@ -48,7 +48,7 @@ def init(root) -> None:
     # Make plain Tk widgets (menus, entries, dialogs) use the same family.
     for name in ("TkDefaultFont", "TkTextFont", "TkMenuFont"):
         try:
-            tkfont.nametofont(name, root=root).configure(family=ui, size=size("body"))
+            tkfont.nametofont(name).configure(family=ui, size=size("body"))
         except Exception:
             pass
 

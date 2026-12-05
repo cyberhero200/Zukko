@@ -1,6 +1,6 @@
 # O'zgarishlar · Changelog
 
-## 0.9.1 — 2026-12-05
+## 0.9.2 — 2026-12-05
 
 - 🔤 **Shriftlar qayta qilindi:** avval hamma joyda Windows shrifti (Segoe UI) yozilgan edi — Mac'da u yo'q, shuning uchun tasodifiy xunuk shrift chiqardi. Endi har tizimning o'z shrifti: Mac'da **SF Pro** (Apple'ning tizim shrifti) va SF Mono, Windows'da Segoe UI va Consolas, Linux'da Inter/Noto Sans
 - 📏 Bitta o'lchamlar tizimi (caption · small · body · lead · title · display) — hamma oynada izchil
