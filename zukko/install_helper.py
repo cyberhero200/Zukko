@@ -77,26 +77,79 @@ def _eject_zukko_volumes():
             subprocess.call(["hdiutil", "detach", vol, "-quiet"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-def move_to_applications_if_needed(ask) -> bool:
-    """macOS: if running from the disk image, offer to install. Returns True if the app should quit."""
+def eject(volume: str) -> None:
+    if OS == "Darwin" and (volume.startswith("/Volumes/") or "zukko-mnt-" in volume):
+        subprocess.call(["hdiutil", "detach", volume, "-quiet"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def _wait_for(pid: int, seconds: float = 20) -> None:
+    import time
+    end = time.time() + seconds
+    while pid and time.time() < end:
+        try:
+            os.kill(pid, 0)
+        except OSError:
+            return
+        time.sleep(0.25)
+
+
+def move_to_applications_if_needed(ask, silent: bool = False, wait_pid: int = 0) -> bool:
+    """macOS: running from the disk image -> copy into /Applications ourselves and reopen.
+
+    The copy is done by Zukko itself (no Terminal/bash), so macOS shows at most its own
+    "Zukko wants to modify apps" prompt once. Returns True when this copy should quit.
+    """
     app = _bundle()
-    if OS != "Darwin" or not app or not str(app).startswith("/Volumes/"):
+    where = str(app or "")
+    from_image = where.startswith("/Volumes/") or "zukko-mnt-" in where
+    translocated = "/AppTranslocation/" in where  # opened straight from Downloads
+    if OS != "Darwin" or not app or not (from_image or translocated):
         return False
-    if not ask():
+    if not silent and not ask():
         return False
+    _wait_for(wait_pid)
+    volume = str(app.parent) if from_image else ""
     dest = Path("/Applications/Zukko.app")
-    script = Path(tempfile.mkdtemp()) / "zukko_install.sh"
-    script.write_text("""#!/bin/bash
-while kill -0 {pid} 2>/dev/null; do sleep 0.3; done
-rm -rf "{dest}"
-ditto "{app}" "{dest}" || exit 1
-xattr -dr com.apple.quarantine "{dest}" 2>/dev/null
-open "{dest}"
-""".format(pid=os.getpid(), app=app, dest=dest))
-    script.chmod(0o755)
-    subprocess.Popen(["/bin/bash", str(script)], start_new_session=True,
-                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    return True
+    try:
+        if dest.exists():
+            old = dest.with_name("Zukko.app.old")
+            if old.exists():
+                shutil.rmtree(str(old), ignore_errors=True)
+            dest.rename(old)
+            try:
+                shutil.copytree(str(app), str(dest), symlinks=True)
+            except Exception:
+                if dest.exists():
+                    shutil.rmtree(str(dest), ignore_errors=True)
+                old.rename(dest)
+                raise
+            shutil.rmtree(str(old), ignore_errors=True)
+        else:
+            shutil.copytree(str(app), str(dest), symlinks=True)
+        subprocess.call(["xattr", "-dr", "com.apple.quarantine", str(dest)],
+                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        args = ["open", "-n", str(dest)] + (["--args", "--cleanup-volume", volume] if volume else [])
+        subprocess.Popen(args)
+        return True
+    except Exception as e:
+        # macOS refused (App Management). Fall back to the familiar drag-to-Applications window.
+        try:
+            from .safety import log
+            log("install copy failed: %s" % e)
+        except Exception:
+            pass
+        subprocess.Popen(["open", volume or "/Applications"])
+        try:
+            import tkinter as tk
+            from tkinter import messagebox
+            from .i18n import t
+            r = tk.Tk()
+            r.withdraw()
+            messagebox.showinfo("Zukko", t("inst_drag"))
+            r.destroy()
+        except Exception:
+            pass
+        return True
 
 
 def cleanup_after_install(cfg: dict) -> int:

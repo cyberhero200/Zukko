@@ -160,12 +160,41 @@ def _parse_delegate(t: str):
     return None
 
 
+def _parse_memory(t: str):
+    m = re.search(r"\b(?:mening ismim|meni ismim|ismim|my name is|call me)\s+([a-z\- ]{2,30}?)(?:\s+(?:dir|bo ?ladi))?$", t) \
+        or re.search(r"\bmeni\s+([a-z\-]{2,20})\s+deb\s+(?:chaqir|ata)\w*", t)
+    if m and not _has(r"\bnima\b|\bwhat\b", t):
+        return Intent("remember_name", {"name": m.group(1).strip()})
+    if _has(r"\b(ismim nima|meni ismim nima|mening ismim nima|whats my name|what is my name|meni kim deb)\b", t):
+        return Intent("recall_name")
+    if _has(r"\b(men haqimda nima bilasan|nimalarni eslab qolding|nima eslab qolding|what do you know about me|xotirangda nima)\b", t):
+        return Intent("recall_all")
+    if t in ("hammasini unut", "hamma narsani unut", "forget everything"):
+        return Intent("forget", {"what": "hammasini"})
+    m = re.search(r"^(?:(.+?)(?:ni|\s+ni|\s+haqidagini)\s+unut\w*|unut\w*\s+(.+)|forget\s+(?:about\s+)?(.+))$", t)
+    if m:
+        return Intent("forget", {"what": (m.group(1) or m.group(2) or m.group(3) or "").strip()})
+    if t in ("hammasini unut", "hamma narsani unut", "forget everything"):
+        return Intent("forget", {"what": "hammasini"})
+    m = re.search(r"\b(men haqimda eslab qol|remember that i|remember i)\s*:?\s*(.+)", t)
+    if m:
+        fact = m.group(2).strip()
+        return Intent("remember_fact", {"fact": ("I " + fact) if m.group(1).startswith("remember") else fact})
+    if re.search(r"^men\s+.+\s+(yashayman|oqiyman|ishlayman|yaxshi koraman|yoqtiraman|tugilganman)$", t) \
+            or re.search(r"^(tugilgan kunim|sevimli\s+\w+)\s+.+", t) or re.search(r"^i (live|study|work|love|like) .+", t):
+        return Intent("remember_fact", {"fact": t})
+    return None
+
+
 def _parse_uz(t: str):
     t = _aliases(t)
     words = t.split()
     d = _parse_delegate(t)
     if d:
         return d
+    mem = _parse_memory(t)
+    if mem:
+        return mem
     if _has(r"\b(sozlamalar|sozlamalarni|nastroyk|settings|parametr)\w*", t) and _has(r"\b(och|ochib|open|kor)\w*", t) and not _has(r"\bkompyuter|tizim", t):
         return Intent("open_settings")
     if _has(r"\b(musiqa|qoshiq|muzika)\w* (qoy|qoyib|eshittir|yoq)\w*", t) and not _has(r"\byoutube|yutub", t):
@@ -449,27 +478,57 @@ def _parse_en(t: str):
 
 
 # ---------------------------------------------------------------------------
-# Fuzzy correction: fixes misheard or mistyped words ("kalkulatr", "telegarm")
+# Forgiving understanding: fillers, misheard words, whole-phrase guesses
 # ---------------------------------------------------------------------------
+_FILLERS = {"app", "ap", "ep", "e", "ee", "eee", "hmm", "mm", "iltimos", "pliz", "please", "bro", "aka", "uka",
+            "hey", "xosh", "hosh", "endi", "qani", "ozgina", "zukko", "zuko", "jon", "ukam", "akajon", "okay"}
+
 _VOCAB = sorted(set(list(SITES) + list(APPS) + list(CITIES) + [
-    "taymer", "eslatma", "eslatmalar", "skrinshot", "kompyuter", "qulfla", "ovozni", "qidir",
-    "qidirib", "ochib", "ob havo", "latifa", "hujjatlar", "yuklamalar", "rasmlar", "videolar",
-    "batareya", "budilnik", "salom", "rahmat", "soat", "necha", "bugun", "pasaytir", "kotar",
+    "yordam", "taymer", "eslatma", "eslatmalar", "eslatmalarim", "skrinshot", "kompyuter", "qulfla", "ovozni",
+    "ovoz", "qidir", "qidirib", "ochib", "och", "ochgin", "havo", "ob", "latifa", "hazil", "hujjatlar",
+    "yuklamalar", "rasmlar", "videolar", "musiqa", "batareya", "budilnik", "salom", "rahmat", "xayr", "soat",
+    "necha", "nechchi", "bugun", "sana", "pasaytir", "kotar", "oshir", "kamaytir", "sozlamalar", "sozlamalarni",
+    "yangilanish", "kimsan", "qalaysan", "nima", "qila", "olasan", "daqiqa", "soniya", "qoy", "qoyib", "ayt",
+    "aytib", "yoz", "yozib", "eslab", "qol", "top", "fayl", "faylini", "papka", "tanga", "zar", "uxla", "toxta",
 ]))
+
+_PHRASES = {
+    "yordam": "yordam", "nima qila olasan": "nima qila olasan", "soat necha": "soat necha",
+    "bugun nechanchi sana": "bugun nechanchi sana", "latifa ayt": "latifa ayt", "ob havo qanday": "ob havo",
+    "skrinshot ol": "skrinshot ol", "ovozni kotar": "ovozni kotar", "ovozni pasaytir": "ovozni pasaytir",
+    "ovozni ochir": "ovozni ochir", "kompyuterni qulfla": "kompyuterni qulfla", "eslatmalarimni oqi": "eslatmalarimni oqi",
+    "sen kimsan": "sen kimsan", "rahmat": "rahmat", "salom": "salom", "xayr": "xayr", "youtubeni och": "youtubeni och",
+    "telegramni och": "telegramni och", "brauzerni och": "brauzerni och", "kalkulyatorni och": "kalkulyatorni och",
+    "sozlamalarni och": "sozlamalarni och", "yangilanish bormi": "yangilanish bormi", "batareya necha foiz": "batareya",
+    "musiqa qoy": "musiqa qoy", "hujjatlarni och": "hujjatlarni och", "yuklamalarni och": "yuklamalar papkasini och",
+    "tanga tashla": "tanga tashla", "uxla": "uxla", "qalaysan": "qalaysan", "oxirgi fayllar": "oxirgi fayllar",
+}
+
+
+def _strip_fillers(t: str) -> str:
+    words = t.split()
+    kept = [w for w in words if w not in _FILLERS]
+    return " ".join(kept) if kept else t
 
 
 def _correct(t: str) -> str:
     import difflib
     out = []
     for w in t.split():
-        if len(w) < 4 or w in _VOCAB:
+        if len(w) < 3 or w in _VOCAB:
             out.append(w)
             continue
         stem = strip_suffix(w)
         suffix = w[len(stem):]
-        match = difflib.get_close_matches(stem, _VOCAB, n=1, cutoff=0.8)
+        match = difflib.get_close_matches(stem, _VOCAB, n=1, cutoff=0.78)
         out.append(match[0] + suffix if match else w)
     return " ".join(out)
+
+
+def _phrase_guess(t: str):
+    import difflib
+    match = difflib.get_close_matches(t, list(_PHRASES), n=1, cutoff=0.72)
+    return _PHRASES[match[0]] if match else None
 
 
 def parse(raw: str) -> Intent:
@@ -483,11 +542,22 @@ def parse(raw: str) -> Intent:
         if clean and clean != raw.strip():
             first.args["task"] = clean
         return first
+    if first and first.name == "remember_fact" and first.args.get("fact") == t:
+        first.args["fact"] = raw.strip()  # keep the user's own spelling
     if first and first.name != "open_unknown":
         return first
-    fixed = _correct(t)
-    if fixed != t:
-        second = _parse_uz(fixed) or _parse_en(fixed)
-        if second and second.name != "open_unknown":
-            return second
+    # 1) drop filler words ("app", "iltimos", "bro"...), 2) fix misheard words, 3) guess the whole phrase
+    candidates = []
+    stripped = _strip_fillers(t)
+    candidates.append(stripped)
+    candidates.append(_correct(stripped))
+    guess = _phrase_guess(_correct(stripped))
+    if guess:
+        candidates.append(guess)
+    for text in candidates:
+        if text == t:
+            continue
+        it = _parse_uz(text) or _parse_en(text)
+        if it and it.name != "open_unknown":
+            return it
     return first or Intent("unknown", {"text": raw})

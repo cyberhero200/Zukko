@@ -20,7 +20,7 @@ UZ = {
     "unknown": ["Kechirasiz, tushunmadim. Yordam deng, nima qila olishimni aytaman.", "Hmm, buni hali o'rganmadim. Yordam deb so'rang."],
     "help": ("Men mana bularni qila olaman: vaqt va sanani aytaman, saytlar, dasturlar, papka va fayllarni ochaman, "
              "fayl qidiraman, Google va YouTube'da qidiraman, taymer qo'yaman, eslatma yozaman, ovozni boshqaraman, "
-             "skrinshot olaman, kompyuterni qulflayman yoki o'chiraman, ob-havoni aytaman, hisoblayman va latifa aytib beraman."),
+             "skrinshot olaman, kompyuterni qulflayman yoki o'chiraman, ob-havoni aytaman, hisoblayman, latifa aytaman, siz haqingizda eslab qolaman (\"Ismim ...\") va ChatGPT, Claude yoki Gemini'ga vazifa beraman."),
     "confirm_shutdown": "Rostdan ham kompyuterni o'chiraymi? Ha yoki yo'q deng.",
     "confirm_restart": "Rostdan ham kompyuterni qayta yuklaymi? Ha yoki yo'q deng.",
     "cancelled": "Bekor qilindi. Kompyuter joyida qoladi.",
@@ -125,7 +125,7 @@ EN = {
     "unknown": ["Sorry, I didn't get that. Say help to hear what I can do.", "Hmm, I haven't learned that yet. Try saying help."],
     "help": ("I can tell the time and date, open websites, apps, folders and files, find files, search Google and YouTube, "
              "set timers, take notes, control the volume, take screenshots, lock or shut down the computer, "
-             "tell the weather, do math and tell jokes."),
+             "tell the weather, do math, tell jokes, remember things about you (\"My name is ...\") and hand tasks to ChatGPT, Claude or Gemini."),
     "confirm_shutdown": "Do you really want me to shut down the computer? Say yes or no.",
     "confirm_restart": "Do you really want me to restart the computer? Say yes or no.",
     "cancelled": "Cancelled. The computer stays on.",
@@ -267,6 +267,18 @@ UZ.update({
 })
 
 UZ.update({
+    "greet_name": "Assalomu alaykum, {user}! Nima yordam kerak?",
+    "mem_name_saved": "Tanishganimdan xursandman, {user}! Endi sizni shunday chaqiraman.",
+    "mem_name": "Sizning ismingiz {user}.",
+    "mem_no_name": "Hali ismingizni bilmayman. \"Ismim ...\" deb ayting.",
+    "mem_saved": "Eslab qoldim!",
+    "mem_list": "Men bilganlarim: {items}.",
+    "mem_empty": "Hozircha siz haqingizda hech narsa eslab qolmaganman.",
+    "mem_forgot": "Unutdim.",
+    "mem_not_found": "Bunday narsani eslab qolmagan ekanman.",
+})
+
+UZ.update({
     "ai_started": "Yaxshi, {p}ga topshirdim. Tayyor bo'lganda aytaman.",
     "ai_done": "{p} javob berdi:",
     "ai_failed": "{p} bilan bog'lanib bo'lmadi: {e}",
@@ -276,6 +288,8 @@ UZ.update({
 })
 
 UZ.update({
+    "safe_mode": "Oxirgi safar Zukko kutilmaganda yopilgan edi, shuning uchun bu safar xavfsiz rejimda ochildim (global tugmalar o'chiq). Keyingi safar odatdagidek ishlayman.",
+    "inst_drag": "macOS Zukko'ga o'zini o'rnatishga ruxsat bermadi. Ochilgan oynada Zukko'ni Applications papkasiga sudrang (Replace) va qayta oching.",
     "inst_ask": "Zukko hozir disk obrazidan ochildi.\nApplications papkasiga o'rnatib, disk obrazini o'zim chiqarib (eject), yuklangan faylni Bin'ga tashlab qo'yaymi?",
 })
 
@@ -380,6 +394,18 @@ EN.update({
 })
 
 EN.update({
+    "greet_name": "Hello, {user}! What can I do for you?",
+    "mem_name_saved": "Nice to meet you, {user}! I'll call you that from now on.",
+    "mem_name": "Your name is {user}.",
+    "mem_no_name": "I don't know your name yet. Say \"My name is ...\".",
+    "mem_saved": "Got it, I'll remember that!",
+    "mem_list": "Here's what I know: {items}.",
+    "mem_empty": "I haven't remembered anything about you yet.",
+    "mem_forgot": "Forgotten.",
+    "mem_not_found": "I don't remember anything like that.",
+})
+
+EN.update({
     "ai_started": "Okay, I've handed it to {p}. I'll tell you when it's ready.",
     "ai_done": "{p} answered:",
     "ai_failed": "Couldn't reach {p}: {e}",
@@ -389,6 +415,8 @@ EN.update({
 })
 
 EN.update({
+    "safe_mode": "Zukko closed unexpectedly last time, so I started in safe mode (global shortcuts off). Next time I'll start normally.",
+    "inst_drag": "macOS didn't let Zukko install itself. In the window that opened, drag Zukko to Applications (Replace) and open it again.",
     "inst_ask": "Zukko is running from the disk image.\nInstall it to Applications, eject the disk image and move the downloaded file to the Trash?",
 })
 

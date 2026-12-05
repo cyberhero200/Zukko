@@ -44,7 +44,8 @@ class Settings:
         from .gui import _float_window
         _float_window(w, app.root)
         try:
-            w.iconphoto(True, app._icon)
+            if w.tk.call("tk", "windowingsystem") != "aqua":
+                w.iconphoto(True, app._icon)
         except (AttributeError, tk.TclError):
             pass
         self.font = ("Segoe UI", 11)

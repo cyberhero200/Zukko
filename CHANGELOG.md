@@ -1,5 +1,16 @@
 # O'zgarishlar · Changelog
 
+## 0.7.0 — 2026-12-05
+
+- 🛡 **Mac'da barqarorlik:** "quit unexpectedly" ning ehtimoliy sababi — global tugmalar kutubxonasi Mac'da fon oqimida ishlab, ilovani yiqitardi. Endi Mac'da tugmalar macOS'ning o'z vositasi (AppKit) bilan asosiy oqimda ishlaydi. macOS shisha effekti standart holatda o'chiq
+- 🩺 **Xavfsiz rejim va xatolar jurnali:** Zukko kutilmaganda yopilsa, keyingi safar xavfsiz rejimda ochiladi; har qanday xato `~/.zukko/zukko.log` ga yoziladi
+- 🔍 **Retina tiniqligi:** Mac'da butun ilova endi to'liq aniqlikda chiziladi (avval ikki baravar past aniqlikda — xira edi)
+- 🧩 **Dock ikonkasi:** Apple standartidagi o'lchamda (chetlarida joy bilan) va tiniq
+- 🔄 **Yangilash va o'rnatish Terminal'siz:** Zukko o'zini o'zi o'rnatadi/yangilaydi — endi "bash/Terminal" ruxsati so'ralmaydi
+- 🧠 **Yanada yaxshi tushunish:** "app yordan" → yordam, "iltimos soat nechi", "bro latifa aytchi", "sozlamalani och" — ortiqcha so'zlar va noto'g'ri eshitilgan so'zlar kechiriladi
+- 💾 **Xotira:** "Ismim Behruz", "Men Samarqandda yashayman", "Men haqimda nima bilasan?", "...ni unut". Ism bilan salomlashadi, ob-havo shahringizni o'zi biladi, AI suhbati qayta ochilganda ham davom etadi. Hammasi faqat kompyuteringizda
+- 🎨 Ranglar yangilandi (o'qilishi tekshirilgan kontrast)
+
 ## 0.6.0 — 2026-12-05
 
 - 🔮 **Shar qaytadan chizildi:** endi vektor bilan — Mac'da ko'rinadi, Retina ekranda tiniq. Shisha ko'rinishi (yorug' yuqori qism, ingichka chegara, turkuaz yog'du) va Mac'da haqiqiy macOS "frosted glass" xiralashtirish effekti

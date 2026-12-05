@@ -19,7 +19,7 @@ on:
       version:
         description: "Version to release (e.g. 0.2.0)"
         required: true
-        default: "0.6.0"
+        default: "0.7.0"
 
 permissions:
   contents: write
@@ -66,8 +66,10 @@ jobs:
         shell: bash
         run: |
           SEP=":"; [ "$RUNNER_OS" = "Windows" ] && SEP=";"
+          ICON=zukko/assets/zukko.ico; EXTRA=""
+          if [ "$RUNNER_OS" = "macOS" ]; then ICON=packaging/macos/zukko.icns; EXTRA="--hidden-import AppKit --hidden-import ApplicationServices"; fi
           pyinstaller --noconfirm --windowed --name Zukko \
-            --icon zukko/assets/zukko.ico \
+            --icon "$ICON" $EXTRA \
             --osx-bundle-identifier uz.zukko.app \
             --add-data "zukko/assets${SEP}zukko/assets" \
             --collect-all vosk --collect-all _sounddevice_data --collect-data certifi \

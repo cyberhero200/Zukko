@@ -38,7 +38,8 @@ class Onboarding:
         self.root.configure(bg=C["bg"])
         try:
             self._icon = tk.PhotoImage(file=str(ASSETS / "icon-64.png"))
-            self.root.iconphoto(True, self._icon)
+            if self.root.tk.call("tk", "windowingsystem") != "aqua":
+                self.root.iconphoto(True, self._icon)
             self._logo = tk.PhotoImage(file=str(ASSETS / "icon-128.png"))
         except tk.TclError:
             self._logo = None

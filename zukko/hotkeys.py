@@ -53,6 +53,78 @@ def from_tk_event(event, held: set):
     return None
 
 
+# macOS virtual key codes for keys that aren't plain characters.
+_MAC_KEYCODES = {"space": 49, "f1": 122, "f2": 120, "f3": 99, "f4": 118, "f5": 96, "f6": 97, "f7": 98,
+                 "f8": 100, "f9": 101, "f10": 109, "f11": 103, "f12": 111}
+_MAC_FLAGS = {"shift": 1 << 17, "ctrl": 1 << 18, "alt": 1 << 19, "cmd": 1 << 20}
+
+
+def _parse(spec: str):
+    parts = [p.strip().strip("<>").lower() for p in (spec or "").split("+") if p.strip()]
+    mods = {p for p in parts if p in _MAC_FLAGS}
+    keys = [p for p in parts if p not in _MAC_FLAGS]
+    return mods, (keys[0] if keys else "")
+
+
+class MacHotkeys:
+    """Global shortcuts on macOS with NSEvent monitors on the main thread.
+
+    pynput's background-thread keyboard listener can crash apps on new macOS
+    versions, so on Mac we use AppKit directly. Needs Accessibility permission for
+    shortcuts while another app is in front; inside Zukko they always work.
+    """
+
+    def __init__(self, mapping):
+        self.mapping = [(_parse(spec), cb) for spec, cb in mapping.items()]
+        self.monitors = []
+
+    def start(self):
+        from AppKit import NSEvent
+        mask = 1 << 10  # NSEventMaskKeyDown
+        relevant = sum(_MAC_FLAGS.values())
+
+        def match(event):
+            try:
+                flags = int(event.modifierFlags()) & relevant
+                code = int(event.keyCode())
+                chars = (event.charactersIgnoringModifiers() or "").lower()
+            except Exception:
+                return False
+            hit = False
+            for (mods, key), cb in self.mapping:
+                want = sum(_MAC_FLAGS[m] for m in mods)
+                if flags != want:
+                    continue
+                if (key in _MAC_KEYCODES and code == _MAC_KEYCODES[key]) or (len(key) == 1 and chars == key):
+                    cb()
+                    hit = True
+            return hit
+
+        def global_handler(event):
+            match(event)
+
+        def local_handler(event):
+            return None if match(event) else event
+
+        try:  # ask once for Accessibility so shortcuts work in other apps too
+            from ApplicationServices import AXIsProcessTrustedWithOptions
+            AXIsProcessTrustedWithOptions({"AXTrustedCheckOptionPrompt": True})
+        except Exception:
+            pass
+        self.monitors.append(NSEvent.addGlobalMonitorForEventsMatchingMask_handler_(mask, global_handler))
+        self.monitors.append(NSEvent.addLocalMonitorForEventsMatchingMask_handler_(mask, local_handler))
+
+    def stop(self):
+        try:
+            from AppKit import NSEvent
+            for m in self.monitors:
+                if m is not None:
+                    NSEvent.removeMonitor_(m)
+        except Exception:
+            pass
+        self.monitors = []
+
+
 class Hotkeys:
     def __init__(self, cfg: dict, on_voice, on_type):
         self.cfg = cfg
@@ -63,8 +135,22 @@ class Hotkeys:
 
     def start(self) -> bool:
         self.stop()
-        if not self.cfg.get("hotkeys_enabled", True):
+        if not self.cfg.get("hotkeys_enabled", True) or self.cfg.get("_safe_mode"):
             return False
+        if OS == "Darwin":
+            mapping = {}
+            for key, cb in (("hotkey_voice", self.on_voice), ("hotkey_type", self.on_type)):
+                spec = (self.cfg.get(key) or "").strip()
+                if spec and _parse(spec)[1]:
+                    mapping[spec] = cb
+            try:
+                self.listener = MacHotkeys(mapping)
+                self.listener.start()
+                return True
+            except Exception as e:
+                self.error = str(e)
+                self.listener = None
+                return False
         try:
             from pynput import keyboard
         except Exception as e:

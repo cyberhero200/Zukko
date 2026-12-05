@@ -135,23 +135,15 @@ def install(path: Path) -> bool:
     system = platform.system()
     pid = os.getpid()
     if system == "Darwin":
-        app = _app_bundle()
-        if not app:
+        # Mount the new .dmg and start the NEW Zukko from it; it installs itself
+        # into /Applications once this one has quit (no Terminal, no bash).
+        mount = tempfile.mkdtemp(prefix="zukko-mnt-")
+        if subprocess.call(["hdiutil", "attach", str(path), "-nobrowse", "-quiet", "-mountpoint", mount]) != 0:
             return False
-        script = Path(tempfile.mkdtemp()) / "zukko_update.sh"
-        script.write_text("""#!/bin/bash
-while kill -0 {pid} 2>/dev/null; do sleep 0.5; done
-MNT=$(mktemp -d)
-hdiutil attach "{dmg}" -nobrowse -quiet -mountpoint "$MNT" || exit 1
-NEW=$(ls -d "$MNT"/*.app | head -1)
-rm -rf "{app}.old" && mv "{app}" "{app}.old" && cp -R "$NEW" "{app}" && rm -rf "{app}.old" || mv "{app}.old" "{app}"
-xattr -dr com.apple.quarantine "{app}" 2>/dev/null
-hdiutil detach "$MNT" -quiet
-open "{app}"
-""".format(pid=pid, dmg=path, app=app))
-        script.chmod(0o755)
-        subprocess.Popen(["/bin/bash", str(script)], start_new_session=True,
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        new_app = next((os.path.join(mount, n) for n in os.listdir(mount) if n.endswith(".app")), None)
+        if not new_app:
+            return False
+        subprocess.Popen(["open", "-n", new_app, "--args", "--install-update", "--wait-pid", str(pid)])
         return True
     if system == "Windows":
         exe = Path(sys.executable)

@@ -9,9 +9,10 @@ import tkinter as tk
 import tkinter.font as tkfont
 
 C = {
-    "bg": "#0B1A2E", "panel": "#10284A", "user": "#0099B5", "bot": "#173A63",
-    "text": "#EAF6F6", "muted": "#8FB3C4", "accent": "#3FE0D0", "gold": "#F2B632",
-    "dark": "#062028", "line": "#1E4370",
+    # Night-blue base, Registan turquoise accent, gold highlight (contrast-checked on bg)
+    "bg": "#0A1526", "panel": "#11233D", "user": "#0B7C8E", "bot": "#1A3253",
+    "text": "#F1F7FA", "muted": "#9DB7C8", "accent": "#45E3D3", "gold": "#F5BE3D",
+    "dark": "#05202A", "line": "#27486F",
 }
 
 

@@ -45,8 +45,15 @@ def main(argv=None) -> None:
     p.add_argument("--download-model", action="store_true", help="o'zbek nutq modelini yuklab olish")
     p.add_argument("--lang", choices=["uz", "en"], help="til / language")
     p.add_argument("--version", action="version", version="%s %s" % (NAME, VERSION))
-    args = p.parse_args(argv)
+    p.add_argument("--install-update", action="store_true", help=argparse.SUPPRESS)
+    p.add_argument("--wait-pid", type=int, default=0, help=argparse.SUPPRESS)
+    p.add_argument("--cleanup-volume", default="", help=argparse.SUPPRESS)
+    args, _unknown = p.parse_known_args(argv)  # macOS may add -psn_... arguments
+    from . import safety
+    crashed = safety.setup()
     cfg = config.load()
+    if crashed:
+        cfg["_safe_mode"] = True
     if args.lang:
         from .i18n import set_lang
         cfg["language"] = args.lang
@@ -76,8 +83,11 @@ def main(argv=None) -> None:
             r.destroy()
             return ok
 
-        if install_helper.move_to_applications_if_needed(ask_install):
+        if install_helper.move_to_applications_if_needed(ask_install, silent=args.install_update,
+                                                         wait_pid=args.wait_pid):
             return
+        if args.cleanup_volume:
+            install_helper.eject(args.cleanup_volume)
         install_helper.cleanup_after_install(cfg)
         if not cfg.get("onboarded"):
             from .onboarding import run as onboarding_run

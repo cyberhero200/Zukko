@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from . import NAME, intents
 from .i18n import t
 from .llm import AI
+from .memory import Memory
 from .skills import Skills, notify_os
 
 
@@ -29,7 +30,8 @@ class Brain:
     def __init__(self, cfg: dict, notify=None):
         self.cfg = cfg
         self.skills = Skills(cfg, notify)
-        self.ai = AI(cfg)
+        self.memory = Memory()
+        self.ai = AI(cfg, memory=self.memory)
         self.pending = None  # intent waiting for "yes"
 
     @property
@@ -54,6 +56,18 @@ class Brain:
             elif routed and routed[0] == "answer":
                 return Reply(routed[1])
         return self._run(it)
+
+    def _learn_city(self, fact: str) -> None:
+        """"Men Samarqandda yashayman" -> weather defaults to Samarkand."""
+        from .text import normalize, strip_suffix
+        from .intents import CITIES
+        from . import config as _config
+        for w in normalize(fact).split():
+            base = strip_suffix(w)
+            if base in CITIES:
+                self.cfg["city"] = CITIES[base]
+                _config.save(self.cfg)
+                return
 
     def _delegate(self, name: str, task: str) -> Reply:
         """Send a task to ChatGPT / Claude / Gemini / Ollama in the background; announce when done."""
@@ -89,8 +103,26 @@ class Brain:
             return Reply(t("bye"), exit=True)
         if n == "sleep_assistant":
             return Reply(t("sleep", name=self.name), sleep=True)
+        if n == "greet" and self.memory.name:
+            return Reply(t("greet_name", user=self.memory.name))
         if n in ("greet", "how_are_you", "who", "thanks", "help"):
             return Reply(t(n, name=self.name))
+        if n == "remember_name":
+            self.memory.set_name(a.get("name", ""))
+            return Reply(t("mem_name_saved", user=self.memory.name))
+        if n == "recall_name":
+            return Reply(t("mem_name", user=self.memory.name) if self.memory.name else t("mem_no_name"))
+        if n == "remember_fact":
+            fact = a.get("fact", "")
+            self.memory.add_fact(fact)
+            self._learn_city(fact)
+            return Reply(t("mem_saved"))
+        if n == "recall_all":
+            items = ([t("mem_name", user=self.memory.name)] if self.memory.name else []) + self.memory.data["facts"][-8:]
+            return Reply(t("mem_list", items="; ".join(items)) if items else t("mem_empty"))
+        if n == "forget":
+            k = self.memory.forget(a.get("what", ""))
+            return Reply(t("mem_forgot") if k else t("mem_not_found"))
         if n in _SIMPLE:
             return Reply(getattr(s, n)())
         if n == "timer":
@@ -115,8 +147,10 @@ class Brain:
         if n == "search":
             return Reply(s.search(a.get("query", "")))
         if n == "open_url":
+            self.memory.used("site:" + a["url"].split("//")[-1].replace("www.", "").split("/")[0])
             return Reply(s.open_url(a["url"]))
         if n == "open_app":
+            self.memory.used("app:" + a["app"])
             return Reply(s.open_app(a["app"]))
         if n == "open_folder":
             return Reply(s.open_folder(a["folder"]))

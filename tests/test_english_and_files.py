@@ -81,3 +81,17 @@ def test_english_replies():
         assert "Cancelled" in b.handle("no").text
     finally:
         i18n.set_lang("uz")
+
+
+@pytest.mark.parametrize("raw,name", [
+    ("app yordan", "help"),
+    ("iltimos soat nechi", "time"),
+    ("bro latifa aytchi", "joke"),
+    ("sozlamalani och", "open_settings"),
+    ("ob xavo qanday", "weather"),
+    ("skrinshoot ol", "screenshot"),
+    ("yordm", "help"),
+    ("eee yutubni och", "open_url"),
+])
+def test_forgiving_understanding(raw, name):
+    assert parse(raw).name == name, parse(raw)

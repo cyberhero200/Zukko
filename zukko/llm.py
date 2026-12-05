@@ -84,10 +84,18 @@ def display_name(name: str) -> str:
 
 
 class AI:
-    def __init__(self, cfg: dict):
+    def __init__(self, cfg: dict, memory=None):
         self.cfg = cfg
-        self.history = []
+        self.memory = memory
+        self.history = memory.history() if memory else []
         migrate(cfg)
+
+    def _with_memory(self, system: str) -> str:
+        if self.memory:
+            extra = self.memory.summary(lang())
+            if extra:
+                return system + "\n\n" + extra
+        return system
 
     # --- configuration -------------------------------------------------------------
     def provider_conf(self, name: str) -> dict:
@@ -156,7 +164,7 @@ class AI:
         """Short conversational answer from the brain provider (keeps a little history)."""
         if not self.enabled:
             return None
-        system = system_override or SYSTEM[lang()].format(name=self.cfg.get("name", "Zukko"))
+        system = self._with_memory(system_override or SYSTEM[lang()].format(name=self.cfg.get("name", "Zukko")))
         self.history = (self.history + [{"role": "user", "content": text}])[-10:]
         try:
             answer = self.complete(self.brain, self.history, system, max_tokens=300)
@@ -165,6 +173,8 @@ class AI:
             return None
         if answer:
             self.history.append({"role": "assistant", "content": answer})
+            if self.memory and not system_override:
+                self.memory.set_history(self.history)
         return answer or None
 
     def route(self, text: str):
@@ -192,5 +202,5 @@ class AI:
     # --- delegated tasks ----------------------------------------------------------------
     def run_task(self, name: str, task: str) -> str:
         """A full answer for a delegated task (longer, no history). Raises on errors."""
-        return self.complete(name, [{"role": "user", "content": task}], TASK_SYSTEM[lang()],
+        return self.complete(name, [{"role": "user", "content": task}], self._with_memory(TASK_SYSTEM[lang()]),
                              max_tokens=1500, timeout=180)

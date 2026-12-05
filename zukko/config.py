@@ -94,7 +94,8 @@ def load() -> dict:
 
 def save(cfg: dict) -> None:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    CONFIG_FILE.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
+    clean = {k: v for k, v in cfg.items() if not str(k).startswith("_")}  # "_..." = this run only
+    CONFIG_FILE.write_text(json.dumps(clean, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def model_dir(cfg: dict) -> Path:

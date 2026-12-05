@@ -31,6 +31,8 @@ class App:
         self.root.minsize(380, 480)
         self.root.configure(bg=C["bg"])
         self._set_icon()
+        from .safety import tk_errors
+        tk_errors(self.root)
         self._build()
         self.assistant = Assistant(cfg, lambda kind, text: self.events.put((kind, text)))
         self._retranslate()
@@ -51,7 +53,8 @@ class App:
     def _set_icon(self):
         try:
             self._icon = tk.PhotoImage(file=str(ASSETS / "icon-64.png"))
-            self.root.iconphoto(True, self._icon)
+            if self.root.tk.call("tk", "windowingsystem") != "aqua":
+                self.root.iconphoto(True, self._icon)
             ico = ASSETS / "zukko.ico"
             if ico.exists() and self.root.tk.call("tk", "windowingsystem") == "win32":
                 self.root.iconbitmap(default=str(ico))
@@ -168,6 +171,8 @@ class App:
     # --- Startup: voice model -----------------------------------------------------
     def _startup(self):
         self.add("bot", t("ui_hello", name=self.name))
+        if self.cfg.get("_safe_mode"):
+            self.add("bot", t("safe_mode"))
         if self.cfg.get("ui_mode", "orb") == "orb":
             self.start_orb()
         if not self.assistant.speaker.available:

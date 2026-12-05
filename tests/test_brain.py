@@ -76,3 +76,21 @@ def test_old_ai_config_is_migrated():
     cfg = {"ai": {"provider": "anthropic", "api_key": "sk", "model": "m"}}
     ai = AI(cfg)
     assert ai.brain == "claude" and cfg["ai"]["providers"]["claude"]["api_key"] == "sk" and ai.enabled
+
+
+def test_memory_name_facts_forget(tmp_path, monkeypatch):
+    from zukko import memory
+    monkeypatch.setattr(memory, "FILE", tmp_path / "memory.json")
+    import zukko.config as cfgmod
+    monkeypatch.setattr(cfgmod, "CONFIG_FILE", tmp_path / "config.json")
+    b = make()
+    assert "Behruz" in b.handle("Ismim Behruz").text
+    assert "Behruz" in b.handle("salom").text
+    assert "Behruz" in b.handle("ismim nima").text
+    assert b.handle("Men Samarqandda yashayman").text == "Eslab qoldim!"
+    assert b.cfg.get("city") == "Samarkand"
+    assert "Samarqandda" in b.handle("men haqimda nima bilasan").text
+    assert b.handle("Samarqandni unut").text == "Unutdim."
+    # memory survives a restart
+    b2 = make()
+    assert b2.memory.name == "Behruz"

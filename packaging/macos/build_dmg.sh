@@ -15,6 +15,10 @@ PLIST="$APP/Contents/Info.plist"
   || /usr/libexec/PlistBuddy -c "Set :NSMicrophoneUsageDescription 'Zukko needs the microphone to hear your commands.'" "$PLIST"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${VERSION:-0.2.1}" "$PLIST" || true
 /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string Zukko" "$PLIST" 2>/dev/null || true
+# Retina: without this the whole app is drawn at half resolution and looks blurry.
+/usr/libexec/PlistBuddy -c "Add :NSHighResolutionCapable bool true" "$PLIST" 2>/dev/null \
+  || /usr/libexec/PlistBuddy -c "Set :NSHighResolutionCapable true" "$PLIST"
+/usr/libexec/PlistBuddy -c "Add :NSRequiresAquaSystemAppearance bool false" "$PLIST" 2>/dev/null || true
 /usr/libexec/PlistBuddy -c "Add :LSMinimumSystemVersion string 11.0" "$PLIST" 2>/dev/null || true
 
 # Signing. With Apple Developer secrets: real signature + notarization (no warnings).

@@ -129,6 +129,7 @@ Modelni boshqa kompyuterda <a href="https://alphacephei.com/vosk/models/vosk-mod
 | *Latifa ayt* · *Tanga tashla* · *Zar tashla* | Kayfiyat ko'taradi |
 | *Yordam* | Hamma imkoniyatlarni aytadi |
 | *Claude'dan so'ra: referat rejasini yoz* | Vazifani AI'ga beradi, tayyor bo'lganda aytadi |
+| *Ismim Behruz* · *Men haqimda nima bilasan?* | Siz haqingizda eslab qoladi (faqat kompyuterda) |
 | *Sozlamalarni och* | Sozlamalar oynasi |
 | *Uxla* · *Xayr* | Tinglashni to'xtatadi · dasturni yopadi |
 
