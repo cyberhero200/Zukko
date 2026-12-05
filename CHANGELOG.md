@@ -1,5 +1,12 @@
 # O'zgarishlar · Changelog
 
+## 0.3.0 — 2026-12-05
+
+- 🔄 **Ilova ichida yangilash:** Zukko yangi versiya chiqqanini o'zi tekshiradi, "Yangilaymi?" deb so'raydi va bir tugmada yuklab, o'rnatib, qayta ochiladi
+- 🗣 "Yangilanish bormi?" / "Check for updates" buyrug'i
+- ⏭ "Bu versiyani o'tkazish" tugmasi
+- 📝 GitHub Releases'da o'zgarishlar ro'yxati avtomatik chiqadi
+
 ## 0.2.2 — 2026-12-05
 
 - 🔐 Mac: model yuklashdagi `CERTIFICATE_VERIFY_FAILED` xatosi tuzatildi

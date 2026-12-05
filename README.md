@@ -75,6 +75,8 @@ Zukko:  Afandi kalkulyator sotib olibdi...
 | 🐧 Ubuntu / Debian / Mint | `zukko_X.Y.Z_amd64.deb` | `sudo apt install ./zukko_*.deb` |
 | 🐧 Boshqa Linux | `Zukko-Linux-x86_64.AppImage` | `chmod +x` qiling va ishga tushiring. |
 
+**Yangilash:** keyingi versiyalar chiqqanda Zukko o'zi "Yangilaymi?" deb so'raydi — bir tugma, qayta yuklab olish shart emas.
+
 **Birinchi ishga tushirish:** chiroyli yo'riqnoma ochiladi — til tanlash, mikrofonni sinash, o'zbek nutq modelini (49 MB) yuklash va ovozni tekshirish. Bir marta — shundan keyin internet umuman kerak emas.
 
 <details>
@@ -203,6 +205,7 @@ def coffee(self):
 - [x] 25+ buyruq, uyg'otish so'zi, oyna va konsol
 - [x] Windows, macOS, Linux o'rnatuvchilari
 - [x] English tili, fayl qidirish, xatolarni tuzatish, ixtiyoriy AI miya
+- [x] Ilova ichida bir tugmada yangilash
 - [ ] 📱 Android ilovasi
 - [ ] Tabiiyroq o'zbek ovozi (yengil neyron TTS)
 - [ ] Ilova ichida sozlamalar oynasi

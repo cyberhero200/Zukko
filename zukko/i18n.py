@@ -242,6 +242,24 @@ def t(key: str, **kw) -> str:
 # First-run welcome guide
 # ---------------------------------------------------------------------------
 UZ.update({
+    "up_title": "Yangi versiya chiqdi!",
+    "up_text": "Zukko {new} tayyor (sizda {old}).\nHozir yangilaymi?",
+    "up_yes": "Yangilash",
+    "up_later": "Keyinroq",
+    "up_skip": "Bu versiyani o'tkazish",
+    "up_page": "Yuklab olish sahifasi",
+    "up_manual": "Bu kompyuter uchun avtomatik yangilash yo'q. Sahifadan yuklab oling.",
+    "up_source": "Kod orqali ishlatyapsiz: yangilash uchun git pull qiling.",
+    "up_downloading": "Yuklanmoqda: {p}%",
+    "up_installing": "O'rnatilmoqda... Zukko o'zi qayta ochiladi.",
+    "up_failed": "Yangilab bo'lmadi: {e}",
+    "up_latest": "Sizda eng oxirgi versiya ({v}). Hammasi joyida!",
+    "up_found": "Yangi versiya bor: {v}. Oynada tasdiqlang.",
+    "up_offline": "Yangilanishni tekshirish uchun internet kerak.",
+    "up_whats_new": "Nimalar yangi:",
+})
+
+UZ.update({
     "ob_welcome_title": "Assalomu alaykum!",
     "ob_welcome_text": "Men Zukko — o'zbek tilida gapiradigan kompyuter yordamchingiz.\nBir necha qadamda hammasini sozlab olamiz.",
     "ob_lang": "Tilni tanlang",
@@ -284,6 +302,24 @@ UZ.update({
     "ob_howto_examples": ["Soat necha?", "YouTube'ni och", "Besh daqiqaga taymer qo'y", "Referat faylini top", "Latifa ayt"],
     "ob_done_title": "Hammasi tayyor!",
     "ob_done_text": "Zukko sizning xizmatingizda.\nYoqqan bo'lsa, GitHub'da ⭐ bosib qo'ying!",
+})
+
+EN.update({
+    "up_title": "A new version is out!",
+    "up_text": "Zukko {new} is ready (you have {old}).\nUpdate now?",
+    "up_yes": "Update",
+    "up_later": "Later",
+    "up_skip": "Skip this version",
+    "up_page": "Open download page",
+    "up_manual": "Automatic update isn't available on this computer. Download it from the page.",
+    "up_source": "You're running from source: use git pull to update.",
+    "up_downloading": "Downloading: {p}%",
+    "up_installing": "Installing... Zukko will reopen by itself.",
+    "up_failed": "Update failed: {e}",
+    "up_latest": "You have the latest version ({v}). All good!",
+    "up_found": "Version {v} is available. Confirm in the window.",
+    "up_offline": "I need internet to check for updates.",
+    "up_whats_new": "What's new:",
 })
 
 EN.update({

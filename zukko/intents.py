@@ -174,6 +174,9 @@ def _parse_uz(t: str):
         a, op, b = calc
         return Intent("calc", {"a": a, "op": op, "b": b})
 
+    if _has(r"\b(yangilan|yangila|update|obnovl)\w*", t):
+        return Intent("check_update")
+
     # --- Files & folders ----------------------------------------------------
     if _has(r"\b(oxirgi|songgi|yaqindagi|yangi) fayl\w*", t):
         return Intent("recent_files")
@@ -333,6 +336,8 @@ def _parse_en(t: str):
             return Intent("volume", {"action": "unmute"})
         if _has(r"\b(mute|off)\b", t):
             return Intent("volume", {"action": "mute"})
+    if _has(r"\b(update|updates|new version)\b", t):
+        return Intent("check_update")
     if _has(r"\bbattery\b", t):
         return Intent("battery")
     if _has(r"\block (the |my )?(computer|pc|screen|laptop)\b", t):

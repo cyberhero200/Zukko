@@ -19,7 +19,7 @@ on:
       version:
         description: "Version to release (e.g. 0.2.0)"
         required: true
-        default: "0.2.2"
+        default: "0.3.0"
 
 permissions:
   contents: write
@@ -134,10 +134,23 @@ jobs:
           chmod +x appimagetool || true
           APPIMAGETOOL="$PWD/appimagetool" packaging/linux/build_packages.sh "$VERSION"
 
+      - name: Release notes from CHANGELOG
+        shell: bash
+        run: |
+          python - <<'PY'
+          import os, re
+          v = os.environ["VERSION"]
+          text = open("CHANGELOG.md", encoding="utf-8").read()
+          m = re.search(r"^## " + re.escape(v) + r"\b.*?\n(.*?)(?=^## |\Z)", text, re.S | re.M)
+          notes = (m.group(1).strip() if m else "") + "\n\n**Yuklab olish:** Mac (M1–M5) `.dmg` · Windows `.exe` · Linux `.deb` / `.AppImage`"
+          open("release-notes.md", "w", encoding="utf-8").write(notes)
+          PY
+
       - name: Upload to the GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.VERSION }}
           name: Zukko ${{ env.VERSION }}
+          body_path: release-notes.md
           files: out/*
           fail_on_unmatched_files: true

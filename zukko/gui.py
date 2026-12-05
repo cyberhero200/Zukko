@@ -12,7 +12,8 @@ from . import NAME, VERSION, config
 from .assistant import Assistant
 from .i18n import LANGS, set_lang, t
 from .listener import deps_ok, download_model, model_ready
-from .widgets import C, FlatButton
+from . import updater
+from .widgets import C, FlatButton, progress_bar
 
 ASSETS = Path(__file__).resolve().parent / "assets"
 FONT = ("Segoe UI", 11)
@@ -123,6 +124,7 @@ class App:
         self.root.bind("<Control-space>", lambda e: self.on_mic())
         self.entry.focus_set()
         self._sent = []
+        self._pending_update = None
 
     def _retranslate(self):
         self.root.title(t("ui_title", name=self.name))
@@ -138,7 +140,7 @@ class App:
         self.chat.configure(state="normal")
         label = t("ui_you") if who == "user" else self.name
         self.chat.insert("end", label + "\n", "who_" + who)
-        self.chat.insert("end", " %s " % text, who)
+        self.chat.insert("end", " %s " % _bmp(text), who)
         self.chat.insert("end", "\n", "gap_" + who)
         self.chat.configure(state="disabled")
         self.chat.see("end")
@@ -153,6 +155,10 @@ class App:
                     self.partial.configure(text=("… " + text) if text else "")
                 elif kind == "status":
                     self.status.configure(text=text)
+                elif kind == "check_update":
+                    self.check_updates(manual=True)
+                elif kind == "update_found":
+                    self._show_update(self._pending_update)
                 elif kind == "exit":
                     self.root.after(400, self.close)
         except queue.Empty:
@@ -165,6 +171,8 @@ class App:
         if not self.assistant.speaker.available:
             self.add("bot", t("ui_no_tts"))
         self._prepare_voice()
+        if self.cfg.get("auto_update", True):
+            self.root.after(4000, self.check_updates)
 
     def _prepare_voice(self):
         if not deps_ok():
@@ -189,6 +197,31 @@ class App:
         except Exception as e:
             self.events.put(("bot", t("ui_model_fail", e=e)))
             self.events.put(("status", t("ui_text_mode")))
+
+    # --- Updates -----------------------------------------------------------------
+    def check_updates(self, manual=False):
+        def worker():
+            up = updater.check()
+            if up and (manual or up.version != self.cfg.get("skip_version")):
+                self._pending_update = up
+                if manual:
+                    self.events.put(("bot", t("up_found", v=up.version)))
+                self.events.put(("update_found", ""))
+            elif manual:
+                self.events.put(("bot", t("up_latest", v=VERSION) if up is None and self._online() else t("up_offline")))
+        threading.Thread(target=worker, daemon=True).start()
+
+    @staticmethod
+    def _online() -> bool:
+        try:
+            import socket
+            socket.create_connection(("api.github.com", 443), timeout=4).close()
+            return True
+        except OSError:
+            return False
+
+    def _show_update(self, up):
+        UpdateDialog(self, up)
 
     def _start_voice(self):
         if self.assistant.start_listening():
@@ -243,6 +276,99 @@ class App:
 
     def run(self):
         self.root.mainloop()
+
+
+def _bmp(text: str) -> str:
+    """Older Tk versions crash on emoji outside the Basic Multilingual Plane."""
+    import re
+    return re.sub("[^\u0000-\uffff]", "", text or "").replace("  ", " ")
+
+
+class UpdateDialog:
+    """Styled "Update now?" window with release notes and a progress bar."""
+
+    def __init__(self, app: "App", up):
+        self.app, self.up = app, up
+        w = self.win = tk.Toplevel(app.root)
+        w.title(t("up_title"))
+        w.configure(bg=C["bg"])
+        w.resizable(False, False)
+        w.transient(app.root)
+        tk.Label(w, text=t("up_title"), font=("Segoe UI", 18, "bold"), fg=C["text"], bg=C["bg"]).pack(padx=30, pady=(24, 6))
+        tk.Label(w, text=t("up_text", new=up.version, old=VERSION), font=("Segoe UI", 11), fg=C["muted"],
+                 bg=C["bg"], justify="center").pack(padx=30)
+        notes = "\n".join(l.strip() for l in up.notes.splitlines() if l.strip().startswith(("-", "*")))[:700]
+        notes = _bmp(notes).replace("`", "")
+        if notes:
+            tk.Label(w, text=t("up_whats_new"), font=("Segoe UI", 10, "bold"), fg=C["gold"], bg=C["bg"]).pack(anchor="w", padx=30, pady=(14, 2))
+            tk.Label(w, text=notes.replace("**", ""), font=("Segoe UI", 10), fg=C["text"], bg=C["panel"], justify="left",
+                     wraplength=400, padx=12, pady=8, anchor="w").pack(fill="x", padx=30)
+        self.bar = progress_bar(w, width=400)
+        self.status = tk.Label(w, text="", font=("Segoe UI", 10), fg=C["accent"], bg=C["bg"], wraplength=400)
+        self.buttons = tk.Frame(w, bg=C["bg"])
+        self.buttons.pack(fill="x", padx=30, pady=20)
+        can_auto = bool(up.url) and updater.frozen()
+        if can_auto:
+            FlatButton(self.buttons, t("up_yes"), self.go).pack(side="right")
+        else:
+            FlatButton(self.buttons, t("up_page"), self.open_page).pack(side="right")
+        FlatButton(self.buttons, t("up_later"), w.destroy, kind="ghost").pack(side="right", padx=6)
+        FlatButton(self.buttons, t("up_skip"), self.skip, kind="ghost").pack(side="left")
+        if not can_auto:
+            self.status.configure(text=t("up_source") if not updater.frozen() else t("up_manual"), fg=C["muted"])
+            self.status.pack(before=self.buttons, padx=30)
+        w.update_idletasks()
+        x = app.root.winfo_rootx() + (app.root.winfo_width() - w.winfo_width()) // 2
+        y = app.root.winfo_rooty() + 80
+        w.geometry("+%d+%d" % (max(0, x), max(0, y)))
+        w.grab_set()
+
+    def open_page(self):
+        import webbrowser
+        webbrowser.open(updater.PAGE)
+        self.win.destroy()
+
+    def skip(self):
+        self.app.cfg["skip_version"] = self.up.version
+        config.save(self.app.cfg)
+        self.win.destroy()
+
+    def go(self):
+        for child in self.buttons.winfo_children():
+            child.destroy()
+        self.bar.pack(before=self.buttons, pady=(16, 6))
+        self.status.pack(before=self.buttons, padx=30)
+        self.state = {"p": 0, "path": None, "err": None}
+
+        def worker():
+            try:
+                self.state["path"] = updater.download(self.up, lambda p: self.state.__setitem__("p", p))
+            except Exception as e:
+                self.state["err"] = str(e)
+        threading.Thread(target=worker, daemon=True).start()
+        self._poll()
+
+    def _poll(self):
+        st = self.state
+        self.bar.set_value(st["p"] / 100.0)
+        self.status.configure(text=t("up_downloading", p=st["p"]))
+        if st["err"]:
+            self.status.configure(text=t("up_failed", e=st["err"])[:200], fg=C["gold"])
+            FlatButton(self.buttons, t("up_page"), self.open_page).pack(side="right")
+            return
+        if not st["path"]:
+            self.win.after(150, self._poll)
+            return
+        self.status.configure(text=t("up_installing"))
+        try:
+            ok = updater.install(st["path"])
+        except Exception as e:
+            ok, st["err"] = False, str(e)
+        if ok:
+            self.win.after(1200, self.app.close)
+        else:
+            self.status.configure(text=t("up_failed", e=st["err"] or "?")[:200], fg=C["gold"])
+            FlatButton(self.buttons, t("up_page"), self.open_page).pack(side="right")
 
 
 def main(cfg: dict):

@@ -95,6 +95,9 @@ class Assistant:
             self._answer(reply)
 
     def _answer(self, reply: Reply, show_user=None) -> None:
+        if reply.update:
+            self.emit("check_update", "")
+            return
         if reply.silent:
             self.speaker.stop()
             return

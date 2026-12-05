@@ -16,6 +16,7 @@ class Reply:
     exit: bool = False      # close the app
     sleep: bool = False     # stop listening until the wake word / button
     silent: bool = False    # do not speak (e.g. "stop")
+    update: bool = False    # UI should check for updates
 
 
 # Intents whose skill takes no arguments.
@@ -77,6 +78,8 @@ class Brain:
             return Reply(s.open_app(a["app"]))
         if n == "open_folder":
             return Reply(s.open_folder(a["folder"]))
+        if n == "check_update":
+            return Reply("", update=True)
         if n == "find_file":
             return Reply(s.find_file(a.get("query", "")))
 

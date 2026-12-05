@@ -35,6 +35,8 @@ DEFAULTS = {
     "name": "Zukko",
     "language": "uz",        # "uz" (main) or "en"
     "onboarded": False,      # first-run welcome guide shown?
+    "auto_update": True,     # check GitHub for a new version on start (asks before installing)
+    "skip_version": "",      # a version the user chose to skip
     # Spellings the speech model may produce when you say "Zukko".
     "wake_words": ["zukko", "zuko", "zukka", "sukko", "zuqqo", "zuqo", "zukku", "zucco", "zooko"],
     "wake_word_enabled": True,
