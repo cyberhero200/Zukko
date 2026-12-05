@@ -24,7 +24,8 @@ def test_exit_and_sleep():
 
 
 def test_unknown_is_honest():
-    assert "tushunmadim" in make().handle("kvant fizikasi").text or "o'rganmadim" in make().handle("kvant fizikasi").text
+    text = make().handle("kvant fizikasi").text
+    assert "tushunmadim" in text or "o'rganmadim" in text
 
 
 def test_calc_and_divide_by_zero():
