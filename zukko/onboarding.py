@@ -15,7 +15,7 @@ from pathlib import Path
 
 from . import NAME, config
 from .i18n import LANGS, raw, set_lang, t
-from .listener import deps_ok, download_model, model_ready
+from .listener import deps_ok, download_model, import_from_downloads, model_ready
 from .speaker import Speaker
 from .widgets import C, FlatButton, draw_icon, progress_bar
 
@@ -232,10 +232,33 @@ class Onboarding:
         self._dl = None
         if on_page:
             if state["err"]:
-                self.dl_status.configure(text=t("ob_model_fail", e=state["err"]), fg=C["gold"])
+                self.dl_status.configure(text=t("ob_model_fail", e=state["err"])[:160], fg=C["gold"])
                 self.dl_btn.set_enabled(True)
+                self._manual_options()
             else:
                 self.dl_status.configure(text=t("ob_model_ready"), fg=C["accent"])
+
+    def _manual_options(self):
+        """Plan B: let the browser download the model, then import it."""
+        import webbrowser
+        if getattr(self, "_manual_shown", False) and self._manual_row.winfo_exists():
+            return
+        self._manual_shown = True
+        self._manual_row = tk.Frame(self.body, bg=C["bg"])
+        self._manual_row.pack(pady=(10, 0))
+        FlatButton(self._manual_row, t("ob_model_manual"), lambda: webbrowser.open(config.model_url(self.cfg)),
+                   kind="secondary", font=("Segoe UI", 10, "bold")).pack(side="left", padx=4)
+        FlatButton(self._manual_row, t("ob_model_check"), self._check_manual,
+                   font=("Segoe UI", 10, "bold")).pack(side="left", padx=4)
+        tk.Label(self.body, text=t("ob_model_manual_hint"), font=("Segoe UI", 9), fg=C["muted"],
+                 bg=C["bg"], wraplength=460).pack(pady=(6, 0))
+
+    def _check_manual(self):
+        if import_from_downloads(self.cfg):
+            self.dl_bar.set_value(1)
+            self.dl_status.configure(text=t("ob_model_ready"), fg=C["accent"])
+        else:
+            self.dl_status.configure(text=t("ob_model_notfound"), fg=C["gold"])
 
     def test_voice(self):
         def worker():

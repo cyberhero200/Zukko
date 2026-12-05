@@ -1,5 +1,12 @@
 # O'zgarishlar · Changelog
 
+## 0.2.2 — 2026-12-05
+
+- 🔐 Mac: model yuklashdagi `CERTIFICATE_VERIFY_FAILED` xatosi tuzatildi
+- 🌐 Model yuklanmasa: "Brauzerda yuklab olish" va "tekshir" tugmalari (Terminal kerak emas)
+- 🔊 Mac: ovoz dasturi (espeak-ng) ilova ichiga qo'shildi, `brew` kerak emas
+- ✍️ Apple Developer imzosi uchun tayyorgarlik: sertifikat qo'shilsa, Mac ogohlantirishsiz ochiladi
+
 ## 0.2.1 — 2026-12-05
 
 - 👋 **Birinchi ishga tushirishda yo'riqnoma:** til tanlash, mikrofonni sinash (ruxsat bo'yicha yordam bilan), modelni yuklash, ovozni sinash, qanday ishlatish

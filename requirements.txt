@@ -4,3 +4,5 @@ vosk>=0.3.44
 sounddevice>=0.4.6
 # Optional: screenshots on Windows/macOS
 pillow>=9.0
+# HTTPS certificates for the packaged app (fixes CERTIFICATE_VERIFY_FAILED on Mac)
+certifi

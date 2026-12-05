@@ -92,7 +92,7 @@ Ilova hali raqamli imzoga ega emas (bu yiliga ~100$ turadi — <a href="#-qollab
 Zukko ovoz uchun bepul <a href="https://github.com/espeak-ng/espeak-ng">espeak-ng</a> dasturidan foydalanadi (2 MB).
 
 - **Windows:** o'rnatuvchiga qo'shilgan. Ovoz chiqmasa, <a href="https://github.com/espeak-ng/espeak-ng/releases">espeak-ng .msi</a> ni o'rnating.
-- **Mac:** <code>brew install espeak-ng</code>
+- **Mac:** ilova ichiga qo'shilgan. Ovoz chiqmasa: <code>brew install espeak-ng</code>
 - **Linux:** <code>sudo apt install espeak-ng</code>
 </details>
 

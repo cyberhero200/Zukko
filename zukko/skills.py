@@ -22,6 +22,7 @@ import webbrowser
 from pathlib import Path
 
 from . import config
+from .net import urlopen
 from .i18n import raw, t
 from .text import normalize
 
@@ -194,7 +195,7 @@ class Skills:
         try:
             url = "https://wttr.in/%s?format=j1" % urllib.parse.quote(city)
             req = urllib.request.Request(url, headers={"User-Agent": "zukko"})
-            with urllib.request.urlopen(req, timeout=7) as r:
+            with urlopen(req, timeout=7) as r:
                 data = json.loads(r.read().decode("utf-8"))
             cur = data["current_condition"][0]
             temp, feels = int(cur["temp_C"]), int(cur["FeelsLikeC"])

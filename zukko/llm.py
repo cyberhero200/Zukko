@@ -18,6 +18,7 @@ import json
 import urllib.request
 
 from .i18n import lang
+from .net import urlopen
 
 SYSTEM = {
     "uz": ("Sen {name} — kompyuter yordamchisisan. Har doim o'zbek tilida, lotin yozuvida javob ber. "
@@ -44,7 +45,7 @@ class AI:
     def _post(self, url: str, body: dict, headers: dict) -> dict:
         headers = dict(headers, **{"Content-Type": "application/json"})
         req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), headers=headers)
-        with urllib.request.urlopen(req, timeout=int(self.conf.get("timeout", 60))) as r:
+        with urlopen(req, timeout=int(self.conf.get("timeout", 60))) as r:
             return json.loads(r.read().decode("utf-8"))
 
     def ask(self, text: str):

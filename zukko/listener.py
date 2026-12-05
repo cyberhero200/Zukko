@@ -14,6 +14,7 @@ import urllib.request
 import zipfile
 
 from . import config
+from .net import urlopen
 
 SAMPLE_RATE = 16000
 
@@ -37,7 +38,7 @@ def download_model(progress=None, cfg=None) -> None:
     config.MODELS_DIR.mkdir(parents=True, exist_ok=True)
     zpath = config.MODELS_DIR / (config.model_name(cfg) + ".zip")
     tmp = zpath.with_suffix(".part")
-    with urllib.request.urlopen(config.model_url(cfg), timeout=30) as r, open(tmp, "wb") as f:
+    with urlopen(config.model_url(cfg), timeout=30) as r, open(tmp, "wb") as f:
         total = int(r.headers.get("Content-Length") or 0)
         done = 0
         while True:
@@ -124,3 +125,26 @@ class Listener:
 
 def remove_model(cfg=None) -> None:
     shutil.rmtree(config.model_dir(cfg or {"language": "uz"}), ignore_errors=True)
+
+
+def import_from_downloads(cfg=None) -> bool:
+    """Install a model the user downloaded with the browser (zip or folder in Downloads/Desktop)."""
+    import os
+    from pathlib import Path
+    cfg = cfg or {"language": "uz"}
+    name = config.model_name(cfg)
+    home = Path.home()
+    for folder in (home / "Downloads", home / "Desktop", home / "Yuklamalar"):
+        z, d = folder / (name + ".zip"), folder / name
+        try:
+            config.MODELS_DIR.mkdir(parents=True, exist_ok=True)
+            if d.is_dir() and ((d / "am").exists() or (d / "conf").exists()):
+                shutil.copytree(str(d), str(config.MODELS_DIR / name), dirs_exist_ok=True)
+                return True
+            if z.is_file():
+                with zipfile.ZipFile(str(z)) as zf:
+                    zf.extractall(str(config.MODELS_DIR))
+                return model_ready(cfg)
+        except Exception:
+            continue
+    return False

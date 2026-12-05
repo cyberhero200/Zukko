@@ -19,7 +19,7 @@ on:
       version:
         description: "Version to release (e.g. 0.2.0)"
         required: true
-        default: "0.2.1"
+        default: "0.2.2"
 
 permissions:
   contents: write
@@ -71,7 +71,7 @@ jobs:
             --icon zukko/assets/zukko.ico \
             --osx-bundle-identifier uz.zukko.app \
             --add-data "zukko/assets${SEP}zukko/assets" \
-            --collect-all vosk --collect-all _sounddevice_data \
+            --collect-all vosk --collect-all _sounddevice_data --collect-data certifi \
             run_zukko.py
 
       # ---------------- Windows: .exe installer ----------------
@@ -98,8 +98,30 @@ jobs:
           & $iscc "/DAppVersion=$env:VERSION" "/DOutputName=${{ matrix.name }}" packaging\windows\zukko.iss
 
       # ---------------- macOS: .dmg ----------------
+      - name: Bundle espeak-ng voice (macOS) so users never need Terminal
+        if: matrix.target == 'macos'
+        continue-on-error: true
+        run: |
+          brew install espeak-ng dylibbundler
+          DEST=dist/Zukko.app/Contents/Resources/espeak-ng
+          mkdir -p "$DEST/libs"
+          cp "$(brew --prefix espeak-ng)/bin/espeak-ng" "$DEST/"
+          cp -R "$(brew --prefix espeak-ng)/share/espeak-ng-data" "$DEST/"
+          chmod u+w "$DEST/espeak-ng"
+          dylibbundler -od -b -x "$DEST/espeak-ng" -d "$DEST/libs/" -p @executable_path/libs/
+          "$DEST/espeak-ng" --path="$DEST" -v uz -q "salom" && echo "bundled espeak-ng works"
+
       - name: Make macOS .dmg
         if: matrix.target == 'macos'
+        env:
+          # Optional: add these repo secrets after joining the Apple Developer Program ($99/yr)
+          # and the Mac app opens with one double-click, no warnings at all.
+          MACOS_CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          MACOS_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
         run: |
           brew install create-dmg || true
           packaging/macos/build_dmg.sh "${{ matrix.name }}"

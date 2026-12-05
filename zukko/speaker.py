@@ -32,7 +32,8 @@ def find_espeak(cfg: dict):
     if custom and Path(custom).exists():
         return str(custom), None
     exe_name = "espeak-ng.exe" if os.name == "nt" else "espeak-ng"
-    for base in (_app_dir(), Path(sys.executable).parent):
+    exe_dir = Path(sys.executable).parent
+    for base in (_app_dir(), exe_dir, exe_dir.parent / "Resources"):
         bundled = base / "espeak-ng" / exe_name
         if bundled.exists():
             return str(bundled), str(bundled.parent)

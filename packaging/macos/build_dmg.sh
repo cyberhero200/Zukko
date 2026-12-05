@@ -17,15 +17,33 @@ PLIST="$APP/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string Zukko" "$PLIST" 2>/dev/null || true
 /usr/libexec/PlistBuddy -c "Add :LSMinimumSystemVersion string 11.0" "$PLIST" 2>/dev/null || true
 
-# Ad-hoc signature with mic entitlement so Apple Silicon runs it and can ask for the mic.
+# Signing. With Apple Developer secrets: real signature + notarization (no warnings).
+# Without them: ad-hoc signature (macOS shows "could not verify" once).
 cat > /tmp/zukko.entitlements <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>com.apple.security.device.audio-input</key><true/>
+  <key>com.apple.security.cs.allow-unsigned-executable-memory</key><true/>
+  <key>com.apple.security.cs.disable-library-validation</key><true/>
 </dict></plist>
 EOF
-codesign --force --deep --sign - --entitlements /tmp/zukko.entitlements "$APP" || codesign --force --deep --sign - "$APP" || true
+IDENTITY="-"
+if [ -n "${MACOS_CERT_P12_BASE64:-}" ] && [ -n "${MACOS_SIGN_IDENTITY:-}" ]; then
+  KC=/tmp/zukko-build.keychain
+  security create-keychain -p zukko "$KC"
+  security set-keychain-settings "$KC"
+  security unlock-keychain -p zukko "$KC"
+  echo "$MACOS_CERT_P12_BASE64" | base64 --decode > /tmp/zukko-cert.p12
+  security import /tmp/zukko-cert.p12 -k "$KC" -P "$MACOS_CERT_PASSWORD" -T /usr/bin/codesign
+  security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+  security set-key-partition-list -S apple-tool:,apple: -s -k zukko "$KC"
+  IDENTITY="$MACOS_SIGN_IDENTITY"
+fi
+OPTS=""
+[ "$IDENTITY" != "-" ] && OPTS="--options runtime --timestamp"
+codesign --force --deep $OPTS --sign "$IDENTITY" --entitlements /tmp/zukko.entitlements "$APP" \
+  || codesign --force --deep --sign - "$APP" || true
 
 # Retina background: combine 1x + 2x into one TIFF.
 BG="packaging/macos/dmg-background.png"
@@ -51,5 +69,12 @@ else
   cp -R "$APP" "$STAGE/"
   ln -s /Applications "$STAGE/Applications"
   hdiutil create -volname "Zukko" -srcfolder "$STAGE" -ov -format UDZO "out/${NAME}.dmg"
+fi
+if [ "$IDENTITY" != "-" ] && [ -n "${APPLE_ID:-}" ]; then
+  codesign --force --sign "$IDENTITY" "out/${NAME}.dmg"
+  xcrun notarytool submit "out/${NAME}.dmg" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" \
+    --password "$APPLE_APP_PASSWORD" --wait
+  xcrun stapler staple "out/${NAME}.dmg"
+  echo "Notarized: opens with no warning"
 fi
 ls -la out
