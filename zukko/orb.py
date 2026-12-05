@@ -79,10 +79,10 @@ class Orb:
         self.bg = self.transparent or C["bg"]
         self.canvas = tk.Canvas(self.win, bg=self.bg, highlightthickness=0, bd=0)
         self.canvas.pack(fill="both", expand=True)
-        fam = tkfont.nametofont("TkDefaultFont").actual("family")
-        self.font = (fam, 13)
-        self.font_small = (fam, 11)
-        self.font_bold = (fam, 12, "bold")
+        from .typography import F
+        self.font = F("body")
+        self.font_small = F("small")
+        self.font_bold = F("body", "bold")
 
         self.native = None  # macOS frosted glass
         if OS == "Darwin" and self.transparent and self.cfg.get("native_glass", False) and not self.cfg.get("_safe_mode"):

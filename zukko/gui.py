@@ -11,6 +11,7 @@ from pathlib import Path
 from tkinter import messagebox
 
 from . import NAME, VERSION, config
+from .typography import F, M
 from .assistant import Assistant
 from .i18n import LANGS, set_lang, t
 from .listener import deps_ok, download_model, model_ready
@@ -18,9 +19,6 @@ from . import updater
 from .widgets import C, ChatView, FlatButton, IconButton, RoundEntry, progress_bar
 
 ASSETS = Path(__file__).resolve().parent / "assets"
-FONT = ("Segoe UI", 11)
-FONT_B = ("Segoe UI", 11, "bold")
-SMALL = ("Segoe UI", 9)
 
 
 class App:
@@ -28,6 +26,8 @@ class App:
         self.cfg = cfg
         self.events = queue.Queue()
         self.root = tk.Tk()
+        from .typography import init as _init_type
+        _init_type(self.root)
         self.root.geometry("1060x720")
         self.root.minsize(400, 520)
         self.root.configure(bg=C["bg"])
@@ -63,7 +63,7 @@ class App:
             pass
 
     def _check(self, parent, var, command):
-        return tk.Checkbutton(parent, variable=var, command=command, font=SMALL, fg=C["muted"], bg=C["bg"],
+        return tk.Checkbutton(parent, variable=var, command=command, font=F("small"), fg=C["muted"], bg=C["bg"],
                               selectcolor=C["panel"], activebackground=C["bg"], activeforeground=C["text"], bd=0)
 
     def _build(self):
@@ -76,8 +76,8 @@ class App:
             pass
         titles = tk.Frame(head, bg=C["panel"])
         titles.pack(side="left", padx=12)
-        tk.Label(titles, text=self.name, font=("Segoe UI", 17, "bold"), fg=C["text"], bg=C["panel"]).pack(anchor="w")
-        self.status = tk.Label(titles, text="", font=SMALL, fg=C["accent"], bg=C["panel"])
+        tk.Label(titles, text=self.name, font=F("title", "bold"), fg=C["text"], bg=C["panel"]).pack(anchor="w")
+        self.status = tk.Label(titles, text="", font=F("small"), fg=C["accent"], bg=C["panel"])
         self.status.pack(anchor="w")
         right = tk.Frame(head, bg=C["panel"])
         right.pack(side="right")
@@ -92,13 +92,12 @@ class App:
         self.voice_var = tk.BooleanVar(value=self.cfg.get("speak", True))
 
         body = tk.Frame(self.root, bg=C["bg"])
-        fam = tkfont.nametofont("TkDefaultFont").actual("family")
         self.dash_holder = tk.Frame(body, bg=C["bg"], padx=12, pady=12)
-        self.chat = ChatView(body, (fam, 13), (fam, 10), t("ui_you"), self.name)
+        self.chat = ChatView(body, F("lead") if F("body")[1] < 12 else F("body"), F("small"), t("ui_you"), self.name)
         self.chat.pack(side="left", fill="both", expand=True)
         self.dashboard = None
 
-        self.partial = tk.Label(self.root, text="", font=(fam, 11, "italic"), fg=C["muted"], bg=C["bg"], anchor="w", padx=18)
+        self.partial = tk.Label(self.root, text="", font=F("body", "italic"), fg=C["muted"], bg=C["bg"], anchor="w", padx=18)
         bar = tk.Frame(self.root, bg=C["bg"], padx=14, pady=14)
         bar.pack(side="bottom", fill="x")
         self.partial.pack(side="bottom", fill="x")
@@ -106,7 +105,7 @@ class App:
         self.mic = IconButton(bar, "mic", self.on_mic, size=44)
         self.mic_enabled = True
         self.mic.pack(side="left")
-        self.entry_box = RoundEntry(bar, width=300, height=44, font=(fam, 13), placeholder="")
+        self.entry_box = RoundEntry(bar, width=300, height=44, font=F("lead") if F("body")[1] < 12 else F("body"), placeholder="")
         self.entry_box.pack(side="left", fill="x", expand=True, padx=10)
         self.entry = self.entry_box.entry
         self.entry.bind("<Return>", lambda e: self.on_send())
@@ -371,6 +370,12 @@ class App:
     def show_window(self):
         self.root.deiconify()
         self.root.lift()
+        if getattr(self, "hud", None):
+            for c in self.hud.corners:
+                try:
+                    c.win.lower(self.root)
+                except tk.TclError:
+                    pass
         self.root.focus_force()
         self.entry.focus_set()
         if self.orb:
@@ -508,17 +513,17 @@ class UpdateDialog:
         w.configure(bg=C["bg"])
         w.resizable(False, False)
         _float_window(w, app.root)
-        tk.Label(w, text=t("up_title"), font=("Segoe UI", 18, "bold"), fg=C["text"], bg=C["bg"]).pack(padx=30, pady=(24, 6))
-        tk.Label(w, text=t("up_text", new=up.version, old=VERSION), font=("Segoe UI", 11), fg=C["muted"],
+        tk.Label(w, text=t("up_title"), font=F("title", "bold"), fg=C["text"], bg=C["bg"]).pack(padx=30, pady=(24, 6))
+        tk.Label(w, text=t("up_text", new=up.version, old=VERSION), font=F("body"), fg=C["muted"],
                  bg=C["bg"], justify="center").pack(padx=30)
         notes = "\n".join(l.strip() for l in up.notes.splitlines() if l.strip().startswith(("-", "*")))[:700]
         notes = _bmp(notes).replace("`", "")
         if notes:
-            tk.Label(w, text=t("up_whats_new"), font=("Segoe UI", 10, "bold"), fg=C["gold"], bg=C["bg"]).pack(anchor="w", padx=30, pady=(14, 2))
-            tk.Label(w, text=notes.replace("**", ""), font=("Segoe UI", 10), fg=C["text"], bg=C["panel"], justify="left",
+            tk.Label(w, text=t("up_whats_new"), font=F("small", "bold"), fg=C["gold"], bg=C["bg"]).pack(anchor="w", padx=30, pady=(14, 2))
+            tk.Label(w, text=notes.replace("**", ""), font=F("small"), fg=C["text"], bg=C["panel"], justify="left",
                      wraplength=400, padx=12, pady=8, anchor="w").pack(fill="x", padx=30)
         self.bar = progress_bar(w, width=400)
-        self.status = tk.Label(w, text="", font=("Segoe UI", 10), fg=C["accent"], bg=C["bg"], wraplength=400)
+        self.status = tk.Label(w, text="", font=F("small"), fg=C["accent"], bg=C["bg"], wraplength=400)
         self.buttons = tk.Frame(w, bg=C["bg"])
         self.buttons.pack(fill="x", padx=30, pady=20)
         can_auto = bool(up.url) and updater.frozen()

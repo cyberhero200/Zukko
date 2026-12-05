@@ -14,6 +14,7 @@ import tkinter as tk
 from pathlib import Path
 
 from . import NAME, config
+from .typography import F, M
 from .i18n import LANGS, raw, set_lang, t
 from .listener import deps_ok, download_model, import_from_downloads, model_ready
 from .speaker import Speaker
@@ -32,6 +33,8 @@ class Onboarding:
     def __init__(self, cfg: dict, root=None):
         self.cfg = cfg
         self.root = root or tk.Tk()
+        from .typography import init as _init_type
+        _init_type(self.root)
         self.root.title(NAME)
         self.root.geometry("560x620")
         self.root.resizable(False, False)
@@ -88,12 +91,12 @@ class Onboarding:
             cv = tk.Canvas(self.body, width=120, height=120, bg=C["bg"], highlightthickness=0)
             draw_icon(cv, "check" if icon == "logo" else icon, 60, 60)
             cv.pack(pady=(26, 10))
-        tk.Label(self.body, text=title, font=("Segoe UI", 22, "bold"), fg=C["text"], bg=C["bg"]).pack()
-        tk.Label(self.body, text=text, font=("Segoe UI", 12), fg=C["muted"], bg=C["bg"],
+        tk.Label(self.body, text=title, font=F("display", "bold"), fg=C["text"], bg=C["bg"]).pack()
+        tk.Label(self.body, text=text, font=F("body"), fg=C["muted"], bg=C["bg"],
                  justify="center", wraplength=460).pack(pady=(8, 18))
 
     def _status(self, text="", color=None):
-        lbl = tk.Label(self.body, text=text, font=("Segoe UI", 11), fg=color or C["accent"], bg=C["bg"],
+        lbl = tk.Label(self.body, text=text, font=F("body"), fg=color or C["accent"], bg=C["bg"],
                        wraplength=460, justify="center")
         lbl.pack(pady=(12, 0))
         return lbl
@@ -101,7 +104,7 @@ class Onboarding:
     # --- Steps ------------------------------------------------------------------
     def _step_welcome(self):
         self._header("logo", t("ob_welcome_title"), t("ob_welcome_text"))
-        tk.Label(self.body, text=t("ob_lang"), font=("Segoe UI", 10), fg=C["muted"], bg=C["bg"]).pack()
+        tk.Label(self.body, text=t("ob_lang"), font=F("small"), fg=C["muted"], bg=C["bg"]).pack()
         row = tk.Frame(self.body, bg=C["bg"])
         row.pack(pady=8)
         for code, label in LANGS.items():
@@ -118,7 +121,7 @@ class Onboarding:
         self.mic_btn = FlatButton(self.body, t("ob_mic_test"), self.test_mic, kind="secondary")
         self.mic_btn.pack()
         self.mic_status = self._status()
-        self.mic_help = tk.Label(self.body, text="", font=("Segoe UI", 9), fg=C["muted"], bg=C["bg"], wraplength=460)
+        self.mic_help = tk.Label(self.body, text="", font=F("small"), fg=C["muted"], bg=C["bg"], wraplength=460)
         self.mic_help.pack(pady=(6, 0))
 
     def _step_model(self):
@@ -143,7 +146,7 @@ class Onboarding:
         if not self.speaker.available:
             self._status(t("ob_voice_missing"), C["gold"])
             FlatButton(self.body, t("ob_voice_help_" + _os_key()), None, kind="secondary",
-                       font=("Consolas", 10), padx=14, pady=6).pack(pady=8)
+                       font=M("small"), padx=14, pady=6).pack(pady=8)
             return
         FlatButton(self.body, t("ob_voice_test"), self.test_voice, kind="secondary").pack()
         self.voice_status = self._status()
@@ -151,7 +154,7 @@ class Onboarding:
     def _step_howto(self):
         self._header("chat", t("ob_howto_title"), t("ob_howto_text"))
         for ex in raw("ob_howto_examples"):
-            FlatButton(self.body, "“%s”" % ex, None, kind="secondary", font=("Segoe UI", 11, "bold"),
+            FlatButton(self.body, "“%s”" % ex, None, kind="secondary", font=F("body", "bold"),
                        padx=14, pady=4).pack(pady=3)
 
     def _step_done(self):
@@ -248,10 +251,10 @@ class Onboarding:
         self._manual_row = tk.Frame(self.body, bg=C["bg"])
         self._manual_row.pack(pady=(10, 0))
         FlatButton(self._manual_row, t("ob_model_manual"), lambda: webbrowser.open(config.model_url(self.cfg)),
-                   kind="secondary", font=("Segoe UI", 10, "bold")).pack(side="left", padx=4)
+                   kind="secondary", font=F("small", "bold")).pack(side="left", padx=4)
         FlatButton(self._manual_row, t("ob_model_check"), self._check_manual,
-                   font=("Segoe UI", 10, "bold")).pack(side="left", padx=4)
-        tk.Label(self.body, text=t("ob_model_manual_hint"), font=("Segoe UI", 9), fg=C["muted"],
+                   font=F("small", "bold")).pack(side="left", padx=4)
+        tk.Label(self.body, text=t("ob_model_manual_hint"), font=F("small"), fg=C["muted"],
                  bg=C["bg"], wraplength=460).pack(pady=(6, 0))
 
     def _check_manual(self):

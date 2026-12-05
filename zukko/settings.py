@@ -11,6 +11,7 @@ import tkinter as tk
 import webbrowser
 
 from . import config
+from .typography import F, M
 from .hotkeys import pretty_hotkey, from_tk_event
 from .i18n import LANGS, set_lang, t
 from .llm import PROVIDERS, migrate
@@ -48,11 +49,11 @@ class Settings:
                 w.iconphoto(True, app._icon)
         except (AttributeError, tk.TclError):
             pass
-        self.font = ("Segoe UI", 11)
-        self.small = ("Segoe UI", 9)
+        self.font = F("body")
+        self.small = F("small")
         self.tab = "general"
         self._recording = None
-        tk.Label(w, text=t("set_title"), font=("Segoe UI", 20, "bold"), fg=C["text"], bg=C["bg"]).pack(anchor="w", padx=24, pady=(20, 8))
+        tk.Label(w, text=t("set_title"), font=F("display", "bold"), fg=C["text"], bg=C["bg"]).pack(anchor="w", padx=24, pady=(20, 8))
         self.tabs = tk.Frame(w, bg=C["bg"])
         self.tabs.pack(fill="x", padx=20)
         self.body = tk.Frame(w, bg=C["bg"])
@@ -73,7 +74,7 @@ class Settings:
         for key in ("general", "voice", "keys", "ai"):
             kind = "primary" if key == self.tab else "secondary"
             FlatButton(self.tabs, t("set_tab_" + key), lambda k=key: self._switch(k), kind=kind,
-                       font=("Segoe UI", 10, "bold"), padx=14, pady=6).pack(side="left", padx=4)
+                       font=F("small", "bold"), padx=14, pady=6).pack(side="left", padx=4)
         getattr(self, "_tab_" + self.tab)()
 
     def _switch(self, key):
@@ -82,7 +83,7 @@ class Settings:
         self.render()
 
     def _label(self, text, hint=None):
-        tk.Label(self.body, text=text, font=("Segoe UI", 10, "bold"), fg=C["muted"], bg=C["bg"]).pack(anchor="w", pady=(12, 4))
+        tk.Label(self.body, text=text, font=F("small", "bold"), fg=C["muted"], bg=C["bg"]).pack(anchor="w", pady=(12, 4))
         if hint:
             tk.Label(self.body, text=hint, font=self.small, fg=C["muted"], bg=C["bg"], wraplength=500, justify="left").pack(anchor="w")
 
@@ -95,7 +96,7 @@ class Settings:
         for value, text in options:
             kind = "primary" if value == current else "secondary"
             FlatButton(row, text, lambda v=value: self._set_and_render(path, v, on_change), kind=kind,
-                       font=("Segoe UI", 10, "bold"), padx=12, pady=5).pack(side="left", padx=(0, 6))
+                       font=F("small", "bold"), padx=12, pady=5).pack(side="left", padx=(0, 6))
         if hint:
             tk.Label(self.body, text=hint, font=self.small, fg=C["muted"], bg=C["bg"], wraplength=500, justify="left").pack(anchor="w", pady=(4, 0))
 
@@ -153,9 +154,9 @@ class Settings:
         row.pack(anchor="w")
         for key in ("slow", "normal", "fast"):
             FlatButton(row, t("set_" + key), lambda k=key: self._set_speed(k), kind="primary" if key == speed else "secondary",
-                       font=("Segoe UI", 10, "bold"), padx=12, pady=5).pack(side="left", padx=(0, 6))
+                       font=F("small", "bold"), padx=12, pady=5).pack(side="left", padx=(0, 6))
         FlatButton(self.body, t("set_test_voice"), self._test_voice, kind="secondary",
-                   font=("Segoe UI", 10, "bold")).pack(anchor="w", pady=(18, 0))
+                   font=F("small", "bold")).pack(anchor="w", pady=(18, 0))
 
     def _set_speed(self, key):
         rate, wpm = SPEEDS[key]
@@ -173,7 +174,7 @@ class Settings:
             self._label(label)
             text = t("set_hk_record") if self._recording == key else pretty_hotkey(self.draft.get(key, "")) or "—"
             FlatButton(self.body, "  %s  " % text, lambda k=key: self._record(k),
-                       kind="primary" if self._recording == key else "secondary", font=("Segoe UI", 12, "bold")).pack(anchor="w")
+                       kind="primary" if self._recording == key else "secondary", font=F("body", "bold")).pack(anchor="w")
         tk.Label(self.body, text=t("set_hk_hint"), font=self.small, fg=C["muted"], bg=C["bg"]).pack(anchor="w", pady=(14, 0))
         if OS == "Darwin":
             from .hotkeys import mac_request_access, mac_trusted
@@ -183,8 +184,8 @@ class Settings:
                 tk.Label(self.body, text=t("set_hk_hint_mac"), font=self.small, fg=C["gold"], bg=C["bg"], wraplength=500,
                          justify="left").pack(anchor="w", pady=(6, 4))
                 FlatButton(self.body, t("set_hk_grant"), mac_request_access, kind="secondary",
-                           font=("Segoe UI", 10, "bold")).pack(anchor="w")
-        FlatButton(self.body, t("set_hk_reset"), self._reset_keys, kind="ghost", font=("Segoe UI", 10, "bold")).pack(anchor="w", pady=(12, 0))
+                           font=F("small", "bold")).pack(anchor="w")
+        FlatButton(self.body, t("set_hk_reset"), self._reset_keys, kind="ghost", font=F("small", "bold")).pack(anchor="w", pady=(12, 0))
 
     def _record(self, key):
         self._recording = key
@@ -226,9 +227,9 @@ class Settings:
             head = tk.Frame(box, bg=C["panel"])
             head.pack(fill="x")
             tk.Label(head, text=title if name != "custom" else t("set_other") + " (OpenRouter, Groq, DeepSeek...)",
-                     font=("Segoe UI", 11, "bold"), fg=C["text"], bg=C["panel"]).pack(side="left")
+                     font=F("body", "bold"), fg=C["text"], bg=C["panel"]).pack(side="left")
             FlatButton(head, t("set_get_key") + " ↗", lambda u=KEY_LINKS[name]: webbrowser.open(u), kind="ghost",
-                       font=("Segoe UI", 9, "bold"), padx=4, pady=0).pack(side="right")
+                       font=F("small", "bold"), padx=4, pady=0).pack(side="right")
             grid = tk.Frame(box, bg=C["panel"])
             grid.pack(fill="x", pady=(6, 0))
             rows = []
@@ -243,7 +244,7 @@ class Settings:
                 e.grid(row=i, column=1, sticky="w", pady=2)
                 if secret:
                     FlatButton(grid, t("set_show"), lambda en=e.entry: en.configure(show="" if en.cget("show") else "•"),
-                               kind="ghost", font=("Segoe UI", 9), padx=6, pady=0).grid(row=i, column=2)
+                               kind="ghost", font=F("small"), padx=6, pady=0).grid(row=i, column=2)
 
     # --- save ---------------------------------------------------------------------------
     def save(self):

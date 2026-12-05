@@ -29,6 +29,12 @@ def round_rect(canvas, x0, y0, x1, y1, r, **kw):
     return canvas.create_polygon(round_rect_points(x0, y0, x1, y1, r), smooth=True, splinesteps=16, **kw)
 
 
+def _shade(color, k):
+    c = color.lstrip("#")
+    r, g, b = (int(c[i:i + 2], 16) for i in (0, 2, 4))
+    return "#%02x%02x%02x" % (int(r * k), int(g * k), int(b * k))
+
+
 def _parent_bg(parent):
     try:
         return parent["bg"]
@@ -46,7 +52,8 @@ class FlatButton(tk.Canvas):
         "danger": ("#D9434B", "#FFFFFF", "#F0565E", "#FFFFFF"),
     }
 
-    def __init__(self, parent, text, command, kind="primary", font=("Segoe UI", 11, "bold"), **kw):
+    def __init__(self, parent, text, command, kind="primary", font=None, **kw):
+        font = font or F("body", "bold")
         self._padx = kw.pop("padx", 16)
         self._pady = kw.pop("pady", 8)
         self._radius = kw.pop("radius", None)
@@ -59,10 +66,23 @@ class FlatButton(tk.Canvas):
         self._command = command
         self._enabled = True
         self._hovering = False
-        self.bind("<Button-1>", lambda e: self._enabled and self._command and self._command())
+        self._pressed = False
+        self.bind("<ButtonPress-1>", lambda e: self._press(True))
+        self.bind("<ButtonRelease-1>", self._release)
         self.bind("<Enter>", lambda e: self._set_hover(True))
-        self.bind("<Leave>", lambda e: self._set_hover(False))
+        self.bind("<Leave>", lambda e: (setattr(self, "_pressed", False), self._set_hover(False)))
         self._draw()
+
+    def _press(self, on):
+        self._pressed = on and self._enabled
+        self._draw()
+
+    def _release(self, e):
+        was = self._pressed
+        self._press(False)
+        inside = 0 <= e.x <= self.winfo_width() and 0 <= e.y <= self.winfo_height()
+        if was and inside and self._command:
+            self._command()
 
     def _draw(self):
         self.delete("all")
@@ -70,6 +90,8 @@ class FlatButton(tk.Canvas):
         h = self._font.metrics("linespace") + self._pady * 2
         super().configure(width=w, height=h)
         fill = self._hover if (self._hovering and self._enabled and self._hover) else self._fill
+        if self._pressed and fill:
+            fill = _shade(fill, 0.82)
         fg = self._hover_fg if (self._hovering and self._enabled) else (self._fg if self._enabled else C["muted"])
         if fill:
             r = self._radius if self._radius is not None else h / 2
@@ -98,7 +120,8 @@ class FlatButton(tk.Canvas):
 class RoundEntry(tk.Canvas):
     """A pill-shaped text field. Access the real Entry as .entry."""
 
-    def __init__(self, parent, width=280, height=38, fill=None, font=("Segoe UI", 11), placeholder="", bg=None, **entry_kw):
+    def __init__(self, parent, width=280, height=38, fill=None, font=None, placeholder="", bg=None, **entry_kw):
+        font = font or F("body")
         bg = bg or _parent_bg(parent)
         super().__init__(parent, width=width, height=height, bg=bg, highlightthickness=0, bd=0)
         self.fill = fill or C["panel"]

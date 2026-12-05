@@ -63,6 +63,9 @@ class Corner:
         self.cv = tk.Canvas(self.win, width=w, height=h, bg=bg, highlightthickness=0, bd=0)
         self.cv.pack()
         self.place()
+        if OS != "Darwin":
+            # Windows/Linux: behave like desktop widgets — stay behind normal app windows.
+            self.win.after(200, self.win.lower)
 
     def place(self):
         sw, sh = self.win.winfo_screenwidth(), self.win.winfo_screenheight()
@@ -78,7 +81,8 @@ class HUD:
     def __init__(self, app):
         self.app = app
         root = app.root
-        self.font = _mono()
+        from .typography import _state
+        self.font = _state.get("mono") or _mono()
         self.tl = Corner(root, 360, 120, "nw")
         self.tr = Corner(root, 300, 90, "ne")
         self.bl = Corner(root, 270, 120, "sw")

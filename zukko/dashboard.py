@@ -12,6 +12,7 @@ import time
 import tkinter as tk
 
 from . import config, tools
+from .typography import F, M
 from .i18n import t
 from .widgets import C, FlatButton, Toggle, draw_mark, progress_bar, round_rect
 
@@ -21,7 +22,7 @@ class Panel(tk.Frame):
         super().__init__(parent, bg=C["bg"])
         self.cv = tk.Canvas(self, bg=C["bg"], highlightthickness=0, height=10)
         self.inner = tk.Frame(self, bg=C["panel"], padx=14, pady=10)
-        tk.Label(self.inner, text=title.upper(), font=("Segoe UI", 9, "bold"), fg=C["accent"], bg=C["panel"]).pack(anchor="w")
+        tk.Label(self.inner, text=title.upper(), font=F("small", "bold"), fg=C["accent"], bg=C["panel"]).pack(anchor="w")
         self.inner.pack(fill="both", expand=True, padx=1, pady=1)
         self.configure(highlightthickness=1, highlightbackground=C["line"])
 
@@ -53,9 +54,9 @@ class Dashboard(tk.Frame):
         self.core.pack(side="left")
         info = tk.Frame(row, bg=C["panel"])
         info.pack(side="left", padx=12)
-        self.state_lbl = tk.Label(info, text="", font=("Segoe UI", 15, "bold"), fg=C["text"], bg=C["panel"])
+        self.state_lbl = tk.Label(info, text="", font=F("title", "bold"), fg=C["text"], bg=C["panel"])
         self.state_lbl.pack(anchor="w")
-        self.sub_lbl = tk.Label(info, text="", font=("Segoe UI", 9), fg=C["muted"], bg=C["panel"], justify="left")
+        self.sub_lbl = tk.Label(info, text="", font=F("small"), fg=C["muted"], bg=C["panel"], justify="left")
         self.sub_lbl.pack(anchor="w")
 
         # System
@@ -65,10 +66,10 @@ class Dashboard(tk.Frame):
         for key in ("cpu", "ram", "disk", "battery"):
             r = tk.Frame(sysp.inner, bg=C["panel"])
             r.pack(fill="x", pady=2)
-            tk.Label(r, text=t("os_" + key), width=8, anchor="w", font=("Segoe UI", 9), fg=C["muted"], bg=C["panel"]).pack(side="left")
+            tk.Label(r, text=t("os_" + key), width=8, anchor="w", font=F("small"), fg=C["muted"], bg=C["panel"]).pack(side="left")
             bar = progress_bar(r, width=170, height=8)
             bar.pack(side="left", padx=4)
-            val = tk.Label(r, text="—", width=6, anchor="e", font=("Segoe UI", 9, "bold"), fg=C["text"], bg=C["panel"])
+            val = tk.Label(r, text="—", width=6, anchor="e", font=F("small", "bold"), fg=C["text"], bg=C["panel"])
             val.pack(side="left")
             self.bars[key] = (bar, val)
 
@@ -80,13 +81,13 @@ class Dashboard(tk.Frame):
         for key in ("files", "screen", "system", "dry_run"):
             r = tk.Frame(perm.inner, bg=C["panel"])
             r.pack(fill="x", pady=2)
-            tk.Label(r, text=t("os_perm_" + key), font=("Segoe UI", 10), fg=C["text"], bg=C["panel"]).pack(side="left")
+            tk.Label(r, text=t("os_perm_" + key), font=F("small"), fg=C["text"], bg=C["panel"]).pack(side="left")
             default = key != "dry_run"
             tg = Toggle(r, perms.get(key, default), command=lambda v, k=key: self._set_perm(k, v))
             tg.pack(side="right")
             self.toggles[key] = tg
         FlatButton(perm.inner, "■  " + t("os_stop"), self.app.emergency_stop, kind="danger",
-                   font=("Segoe UI", 11, "bold"), radius=12, padx=86).pack(anchor="w", pady=(10, 2))
+                   font=F("body", "bold"), radius=12, padx=86).pack(anchor="w", pady=(10, 2))
 
         # Memory
         mem = Panel(body, t("os_memory"))
@@ -95,15 +96,15 @@ class Dashboard(tk.Frame):
         self.mem_box.pack(fill="x", pady=(4, 0))
         btns = tk.Frame(mem.inner, bg=C["panel"])
         btns.pack(fill="x", pady=(6, 0))
-        FlatButton(btns, t("os_mem_export"), self._export_memory, kind="secondary", font=("Segoe UI", 9, "bold"),
+        FlatButton(btns, t("os_mem_export"), self._export_memory, kind="secondary", font=F("small", "bold"),
                    padx=10, pady=4).pack(side="left")
-        FlatButton(btns, t("os_mem_clear"), self._clear_memory, kind="ghost", font=("Segoe UI", 9, "bold"),
+        FlatButton(btns, t("os_mem_clear"), self._clear_memory, kind="ghost", font=F("small", "bold"),
                    padx=10, pady=4).pack(side="right")
 
         # Activity log
         logp = Panel(body, t("os_log"))
         logp.pack(fill="x")
-        self.log = tk.Text(logp.inner, height=6, bg=C["panel"], fg=C["muted"], font=("Menlo", 9), bd=0,
+        self.log = tk.Text(logp.inner, height=6, bg=C["panel"], fg=C["muted"], font=M("caption"), bd=0,
                            highlightthickness=0, wrap="none", state="disabled")
         self.log.tag_configure("ok", foreground=C["accent"])
         self.log.tag_configure("bad", foreground=C["gold"])
@@ -210,13 +211,13 @@ class Dashboard(tk.Frame):
         mem = self.app.assistant.brain.memory
         items = ([("name", t("mem_name", user=mem.name))] if mem.name else []) + [("fact", f) for f in mem.data["facts"][-5:]]
         if not items:
-            tk.Label(self.mem_box, text=t("mem_empty"), font=("Segoe UI", 9), fg=C["muted"], bg=C["panel"],
+            tk.Label(self.mem_box, text=t("mem_empty"), font=F("small"), fg=C["muted"], bg=C["panel"],
                      wraplength=280, justify="left").pack(anchor="w")
         for kind, text in items:
             r = tk.Frame(self.mem_box, bg=C["panel"])
             r.pack(fill="x", pady=1)
-            tk.Label(r, text="• " + text[:44], font=("Segoe UI", 9), fg=C["text"], bg=C["panel"], anchor="w").pack(side="left")
-            FlatButton(r, "×", lambda k=kind, x=text: self._forget(k, x), kind="ghost", font=("Segoe UI", 10, "bold"),
+            tk.Label(r, text="• " + text[:44], font=F("small"), fg=C["text"], bg=C["panel"], anchor="w").pack(side="left")
+            FlatButton(r, "×", lambda k=kind, x=text: self._forget(k, x), kind="ghost", font=F("small", "bold"),
                        padx=4, pady=0).pack(side="right")
 
     def _forget(self, kind, text):

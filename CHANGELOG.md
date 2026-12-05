@@ -1,5 +1,12 @@
 # O'zgarishlar · Changelog
 
+## 0.9.1 — 2026-12-05
+
+- 🔤 **Shriftlar qayta qilindi:** avval hamma joyda Windows shrifti (Segoe UI) yozilgan edi — Mac'da u yo'q, shuning uchun tasodifiy xunuk shrift chiqardi. Endi har tizimning o'z shrifti: Mac'da **SF Pro** (Apple'ning tizim shrifti) va SF Mono, Windows'da Segoe UI va Consolas, Linux'da Inter/Noto Sans
+- 📏 Bitta o'lchamlar tizimi (caption · small · body · lead · title · display) — hamma oynada izchil
+- 👆 Tugmalar bosilganda to'qroq bo'ladi (bosish hissi), faqat tugma ustida qo'yib yuborilganda ishlaydi
+- 🛰 HUD Windows'da dasturlar orqasida turadi; Linux'da standart o'chiq (shaffoflik yo'q)
+
 ## 0.9.0 — 2026-12-05 · HUD
 
 - 🛰 **JARVIS uslubidagi HUD** ekran burchaklarida: chap tepada `Z . U . K . K . O .`, tizim va rejim; o'ng tepada katta soat va sana; chap pastda "Tizim ko'rsatkichlari" (protsessor, xotira); o'ng pastda holatga qarab aylanadigan skaner halqasi. Mac'da ish stoli qatlamida (dasturlar orqasida, sichqonchaga xalaqit bermaydi)
