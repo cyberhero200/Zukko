@@ -54,6 +54,10 @@ Zukko:  Afandi kalkulyator sotib olibdi...
 - 🔒 **Maxfiylik:** nutqni tanish to'liq kompyuterning o'zida bo'ladi. Hech qanday server, hech qanday kalit.
 - 🔤 **Lotin va kirill:** `o'chir`, `oʻchir`, `ochir`, `ўчир` — hammasini bir xil tushunadi.
 - 🔢 **O'zbekcha sonlar:** "yigirma besh qo'shuv o'n necha bo'ladi?" → "Javob: 35."
+- ✍️ **Xatolarni kechiradi:** "kalkulatrni och", "telegarmni och" — noto'g'ri eshitilgan yoki xato yozilgan so'zlarni o'zi tuzatadi.
+- 📂 **Fayllaringizni topadi:** "referat faylini top" — kompyuterdan qidirib, ochib beradi.
+- 🇬🇧 **English ham bor:** sozlamalardan tanlang. Lekin asosiy til — o'zbek tili.
+- 🧠 **Ixtiyoriy AI miya:** xohlasangiz, lokal (Ollama) yoki bulutli AI (OpenAI-ga mos API, Claude) ulab, istalgan savolga javob oling.
 - 🪶 **Yengil:** oyna oddiy tkinter'da, faqat 2 ta kutubxona. Oynasiz konsol rejimi ham bor.
 
 <p align="center"><img src="branding/screenshot.png" alt="Zukko oynasi" width="360"></p>
@@ -105,6 +109,9 @@ Modelni boshqa kompyuterda <a href="https://alphacephei.com/vosk/models/vosk-mod
 | *Zukko* | Uyg'onadi: "Labbay?" |
 | *Soat necha?* · *Bugun nechanchi sana?* | Vaqt va sanani aytadi |
 | *YouTube'ni och* · *Telegramni och* · *Kalkulyatorni och* | Sayt yoki dasturni ochadi |
+| *Hujjatlarni och* · *Yuklamalar papkasini och* | Papkani ochadi |
+| *Referat faylini top* · *Oxirgi fayllar* | Faylni qidirib ochadi |
+| *Batareya necha foiz?* | Batareya holatini aytadi |
 | *Navoiy haqida qidir* | Google'da qidiradi |
 | *YouTube'da Yulduz Usmonova qo'y* | YouTube'da qidiradi |
 | *Besh daqiqaga taymer qo'y* | Taymer qo'yadi va vaqti kelganda aytadi |
@@ -129,10 +136,33 @@ pip install -r requirements.txt
 python -m zukko              # oyna
 python -m zukko --cli        # konsol (eng yengil)
 python -m zukko --no-voice   # faqat matn
-python -m pytest             # 56 ta test
+python -m zukko --lang en    # English
+python -m pytest             # 93 ta test
 ```
 
-Sozlamalar: `~/.zukko/config.json` — ism, uyg'otish so'zlari, shahar, ovoz tezligi va balandligi.
+Sozlamalar: `~/.zukko/config.json` — til (`uz`/`en`), ism, uyg'otish so'zlari, shahar, ovoz tezligi va AI.
+
+<details>
+<summary><b>🧠 AI miyani ulash (ixtiyoriy)</b></summary>
+
+Zukko o'z buyruqlarini AI'siz bajaradi. Boshqa savollar uchun (masalan, "Amir Temur kim?") `config.json` dagi `"ai"` bo'limini to'ldiring:
+
+```json
+"ai": { "provider": "ollama", "model": "qwen2.5:3b" }
+```
+```json
+"ai": { "provider": "openai", "url": "https://api.openai.com/v1", "model": "gpt-4o-mini", "api_key": "sk-..." }
+```
+```json
+"ai": { "provider": "anthropic", "model": "claude-haiku-5-5", "api_key": "sk-ant-..." }
+```
+
+`ollama` — kompyuterning o'zida, bepul (4+ GB RAM kerak). `openai`/`anthropic` — bulutda, internet va API kalit kerak.
+</details>
+
+### Yangi versiya chiqarish
+
+`Actions` → **Build & release** → **Run workflow** → versiyani yozing (masalan `0.2.0`). 10–15 daqiqada Releases sahifasida barcha o'rnatuvchilar paydo bo'ladi. (Yoki `git tag v0.2.0 && git push --tags`.)
 
 ### Qanday ishlaydi
 
@@ -144,12 +174,13 @@ Sozlamalar: `~/.zukko/config.json` — ism, uyg'otish so'zlari, shahar, ovoz tez
 | Fayl | Vazifasi |
 |---|---|
 | `text.py` | O'zbek matnini tozalash, kirill → lotin, sonlar ↔ so'zlar |
-| `intents.py` | Buyruqni tushunish (qoidalar, AI kerak emas) |
+| `intents.py` | Buyruqni tushunish (o'zbekcha + inglizcha qoidalar, xatolarni tuzatish) |
+| `i18n.py` | Barcha matnlar: o'zbekcha (asosiy) va inglizcha |
 | `skills.py` | Kompyuterda bajariladigan ishlar (faqat standart kutubxona) |
 | `brain.py` | Buyruq → javob, tasdiqlash ("Rostdan o'chiraymi?") |
 | `listener.py` · `speaker.py` | Quloq (Vosk) va og'iz (espeak-ng) |
 | `gui.py` · `__main__.py` | Oyna va konsol |
-| `llm.py` | Ixtiyoriy: lokal [Ollama](https://ollama.com) bilan erkin suhbat |
+| `llm.py` | Ixtiyoriy AI miya: Ollama, OpenAI-ga mos API yoki Claude |
 
 ### 5 daqiqada yangi buyruq qo'shish
 
@@ -171,6 +202,7 @@ def coffee(self):
 - [x] Oflayn o'zbek nutqini tanish va ovozli javob
 - [x] 25+ buyruq, uyg'otish so'zi, oyna va konsol
 - [x] Windows, macOS, Linux o'rnatuvchilari
+- [x] English tili, fayl qidirish, xatolarni tuzatish, ixtiyoriy AI miya
 - [ ] 📱 Android ilovasi
 - [ ] Tabiiyroq o'zbek ovozi (yengil neyron TTS)
 - [ ] Ilova ichida sozlamalar oynasi
@@ -205,8 +237,9 @@ Zukko foydali bo'lsa:
 
 - **100% offline:** speech recognition with [Vosk](https://alphacephei.com/vosk/) (small Uzbek model, 49 MB) and speech output with [espeak-ng](https://github.com/espeak-ng/espeak-ng). No cloud, no API keys, your voice never leaves your computer.
 - **Runs on old hardware:** ~400 MB RAM, any dual-core CPU, Windows 7+ (64-bit), macOS, Linux.
-- **Uzbek-first:** Latin and Cyrillic script, every apostrophe variant, Uzbek number words and case suffixes.
-- **25+ commands:** apps, websites, Google/YouTube search, timers, notes, volume, screenshots, lock/shutdown (with confirmation), weather, math, jokes. Optional free-form chat through a local [Ollama](https://ollama.com) model.
+- **Uzbek-first, English too:** Latin and Cyrillic script, every apostrophe variant, Uzbek number words and case suffixes, plus fuzzy correction of misheard words. Switch to English in the top-right menu.
+- **30+ commands:** files and folders ("find my essay file"), battery, apps, websites, Google/YouTube search, timers, notes, volume, screenshots, lock/shutdown (with confirmation), weather, math, jokes. Optional free-form chat through a local [Ollama](https://ollama.com) model.
+- **Optional AI brain:** local (Ollama) or cloud (any OpenAI-compatible API, or Claude) for everything else.
 - **Installers** for Windows (`.exe`), macOS (`.dmg`) and Linux (`.deb`, `.AppImage`) are built automatically by GitHub Actions on every release.
 
 ```bash

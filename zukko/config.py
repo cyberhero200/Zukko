@@ -11,14 +11,31 @@ CONFIG_FILE = DATA_DIR / "config.json"
 NOTES_FILE = DATA_DIR / "eslatmalar.txt"
 MODELS_DIR = DATA_DIR / "models"
 
-# Small offline Uzbek speech model from alphacephei.com (49 MB, ~300 MB RAM).
-MODEL_NAME = "vosk-model-small-uz-0.22"
+# Small offline speech models from alphacephei.com (~300 MB RAM each).
+MODELS = {
+    "uz": ("vosk-model-small-uz-0.22", "49 MB"),
+    "en": ("vosk-model-small-en-us-0.15", "40 MB"),
+}
+MODEL_NAME = MODELS["uz"][0]  # Uzbek is the main language
 MODEL_URL = "https://alphacephei.com/vosk/models/%s.zip" % MODEL_NAME
+
+
+def model_name(cfg: dict) -> str:
+    return MODELS.get(cfg.get("language", "uz"), MODELS["uz"])[0]
+
+
+def model_size(cfg: dict) -> str:
+    return MODELS.get(cfg.get("language", "uz"), MODELS["uz"])[1]
+
+
+def model_url(cfg: dict) -> str:
+    return "https://alphacephei.com/vosk/models/%s.zip" % model_name(cfg)
 
 DEFAULTS = {
     "name": "Zukko",
+    "language": "uz",        # "uz" (main) or "en"
     # Spellings the speech model may produce when you say "Zukko".
-    "wake_words": ["zukko", "zuko", "zukka", "sukko", "zuqqo", "zuqo", "zukku"],
+    "wake_words": ["zukko", "zuko", "zukka", "sukko", "zuqqo", "zuqo", "zukku", "zucco", "zooko"],
     "wake_word_enabled": True,
     "city": "Tashkent",
     "speak": True,
@@ -26,13 +43,14 @@ DEFAULTS = {
     "voice_pitch": 45,       # 0..99
     "voice_variant": "m3",   # espeak-ng variant: m1..m7 (male), f1..f5 (female)
     "espeak_path": "",       # leave empty to auto-detect
-    "model_path": "",        # leave empty to use ~/.zukko/models/<MODEL_NAME>
-    "llm": {
-        # Optional free chat through a local Ollama model. Off by default
-        # because it needs a stronger PC (4+ GB RAM).
-        "enabled": False,
-        "url": "http://localhost:11434",
-        "model": "qwen2.5:1.5b",
+    "model_path": "",        # leave empty to use ~/.zukko/models/<model for language>
+    "ai": {
+        # Optional AI brain for questions the built-in commands don't cover.
+        # provider: "none" | "ollama" (local) | "openai" (any compatible API) | "anthropic"
+        "provider": "none",
+        "url": "",
+        "model": "",
+        "api_key": "",
     },
 }
 
@@ -57,6 +75,8 @@ def load() -> dict:
             pass
     else:
         save(cfg)
+    from .i18n import set_lang
+    set_lang(cfg.get("language", "uz"))
     return cfg
 
 
@@ -66,4 +86,6 @@ def save(cfg: dict) -> None:
 
 
 def model_dir(cfg: dict) -> Path:
-    return Path(cfg.get("model_path") or (MODELS_DIR / MODEL_NAME))
+    if cfg.get("model_path") and cfg.get("language", "uz") == "uz":
+        return Path(cfg["model_path"])
+    return MODELS_DIR / model_name(cfg)

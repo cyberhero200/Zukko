@@ -1,5 +1,14 @@
 # O'zgarishlar · Changelog
 
+## 0.2.0 — 2026-12-05
+
+- 🇬🇧 **English tili** sozlamalarda (oynaning yuqori o'ng burchagi). O'zbek tili asosiy bo'lib qoladi
+- 📂 **Fayl va papkalar:** "referat faylini top", "yuklamalar papkasini och", "oxirgi fayllar"
+- 🔋 Batareya: "batareya necha foiz"
+- ✍️ **Xatolarni tushunish:** noto'g'ri eshitilgan yoki xato yozilgan so'zlarni tuzatadi ("kalkulatrni och" → Kalkulyator)
+- 🧠 **Ixtiyoriy AI miya:** lokal (Ollama) yoki bulutli (OpenAI-ga mos API, Claude) — oddiy buyruqlardan tashqari savollar uchun
+- ⬆️ Oxirgi yozgan buyruqni qaytarish uchun `↑` tugmasi
+
 ## 0.1.0 — 2026-12-05
 
 Birinchi versiya! 🎉

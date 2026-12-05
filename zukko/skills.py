@@ -11,42 +11,42 @@ import json
 import os
 import platform
 import random
+import re
 import shutil
 import subprocess
 import threading
+import time
 import urllib.parse
 import urllib.request
 import webbrowser
 from pathlib import Path
 
 from . import config
-from .text import num_to_words
+from .i18n import raw, t
+from .text import normalize
 
 OS = platform.system()  # "Windows", "Darwin", "Linux"
 
-WEEKDAYS = ["dushanba", "seshanba", "chorshanba", "payshanba", "juma", "shanba", "yakshanba"]
-MONTHS = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust",
-          "sentabr", "oktabr", "noyabr", "dekabr"]
-
-JOKES = [
-    "Afandidan so'rashibdi: Internet nima? Afandi aytibdi: Hamma narsani biladigan, lekin hech narsani eslab qolmaydigan qo'shni.",
-    "Afandi kalkulyator sotib olibdi. Nega olding deyishsa: Xotinim bilan bahslashganda kim haq ekanini hisoblab beradi, debdi. Hali ham hisoblayapti.",
-    "Mehmon Wi-Fi parolini so'rabdi. Afandi aytibdi: Avval choy iching, keyin parol. O'zbekchilik!",
-    "Men oflayn ishlayman. Internet o'chsa ham xafa bo'lmayman. Siz ham shunday bo'ling!",
-    "Kompyuterim: Sizga dam kerak, dedi. Men: Sen-chi? dedim. U: Menda yuzta yangilanish kutib turibdi, dedi.",
-    "Sichqonchamni yo'qotib qo'ydim. Mushugim esa juda mamnun ko'rinadi.",
-    "Dasturchi do'kondan non olib kel deyishsa, nonni topa olmay, xato xabarini qaytaribdi.",
-]
-
-_WEATHER = {
-    113: "ochiq, quyoshli", 116: "qisman bulutli", 119: "bulutli", 122: "qovoq soldi",
-    143: "tumanli", 248: "tumanli", 260: "qalin tuman",
-    200: "momaqaldiroq", 386: "momaqaldiroq va yomg'ir", 389: "kuchli momaqaldiroq",
-}
+_WEATHER = {113: "w_clear", 116: "w_partly", 119: "w_cloudy", 122: "w_cloudy",
+            143: "w_fog", 248: "w_fog", 260: "w_fog", 200: "w_storm", 386: "w_storm", 389: "w_storm"}
 for _c in (176, 263, 266, 293, 296, 299, 302, 305, 308, 353, 356, 359, 281, 284, 311, 314):
-    _WEATHER[_c] = "yomg'ir"
+    _WEATHER[_c] = "w_rain"
 for _c in (179, 182, 185, 227, 230, 317, 320, 323, 326, 329, 332, 335, 338, 350, 362, 365, 368, 371, 374, 377, 392, 395):
-    _WEATHER[_c] = "qor"
+    _WEATHER[_c] = "w_snow"
+
+# Folder key -> candidate folder names (English names are what Windows/macOS use on disk).
+_FOLDERS = {
+    "documents": ["Documents", "Hujjatlar", "Документы"],
+    "downloads": ["Downloads", "Yuklamalar", "Загрузки"],
+    "pictures": ["Pictures", "Rasmlar", "Изображения"],
+    "music": ["Music", "Musiqa", "Музыка"],
+    "videos": ["Videos", "Movies", "Videolar", "Видео"],
+    "desktop": ["Desktop", "Ish stoli", "Рабочий стол"],
+}
+_XDG = {"documents": "DOCUMENTS", "downloads": "DOWNLOAD", "pictures": "PICTURES",
+        "music": "MUSIC", "videos": "VIDEOS", "desktop": "DESKTOP"}
+_SKIP_DIRS = {"node_modules", "AppData", "Library", "__pycache__", "venv", ".venv", "site-packages",
+              "Windows", "Program Files", "Program Files (x86)", "$Recycle.Bin", "snap"}
 
 
 def _run(cmd, shell=False) -> bool:
@@ -66,6 +66,66 @@ def _first(*names):
     return None
 
 
+def open_path(path) -> bool:
+    """Open a file or folder with its default program."""
+    path = str(path)
+    try:
+        if OS == "Windows":
+            os.startfile(path)  # type: ignore[attr-defined]
+            return True
+        return _run(["open" if OS == "Darwin" else "xdg-open", path])
+    except OSError:
+        return False
+
+
+def folder_path(key: str):
+    home = Path.home()
+    if key == "home":
+        return home
+    if OS == "Linux" and shutil.which("xdg-user-dir"):
+        try:
+            p = subprocess.check_output(["xdg-user-dir", _XDG[key]], text=True).strip()
+            if p and Path(p).exists() and Path(p) != home:
+                return Path(p)
+        except (OSError, subprocess.CalledProcessError):
+            pass
+    for base in (home, home / "OneDrive"):
+        for name in _FOLDERS.get(key, []):
+            if (base / name).is_dir():
+                return base / name
+    return None
+
+
+def find_files(query: str, roots=None, limit_seconds: float = 6.0, max_results: int = 20):
+    """Search file names under the user's folders. Returns best matches first."""
+    words = [w for w in normalize(query).split() if len(w) > 1]
+    if not words:
+        return []
+    roots = roots or [p for p in (folder_path(k) for k in ("desktop", "documents", "downloads", "pictures", "music", "videos")) if p] + [Path.home()]
+    seen, found = set(), []
+    deadline = time.time() + limit_seconds
+    for root in roots:
+        for dirpath, dirnames, filenames in os.walk(str(root)):
+            if time.time() > deadline:
+                break
+            dirnames[:] = [d for d in dirnames if not d.startswith(".") and d not in _SKIP_DIRS]
+            for fn in filenames:
+                full = os.path.join(dirpath, fn)
+                if full in seen:
+                    continue
+                seen.add(full)
+                name = normalize(os.path.splitext(fn)[0])
+                if all(w in name for w in words):
+                    score = 3 if name == " ".join(words) else 2 if name.startswith(words[0]) else 1
+                    try:
+                        mtime = os.path.getmtime(full)
+                    except OSError:
+                        mtime = 0
+                    found.append((score, mtime, full))
+    found.sort(key=lambda x: (x[0], x[1]), reverse=True)
+    return [f[2] for f in found[:max_results]]
+
+
 class Skills:
     def __init__(self, cfg: dict, notify=None):
         self.cfg = cfg
@@ -74,61 +134,60 @@ class Skills:
     # --- Time ---------------------------------------------------------------
     def time(self) -> str:
         now = _dt.datetime.now()
-        return "Hozir soat %d:%02d." % (now.hour, now.minute)
+        return t("time", h=now.hour, m=now.minute)
 
     def date(self) -> str:
         d = _dt.date.today()
-        return "Bugun %d-%s, %s." % (d.day, MONTHS[d.month - 1], WEEKDAYS[d.weekday()])
+        return t("date", d=d.day, month=raw("months")[d.month - 1], weekday=raw("weekdays")[d.weekday()])
 
     def timer(self, seconds) -> str:
         if not seconds:
-            return "Necha daqiqaga qo'yay? Masalan: besh daqiqaga taymer qo'y."
-        t = threading.Timer(seconds, lambda: self.notify("Diqqat! Taymer vaqti tugadi."))
-        t.daemon = True
-        t.start()
-        return "Taymer qo'yildi: %s." % _duration(seconds)
+            return t("timer_ask")
+        th = threading.Timer(seconds, lambda: self.notify(t("timer_done")))
+        th.daemon = True
+        th.start()
+        return t("timer_set", dur=_duration(seconds))
 
     # --- Notes --------------------------------------------------------------
     def note_add(self, text: str) -> str:
         if not text:
-            return "Nimani yozib qo'yay?"
+            return t("note_ask")
         config.DATA_DIR.mkdir(parents=True, exist_ok=True)
         stamp = _dt.datetime.now().strftime("%d.%m %H:%M")
         with open(config.NOTES_FILE, "a", encoding="utf-8") as f:
             f.write("[%s] %s\n" % (stamp, text))
-        return "Yozib qo'ydim: %s." % text
+        return t("note_saved", text=text)
 
     def notes_read(self) -> str:
         if not config.NOTES_FILE.exists():
-            return "Hozircha eslatmalar yo'q."
+            return t("notes_none")
         lines = [l.split("] ", 1)[-1].strip() for l in config.NOTES_FILE.read_text(encoding="utf-8").splitlines() if l.strip()]
         if not lines:
-            return "Hozircha eslatmalar yo'q."
-        last = lines[-5:]
-        return "Eslatmalaringiz: " + "; ".join(last) + "."
+            return t("notes_none")
+        return t("notes_list", items="; ".join(lines[-5:]))
 
     def notes_clear(self) -> str:
         if config.NOTES_FILE.exists():
             config.NOTES_FILE.unlink()
-        return "Barcha eslatmalar o'chirildi. Toza varaq!"
+        return t("notes_cleared")
 
     # --- Web ------------------------------------------------------------------
     def open_url(self, url: str) -> str:
         webbrowser.open(url)
         host = urllib.parse.urlparse(url).netloc.replace("www.", "")
-        return "%s ochilmoqda." % host
+        return t("opening", what=host)
 
     def search(self, query: str) -> str:
         if not query:
-            return "Nimani qidiray?"
+            return t("search_ask")
         webbrowser.open("https://www.google.com/search?q=" + urllib.parse.quote(query))
-        return "Qidiryapman: %s." % query
+        return t("searching", q=query)
 
     def youtube(self, query: str) -> str:
         if not query:
             return self.open_url("https://www.youtube.com")
         webbrowser.open("https://www.youtube.com/results?search_query=" + urllib.parse.quote(query))
-        return "YouTube'da qidiryapman: %s." % query
+        return t("youtube", q=query)
 
     def weather(self, city=None) -> str:
         city = city or self.cfg.get("city", "Tashkent")
@@ -138,56 +197,89 @@ class Skills:
             with urllib.request.urlopen(req, timeout=7) as r:
                 data = json.loads(r.read().decode("utf-8"))
             cur = data["current_condition"][0]
-            desc = _WEATHER.get(int(cur.get("weatherCode", 0)), "")
-            temp = int(cur["temp_C"])
-            feels = int(cur["FeelsLikeC"])
-            msg = "%s: %d daraja" % (city, temp)
-            if desc:
-                msg += ", " + desc
+            temp, feels = int(cur["temp_C"]), int(cur["FeelsLikeC"])
+            msg = t("weather", city=city, temp=temp)
+            key = _WEATHER.get(int(cur.get("weatherCode", 0)))
+            if key:
+                msg += ", " + t(key)
             if feels != temp:
-                msg += ". His qilinishi %d daraja" % feels
+                msg += t("feels", feels=feels)
             if temp <= 0:
-                msg += ". Issiq kiyining, sovuq!"
+                msg += t("cold")
             elif temp >= 35:
-                msg += ". Ko'proq suv iching!"
+                msg += t("hot")
             return msg + "."
         except Exception:
-            return "Ob-havoni bilish uchun internet kerak. Hozir ulanib bo'lmadi."
+            return t("weather_offline")
+
+    # --- Files & folders -------------------------------------------------------
+    def open_folder(self, key: str) -> str:
+        name = raw("folders").get(key, key)
+        p = folder_path(key)
+        if p and open_path(p):
+            return t("opening", what=name)
+        return t("folder_missing", folder=name)
+
+    def find_file(self, query: str) -> str:
+        if not query:
+            return t("file_ask")
+        files = find_files(query)
+        if not files:
+            return t("file_none", q=query)
+        open_path(files[0])
+        name = os.path.basename(files[0])
+        if len(files) == 1:
+            return t("file_opened", file=name)
+        return t("file_many", n=len(files), file=name)
+
+    def recent_files(self) -> str:
+        found = []
+        for key in ("desktop", "documents", "downloads"):
+            p = folder_path(key)
+            if not p:
+                continue
+            try:
+                for e in os.scandir(str(p)):
+                    if e.is_file() and not e.name.startswith("."):
+                        found.append((e.stat().st_mtime, e.name))
+            except OSError:
+                pass
+        if not found:
+            return t("recent_none")
+        found.sort(reverse=True)
+        return t("recent", items=", ".join(n for _, n in found[:5]))
 
     # --- Apps -----------------------------------------------------------------
     def open_app(self, app: str) -> str:
+        names = raw("apps")
         if app == "browser":
             return self.open_url("https://www.google.com")
         if app == "telegram":
             if OS == "Windows":
                 try:
                     os.startfile("tg://")  # type: ignore[attr-defined]
-                    return "Telegram ochilmoqda."
+                    return t("opening", what="Telegram")
                 except OSError:
                     pass
-            elif OS == "Darwin" and _run(["open", "-a", "Telegram"]):
-                return "Telegram ochilmoqda."
+            elif OS == "Darwin" and subprocess.call(["open", "-a", "Telegram"], stderr=subprocess.DEVNULL) == 0:
+                return t("opening", what="Telegram")
             elif _first("telegram-desktop", "Telegram") and _run([_first("telegram-desktop", "Telegram")]):
-                return "Telegram ochilmoqda."
+                return t("opening", what="Telegram")
             return self.open_url("https://web.telegram.org")
+        if app == "files":
+            return self.open_folder("home")
 
         ok = False
         if OS == "Windows":
-            cmd = {
-                "calculator": "calc", "notepad": "notepad", "files": "explorer",
-                "terminal": "start cmd", "settings": "start ms-settings:",
-                "taskmgr": "taskmgr", "paint": "mspaint",
-            }.get(app)
+            cmd = {"calculator": "calc", "notepad": "notepad", "terminal": "start cmd",
+                   "settings": "start ms-settings:", "taskmgr": "taskmgr", "paint": "mspaint"}.get(app)
             ok = bool(cmd) and _run(cmd, shell=True)
         elif OS == "Darwin":
-            name = {
-                "calculator": "Calculator", "notepad": "TextEdit", "files": "Finder",
-                "terminal": "Terminal", "settings": "System Settings",
-                "taskmgr": "Activity Monitor", "paint": "Preview",
-            }.get(app)
-            ok = bool(name) and subprocess.call(["open", "-a", name]) == 0
+            name = {"calculator": "Calculator", "notepad": "TextEdit", "terminal": "Terminal",
+                    "settings": "System Settings", "taskmgr": "Activity Monitor", "paint": "Preview"}.get(app)
+            ok = bool(name) and subprocess.call(["open", "-a", name], stderr=subprocess.DEVNULL) == 0
             if not ok and app == "settings":
-                ok = subprocess.call(["open", "-a", "System Preferences"]) == 0
+                ok = subprocess.call(["open", "-a", "System Preferences"], stderr=subprocess.DEVNULL) == 0
         else:
             options = {
                 "calculator": ("gnome-calculator", "kcalc", "galculator", "mate-calc", "xcalc"),
@@ -197,48 +289,37 @@ class Skills:
                 "taskmgr": ("gnome-system-monitor", "xfce4-taskmanager", "ksysguard"),
                 "paint": ("pinta", "kolourpaint", "mtpaint"),
             }
-            if app == "files":
-                ok = _run(["xdg-open", str(Path.home())])
-            else:
-                exe = _first(*options.get(app, ()))
-                ok = bool(exe) and _run([exe])
-        names = {
-            "calculator": "Kalkulyator", "notepad": "Bloknot", "files": "Fayllar",
-            "terminal": "Terminal", "settings": "Sozlamalar", "taskmgr": "Vazifalar dispetcheri",
-            "paint": "Rasm chizish dasturi",
-        }
+            exe = _first(*options.get(app, ()))
+            ok = bool(exe) and _run([exe])
         if ok:
-            return "%s ochilmoqda." % names.get(app, app)
-        return "Kechirasiz, %s dasturini topa olmadim." % names.get(app, app)
+            return t("opening", what=names.get(app, app))
+        return t("app_missing", app=names.get(app, app))
 
     # --- System ---------------------------------------------------------------
     def screenshot(self) -> str:
-        folder = Path.home() / "Pictures"
-        folder = (folder if folder.exists() else config.DATA_DIR) / "Zukko"
+        folder = folder_path("pictures") or config.DATA_DIR
+        folder = folder / "Zukko"
         folder.mkdir(parents=True, exist_ok=True)
         path = folder / _dt.datetime.now().strftime("skrinshot_%Y-%m-%d_%H-%M-%S.png")
         try:
             from PIL import ImageGrab  # optional dependency
             ImageGrab.grab().save(path)
-            return "Skrinshot saqlandi: %s" % path
+            return t("screenshot", path=path)
         except Exception:
             pass
         if OS == "Darwin" and subprocess.call(["screencapture", "-x", str(path)]) == 0:
-            return "Skrinshot saqlandi: %s" % path
+            return t("screenshot", path=path)
         for cmd in (["gnome-screenshot", "-f", str(path)], ["scrot", str(path)], ["import", "-window", "root", str(path)]):
             if shutil.which(cmd[0]) and subprocess.call(cmd) == 0:
-                return "Skrinshot saqlandi: %s" % path
-        return "Skrinshot olib bo'lmadi. Pillow kutubxonasini o'rnating."
+                return t("screenshot", path=path)
+        return t("screenshot_fail")
 
     def volume(self, action: str) -> str:
-        text = {"up": "Ovoz balandlatildi.", "down": "Ovoz pasaytirildi.",
-                "mute": "Ovoz o'chirildi.", "unmute": "Ovoz yoqildi."}[action]
         try:
             if OS == "Windows":
                 import ctypes
                 key = {"up": 0xAF, "down": 0xAE, "mute": 0xAD, "unmute": 0xAD}[action]
-                times = 5 if action in ("up", "down") else 1
-                for _ in range(times):
+                for _ in range(5 if action in ("up", "down") else 1):
                     ctypes.windll.user32.keybd_event(key, 0, 0, 0)
                     ctypes.windll.user32.keybd_event(key, 0, 2, 0)
             elif OS == "Darwin":
@@ -259,10 +340,37 @@ class Skills:
                 arg = {"up": "10%+", "down": "10%-", "mute": "mute", "unmute": "unmute"}[action]
                 subprocess.call(["amixer", "-q", "set", "Master", arg])
             else:
-                return "Ovozni boshqarib bo'lmadi."
+                return t("vol_fail")
         except Exception:
-            return "Ovozni boshqarib bo'lmadi."
-        return text
+            return t("vol_fail")
+        return t("vol_" + action)
+
+    def battery(self) -> str:
+        try:
+            if OS == "Windows":
+                import ctypes
+
+                class SPS(ctypes.Structure):
+                    _fields_ = [("ACLineStatus", ctypes.c_byte), ("BatteryFlag", ctypes.c_byte),
+                                ("BatteryLifePercent", ctypes.c_byte), ("Reserved1", ctypes.c_byte),
+                                ("BatteryLifeTime", ctypes.c_ulong), ("BatteryFullLifeTime", ctypes.c_ulong)]
+                s = SPS()
+                ctypes.windll.kernel32.GetSystemPowerStatus(ctypes.byref(s))
+                if 0 <= s.BatteryLifePercent <= 100:
+                    return t("battery", p=s.BatteryLifePercent, plug=t("battery_plug") if s.ACLineStatus == 1 else "")
+            elif OS == "Darwin":
+                out = subprocess.check_output(["pmset", "-g", "batt"], text=True)
+                m = re.search(r"(\d+)%", out)
+                if m:
+                    return t("battery", p=int(m.group(1)), plug=t("battery_plug") if "charging" in out and "discharging" not in out else "")
+            else:
+                for bat in sorted(Path("/sys/class/power_supply").glob("BAT*")):
+                    p = int((bat / "capacity").read_text().strip())
+                    status = (bat / "status").read_text().strip()
+                    return t("battery", p=p, plug=t("battery_plug") if status == "Charging" else "")
+        except Exception:
+            pass
+        return t("battery_none")
 
     def lock(self) -> str:
         if OS == "Windows":
@@ -272,7 +380,7 @@ class Skills:
             _run(["pmset", "displaysleepnow"])
         else:
             _run(["loginctl", "lock-session"]) or _run(["xdg-screensaver", "lock"])
-        return "Kompyuter qulflandi."
+        return t("locked")
 
     def pc_sleep(self) -> str:
         if OS == "Windows":
@@ -281,7 +389,7 @@ class Skills:
             _run(["pmset", "sleepnow"])
         else:
             _run(["systemctl", "suspend"])
-        return "Kompyuter uyqu rejimiga o'tmoqda. Xayrli tun!"
+        return t("pc_sleep")
 
     def shutdown(self) -> str:
         if OS == "Windows":
@@ -290,7 +398,7 @@ class Skills:
             _run(["osascript", "-e", 'tell app "System Events" to shut down'])
         else:
             _run(["systemctl", "poweroff"])
-        return "Kompyuter 10 soniyada o'chadi. Xayr!"
+        return t("shutdown")
 
     def restart(self) -> str:
         if OS == "Windows":
@@ -299,30 +407,30 @@ class Skills:
             _run(["osascript", "-e", 'tell app "System Events" to restart'])
         else:
             _run(["systemctl", "reboot"])
-        return "Kompyuter qayta yuklanmoqda."
+        return t("restart")
 
     # --- Fun ------------------------------------------------------------------
     def joke(self) -> str:
-        return random.choice(JOKES)
+        return t("jokes")
 
     def coin(self) -> str:
-        return random.choice(["Gerb tushdi!", "Raqam tushdi!"])
+        return t("coin")
 
     def dice(self) -> str:
-        return "Zar tashladim: %d." % random.randint(1, 6)
+        return t("dice", n=random.randint(1, 6))
 
     def calc(self, a, op, b) -> str:
         if op == "/" and b == 0:
-            return "Nolga bo'lib bo'lmaydi. Hatto men ham qila olmayman!"
+            return t("div_zero")
         res = {"+": a + b, "-": a - b, "*": a * b, "/": a / b if b else 0}[op]
         if isinstance(res, float):
             res = int(res) if res.is_integer() else round(res, 2)
-        return "Javob: %s." % res
+        return t("calc", r=res)
 
 
 def _duration(seconds: int) -> str:
     if seconds % 3600 == 0:
-        return "%d soat" % (seconds // 3600)
+        return t("hours", n=seconds // 3600)
     if seconds % 60 == 0:
-        return "%d daqiqa" % (seconds // 60)
-    return "%d soniya" % seconds
+        return t("minutes", n=seconds // 60)
+    return t("seconds", n=seconds)

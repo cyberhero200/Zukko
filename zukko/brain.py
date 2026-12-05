@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-import random
 from dataclasses import dataclass
 
 from . import NAME, intents
-from .llm import LocalLLM
+from .i18n import t
+from .llm import AI
 from .skills import Skills
 
 
@@ -18,20 +18,17 @@ class Reply:
     silent: bool = False    # do not speak (e.g. "stop")
 
 
-HELP = (
-    "Men oflayn ishlayman va mana bularni qila olaman: vaqt va sanani aytaman, "
-    "saytlar va dasturlarni ochaman, Google va YouTube'da qidiraman, taymer qo'yaman, "
-    "eslatma yozaman, ovozni boshqaraman, skrinshot olaman, kompyuterni qulflayman yoki o'chiraman, "
-    "ob-havoni aytaman, hisoblayman va latifa aytib beraman."
-)
+# Intents whose skill takes no arguments.
+_SIMPLE = {"time", "date", "joke", "coin", "dice", "screenshot", "lock", "pc_sleep",
+           "notes_read", "notes_clear", "battery", "recent_files"}
 
 
 class Brain:
     def __init__(self, cfg: dict, notify=None):
         self.cfg = cfg
         self.skills = Skills(cfg, notify)
-        self.llm = LocalLLM(cfg)
-        self.pending = None  # intent waiting for "ha"
+        self.ai = AI(cfg)
+        self.pending = None  # intent waiting for "yes"
 
     @property
     def name(self) -> str:
@@ -42,45 +39,23 @@ class Brain:
             intent, self.pending = self.pending, None
             if intents.is_yes(text):
                 return Reply(getattr(self.skills, intent.name)())
-            return Reply("Bekor qilindi. Kompyuter joyida qoladi.")
+            return Reply(t("cancelled"))
 
         it = intents.parse(text)
-        s = self.skills
-        n = it.name
-        a = it.args
+        s, n, a = self.skills, it.name, it.args
 
-        if n == "empty":
+        if n in ("empty", "stop"):
             return Reply("", silent=True)
         if n in ("shutdown", "restart"):
             self.pending = it
-            what = "o'chiraymi" if n == "shutdown" else "qayta yuklaymi"
-            return Reply("Rostdan ham kompyuterni %s? Ha yoki yo'q deng." % what)
+            return Reply(t("confirm_" + n))
         if n == "exit":
-            return Reply(random.choice(["Xayr! Kerak bo'lsam, chaqiring.", "Ko'rishguncha!"]), exit=True)
-        if n == "stop":
-            return Reply("", silent=True)
+            return Reply(t("bye"), exit=True)
         if n == "sleep_assistant":
-            return Reply("Mayli, dam olaman. Kerak bo'lsam, %s deb chaqiring." % self.name, sleep=True)
-        if n == "greet":
-            return Reply(random.choice([
-                "Assalomu alaykum! Xizmatingizga tayyorman.",
-                "Va alaykum assalom! Nima yordam kerak?",
-                "Salom! %s shu yerda." % self.name,
-            ]))
-        if n == "how_are_you":
-            return Reply(random.choice([
-                "Zo'r! Protsessor salqin, kayfiyat a'lo. O'zingiz-chi?",
-                "Yaxshi, rahmat! Internetsiz ham baxtliman.",
-            ]))
-        if n == "who":
-            return Reply("Men %s, o'zbek tilida gapiradigan kompyuter yordamchisiman. "
-                         "Internetsiz ishlayman va eski kompyuterlarda ham uchib yuraman." % self.name)
-        if n == "thanks":
-            return Reply(random.choice(["Arziydi!", "Doim xizmatingizdaman.", "Hech gap emas!"]))
-        if n == "help":
-            return Reply(HELP)
-        if n in ("time", "date", "joke", "coin", "dice", "screenshot", "lock",
-                 "pc_sleep", "notes_read", "notes_clear"):
+            return Reply(t("sleep", name=self.name), sleep=True)
+        if n in ("greet", "how_are_you", "who", "thanks", "help"):
+            return Reply(t(n, name=self.name))
+        if n in _SIMPLE:
             return Reply(getattr(s, n)())
         if n == "timer":
             return Reply(s.timer(a.get("seconds")))
@@ -100,15 +75,16 @@ class Brain:
             return Reply(s.open_url(a["url"]))
         if n == "open_app":
             return Reply(s.open_app(a["app"]))
-        if n == "open_unknown":
-            return Reply("%s degan narsani topa olmadim. Boshqacha aytib ko'ring." % (a.get("name") or "Bu"))
+        if n == "open_folder":
+            return Reply(s.open_folder(a["folder"]))
+        if n == "find_file":
+            return Reply(s.find_file(a.get("query", "")))
 
-        # Unknown: try the optional local AI, otherwise be honest.
-        if self.llm.enabled:
-            answer = self.llm.ask(text)
+        # Not a known command: ask the optional AI brain (local or cloud).
+        if self.ai.enabled:
+            answer = self.ai.ask(text)
             if answer:
                 return Reply(answer)
-        return Reply(random.choice([
-            "Kechirasiz, tushunmadim. Yordam deng, nima qila olishimni aytaman.",
-            "Hmm, buni hali o'rganmadim. Yordam deb so'rang.",
-        ]))
+        if n == "open_unknown":
+            return Reply(t("open_unknown", name=a.get("name") or "?"))
+        return Reply(t("unknown"))

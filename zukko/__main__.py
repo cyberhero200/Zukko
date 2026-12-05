@@ -43,15 +43,20 @@ def main(argv=None) -> None:
     p.add_argument("--cli", action="store_true", help="oynasiz, konsolda ishlash")
     p.add_argument("--no-voice", action="store_true", help="mikrofon va ovozsiz (faqat matn)")
     p.add_argument("--download-model", action="store_true", help="o'zbek nutq modelini yuklab olish")
+    p.add_argument("--lang", choices=["uz", "en"], help="til / language")
     p.add_argument("--version", action="version", version="%s %s" % (NAME, VERSION))
     args = p.parse_args(argv)
     cfg = config.load()
+    if args.lang:
+        from .i18n import set_lang
+        cfg["language"] = args.lang
+        set_lang(args.lang)
     if args.no_voice:
         cfg["speak"] = False
 
     if args.download_model:
         from .listener import download_model
-        download_model(lambda pct: print("\rYuklanmoqda: %d%%" % pct, end="", flush=True))
+        download_model(lambda pct: print("\r%d%%" % pct, end="", flush=True), cfg)
         print("\nTayyor!")
         return
     if args.cli:

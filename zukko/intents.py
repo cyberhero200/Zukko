@@ -72,6 +72,15 @@ CITIES = {
     "seul": "Seoul", "dubay": "Dubai",
 }
 
+FOLDER_WORDS = [
+    ("documents", r"\b(hujjatlar|hujjatlarim|dokument|dokumentlar)\w*"),
+    ("downloads", r"\b(yuklamalar|yuklab olinganlar|zagruzk|downloads)\w*"),
+    ("pictures", r"\b(rasmlar|rasmlarim|suratlar|fotolar|fotosuratlar)\w*"),
+    ("music", r"\b(musiqalar|musiqa papka|qoshiqlar papka)\w*"),
+    ("videos", r"\b(videolar|videolarim)\w*"),
+    ("desktop", r"\b(ish stoli|rabochiy stol|desktop)\w*"),
+]
+
 _OPEN = r"\b(och|ochib|ochgin|ochin|ochvor|ochib ber|ishga tushir|kir)\w*"
 _SEARCH = r"\b(qidir|izla|izlab|qidirib)\w*"
 
@@ -103,10 +112,7 @@ def _calc(text: str):
     return None
 
 
-def parse(raw: str) -> Intent:
-    t = normalize(raw)
-    if not t:
-        return Intent("empty")
+def _parse_uz(t: str):
     words = t.split()
 
     # --- Small talk -------------------------------------------------------
@@ -167,6 +173,19 @@ def parse(raw: str) -> Intent:
     if calc and _has(r"\b(necha|nechchi|qancha|boladi|hisobla)\w*", t):
         a, op, b = calc
         return Intent("calc", {"a": a, "op": op, "b": b})
+
+    # --- Files & folders ----------------------------------------------------
+    if _has(r"\b(oxirgi|songgi|yaqindagi|yangi) fayl\w*", t):
+        return Intent("recent_files")
+    m = re.search(r"^(.+?)\s+(?:degan |nomli )?(?:fayl|hujjat)\w*\s+(?:top|och|qidir|izla)\w*", t)
+    if m:
+        q = re.sub(r"\b(mening|menga|meni|ning)\b", " ", m.group(1)).strip()
+        return Intent("find_file", {"query": q})
+    for key, pat in FOLDER_WORDS:
+        if _has(pat, t) and (_has(_OPEN, t) or _has(r"\bpapka\w*", t) or len(words) <= 2):
+            return Intent("open_folder", {"folder": key})
+    if _has(r"\b(batareya|batarey|zaryad|akkumulyator)\w*", t):
+        return Intent("battery")
 
     # --- PC control -------------------------------------------------------
     if _has(r"\b(skrinshot|screenshot|skrin|ekran rasm|ekranni suratga|ekranni rasmga)\w*", t):
@@ -232,11 +251,173 @@ def parse(raw: str) -> Intent:
         if kind == "app":
             return Intent("open_app", {"app": target})
 
-    return Intent("unknown", {"text": raw})
+    return None
 
 
-YES = r"^(ha|xa|albatta|mayli|roziman|tasdiqlayman|ok|xop|hop|bopti|ha ha)\b"
+YES = r"^(ha|xa|albatta|mayli|roziman|tasdiqlayman|ok|okay|xop|hop|bopti|ha ha|yes|yeah|yep|sure|of course|do it)\b"
 
 
 def is_yes(raw: str) -> bool:
     return re.search(YES, normalize(raw)) is not None
+
+
+# ---------------------------------------------------------------------------
+# English commands (always understood, Uzbek is tried first)
+# ---------------------------------------------------------------------------
+APPS.update({"calculator": "calculator", "taskmanager": "taskmgr", "settings": "settings",
+             "files": "files", "notepad": "notepad", "browser": "browser"})
+_EN_FOLDERS = {"documents": "documents", "docs": "documents", "downloads": "downloads",
+               "pictures": "pictures", "photos": "pictures", "music": "music",
+               "videos": "videos", "movies": "videos", "desktop": "desktop"}
+
+
+def _parse_en(t: str):
+    t = t.replace("task manager", "taskmanager").replace("you tube", "youtube")
+    words = t.split()
+    if _has(r"\b(bye|goodbye|good bye|quit|exit|close the app)\b", t):
+        return Intent("exit")
+    if t in ("stop", "shut up", "be quiet", "silence", "enough"):
+        return Intent("stop")
+    if _has(r"\b(take a break|stop listening)\b", t):
+        return Intent("sleep_assistant")
+    if _has(r"\b(thank|thanks|thx)\b", t):
+        return Intent("thanks")
+    if _has(r"\b(who are you|your name|what are you)\b", t):
+        return Intent("who")
+    if _has(r"\b(what can you do|help|commands)\b", t):
+        return Intent("help")
+    if _has(r"\b(how are you|hows it going|whats up|how do you do)\b", t):
+        return Intent("how_are_you")
+    if _has(r"^(hello|hi|hey|good morning|good afternoon|good evening)\b", t):
+        return Intent("greet")
+    if _has(r"\b(joke|make me laugh|something funny)\b", t):
+        return Intent("joke")
+    if _has(r"\b(flip a coin|coin)\b", t):
+        return Intent("coin")
+    if _has(r"\b(roll a die|roll the dice|dice)\b", t):
+        return Intent("dice")
+
+    if _has(r"\b(delete|clear|remove) (all )?(my )?notes\b", t):
+        return Intent("notes_clear")
+    if _has(r"\b(read|show|what are) (me )?(my )?notes\b", t) or t in ("my notes", "notes"):
+        return Intent("notes_read")
+    m = re.search(r"\b(remember|write down|take a note|note down|note)( that| to)?\s+(.+)", t)
+    if m:
+        return Intent("note_add", {"text": m.group(3).strip()})
+
+    if _has(r"\b(timer|alarm|remind me in)\b", t):
+        n = 1 if _has(r"\b(a|an) (minute|hour|second)\b", t) else parse_number(t)
+        if n is None:
+            return Intent("timer", {"seconds": None})
+        mult = 1 if _has(r"\bsecond", t) else 3600 if _has(r"\bhour", t) else 60
+        return Intent("timer", {"seconds": n * mult})
+    if _has(r"\b(what time|the time|current time|time is it)\b", t) or t == "time":
+        return Intent("time")
+    if _has(r"\b(what day|todays date|the date|what date|date today)\b", t):
+        return Intent("date")
+    m = re.search(r"(.+?)\s+(plus|minus|times|multiplied by|divided by|over)\s+(.+)", t)
+    if m and _has(r"\b(what is|whats|how much|calculate|equals)\b", t):
+        a, b = parse_number(m.group(1)), parse_number(m.group(3))
+        op = {"plus": "+", "minus": "-", "times": "*", "multiplied by": "*", "divided by": "/", "over": "/"}[m.group(2)]
+        if a is not None and b is not None:
+            return Intent("calc", {"a": a, "op": op, "b": b})
+
+    if _has(r"\b(screenshot|screen shot|capture the screen)\b", t):
+        return Intent("screenshot")
+    if _has(r"\b(volume|sound)\b", t):
+        if _has(r"\b(up|louder|increase|raise)\b", t):
+            return Intent("volume", {"action": "up"})
+        if _has(r"\b(down|lower|quieter|decrease|reduce)\b", t):
+            return Intent("volume", {"action": "down"})
+        if _has(r"\bunmute\b", t):
+            return Intent("volume", {"action": "unmute"})
+        if _has(r"\b(mute|off)\b", t):
+            return Intent("volume", {"action": "mute"})
+    if _has(r"\bbattery\b", t):
+        return Intent("battery")
+    if _has(r"\block (the |my )?(computer|pc|screen|laptop)\b", t):
+        return Intent("lock")
+    if _has(r"\b(computer|pc|laptop|system)\b", t):
+        if _has(r"\b(restart|reboot)\b", t):
+            return Intent("restart", {"needs_confirm": True})
+        if _has(r"\bsleep\b", t):
+            return Intent("pc_sleep")
+        if _has(r"\b(shut down|shutdown|turn off|power off|switch off)\b", t):
+            return Intent("shutdown", {"needs_confirm": True})
+
+    if _has(r"\b(weather|temperature|how hot|how cold|forecast)\b", t):
+        m = re.search(r"\bin ([a-z ]+?)(?: today| now| tomorrow)?$", t)
+        city = None
+        if m:
+            c = m.group(1).strip()
+            city = CITIES.get(c, c.title())
+        return Intent("weather", {"city": city})
+
+    if _has(r"\byoutube\b", t) and _has(r"\b(play|search|find|watch|show)\b", t):
+        q = _remove([r"\b(on|in) youtube\b", r"\byoutube\b", r"\b(play|search for|search|find|watch|show me|show)\b"], t)
+        return Intent("youtube", {"query": q})
+
+    if _has(r"\brecent files\b", t):
+        return Intent("recent_files")
+    m = re.search(r"\b(?:find|open|search for|look for)\s+(?:the |my )?(?:file )?(.+?)\s+(?:file|document)\b", t) \
+        or re.search(r"\b(?:find|search for|look for)\s+(?:the |my )?file\s+(?:called |named )?(.+)", t)
+    if m:
+        return Intent("find_file", {"query": m.group(1).strip()})
+
+    if _has(r"^(open|launch|start|go to|run|show)\b", t):
+        for w in words:
+            if w in _EN_FOLDERS:
+                return Intent("open_folder", {"folder": _EN_FOLDERS[w]})
+        kind, target = _find_target(words)
+        if kind == "site":
+            return Intent("open_url", {"url": target})
+        if kind == "app":
+            return Intent("open_app", {"app": target})
+        m = re.search(r"\b([a-z0-9-]+)\s?(uz|com|org|ru|net)\b", t)
+        if m:
+            return Intent("open_url", {"url": "https://%s.%s" % (m.group(1), m.group(2))})
+        return Intent("open_unknown", {"name": _remove([r"^(open|launch|start|go to|run|show)\b", r"\bthe\b"], t)})
+
+    m = re.search(r"^(?:search for|search|google|look up)\s+(.+)", t)
+    if m:
+        return Intent("search", {"query": m.group(1).strip()})
+    return None
+
+
+# ---------------------------------------------------------------------------
+# Fuzzy correction: fixes misheard or mistyped words ("kalkulatr", "telegarm")
+# ---------------------------------------------------------------------------
+_VOCAB = sorted(set(list(SITES) + list(APPS) + list(CITIES) + [
+    "taymer", "eslatma", "eslatmalar", "skrinshot", "kompyuter", "qulfla", "ovozni", "qidir",
+    "qidirib", "ochib", "ob havo", "latifa", "hujjatlar", "yuklamalar", "rasmlar", "videolar",
+    "batareya", "budilnik", "salom", "rahmat", "soat", "necha", "bugun", "pasaytir", "kotar",
+]))
+
+
+def _correct(t: str) -> str:
+    import difflib
+    out = []
+    for w in t.split():
+        if len(w) < 4 or w in _VOCAB:
+            out.append(w)
+            continue
+        stem = strip_suffix(w)
+        suffix = w[len(stem):]
+        match = difflib.get_close_matches(stem, _VOCAB, n=1, cutoff=0.8)
+        out.append(match[0] + suffix if match else w)
+    return " ".join(out)
+
+
+def parse(raw: str) -> Intent:
+    t = normalize(raw)
+    if not t:
+        return Intent("empty")
+    first = _parse_uz(t) or _parse_en(t)
+    if first and first.name != "open_unknown":
+        return first
+    fixed = _correct(t)
+    if fixed != t:
+        second = _parse_uz(fixed) or _parse_en(fixed)
+        if second and second.name != "open_unknown":
+            return second
+    return first or Intent("unknown", {"text": raw})

@@ -31,12 +31,13 @@ def model_ready(cfg: dict) -> bool:
     return (config.model_dir(cfg) / "am").exists() or (config.model_dir(cfg) / "conf").exists()
 
 
-def download_model(progress=None) -> None:
-    """Download and unpack the Uzbek model into ~/.zukko/models."""
+def download_model(progress=None, cfg=None) -> None:
+    """Download and unpack the speech model for the chosen language into ~/.zukko/models."""
+    cfg = cfg or {"language": "uz"}
     config.MODELS_DIR.mkdir(parents=True, exist_ok=True)
-    zpath = config.MODELS_DIR / (config.MODEL_NAME + ".zip")
+    zpath = config.MODELS_DIR / (config.model_name(cfg) + ".zip")
     tmp = zpath.with_suffix(".part")
-    with urllib.request.urlopen(config.MODEL_URL, timeout=30) as r, open(tmp, "wb") as f:
+    with urllib.request.urlopen(config.model_url(cfg), timeout=30) as r, open(tmp, "wb") as f:
         total = int(r.headers.get("Content-Length") or 0)
         done = 0
         while True:
@@ -80,7 +81,7 @@ class Listener:
             model = vosk.Model(str(config.model_dir(self.cfg)))
             rec = vosk.KaldiRecognizer(model, SAMPLE_RATE)
         except Exception as e:  # missing libs, broken model...
-            self.on_error("Nutqni tanish ishga tushmadi: %s" % e)
+            self.on_error("Speech recognition failed / Nutqni tanish ishga tushmadi: %s" % e)
             return
 
         audio = queue.Queue(maxsize=50)
@@ -118,8 +119,8 @@ class Listener:
                     else:
                         self.on_partial(json.loads(rec.PartialResult()).get("partial", ""))
         except Exception as e:
-            self.on_error("Mikrofon topilmadi yoki band: %s" % e)
+            self.on_error("Microphone not found / Mikrofon topilmadi: %s" % e)
 
 
-def remove_model() -> None:
-    shutil.rmtree(config.MODELS_DIR / config.MODEL_NAME, ignore_errors=True)
+def remove_model(cfg=None) -> None:
+    shutil.rmtree(config.model_dir(cfg or {"language": "uz"}), ignore_errors=True)

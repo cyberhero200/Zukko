@@ -49,11 +49,13 @@ def find_espeak(cfg: dict):
     return None, None
 
 
-def prepare(text: str) -> str:
+def prepare(text: str, english: bool = False) -> str:
     """Make text nice to hear: no file paths, numbers as Uzbek words."""
     text = _PATH_RE.sub("", text)
-    text = text.replace("YouTube", "Yutub").replace("Google", "Gugl")
     text = text.replace("ʻ", "'").replace("’", "'").replace("ʼ", "'")
+    if english:
+        return text.strip(" :")
+    text = text.replace("YouTube", "Yutub").replace("Google", "Gugl")
     return numbers_to_speech(text).strip(" :")
 
 
@@ -76,10 +78,10 @@ class Speaker:
         if self.data:
             cmd.append("--path=" + self.data)
         cmd += [
-            "-v", "uz+" + str(self.cfg.get("voice_variant", "m3")),
+            "-v", ("en-us" if self.cfg.get("language") == "en" else "uz") + "+" + str(self.cfg.get("voice_variant", "m3")),
             "-s", str(self.cfg.get("voice_speed", 150)),
             "-p", str(self.cfg.get("voice_pitch", 45)),
-            prepare(text),
+            prepare(text, english=self.cfg.get("language") == "en"),
         ]
         flags = 0x08000000 if os.name == "nt" else 0
         try:

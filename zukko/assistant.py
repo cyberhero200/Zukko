@@ -15,6 +15,7 @@ import threading
 import time
 
 from .brain import Brain, Reply
+from .i18n import t
 from .listener import Listener, deps_ok, model_ready
 from .speaker import Speaker
 from .text import normalize
@@ -46,11 +47,16 @@ class Assistant:
         self.listener.start()
         return True
 
+    def stop_listening(self) -> None:
+        if self.listener:
+            self.listener.stop()
+            self.listener = None
+
     def wake(self) -> None:
         """Push-to-talk: the next phrase is a command, no wake word needed."""
         self.speaker.stop()
         self.awake_until = time.time() + AWAKE_SECONDS
-        self.emit("status", "Eshitaman...")
+        self.emit("status", t("st_hearing"))
 
     def _find_wake(self, words):
         wakes = [normalize(w) for w in self.cfg.get("wake_words", [])] + [normalize(self.cfg.get("name", "zukko"))]
@@ -68,7 +74,7 @@ class Assistant:
             command = " ".join(words[:idx] + words[idx + 1:])
             if not command:
                 self.awake_until = time.time() + AWAKE_SECONDS
-                self._answer(Reply("Labbay?"), show_user=None)
+                self._answer(Reply(t("wake")), show_user=None)
                 return
             self.handle(command)
         elif awake:
@@ -85,7 +91,7 @@ class Assistant:
             try:
                 reply = self.brain.handle(text)
             except Exception as e:  # never crash on a command
-                reply = Reply("Xatolik yuz berdi: %s" % e)
+                reply = Reply(t("error", e=e))
             self._answer(reply)
 
     def _answer(self, reply: Reply, show_user=None) -> None:
@@ -118,10 +124,10 @@ class Assistant:
 
     def idle_status(self) -> str:
         if not self.listener:
-            return "Yozing — men javob beraman"
+            return t("st_type")
         if self.cfg.get("wake_word_enabled", True):
-            return "\"%s\" deb chaqiring" % self.cfg.get("name", "Zukko")
-        return "Tinglayapman..."
+            return t("st_wake", name=self.cfg.get("name", "Zukko"))
+        return t("st_listening")
 
     def shutdown(self) -> None:
         self.speaker.stop()

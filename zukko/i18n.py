@@ -1,0 +1,238 @@
+"""All texts Zukko says or shows, in Uzbek (main) and English.
+
+Use ``t("key", name=...)``. The language comes from ``set_lang`` (config "language").
+Missing English keys fall back to Uzbek, so Uzbek is always complete.
+"""
+
+from __future__ import annotations
+
+_LANG = {"value": "uz"}
+
+UZ = {
+    # small talk
+    "greet": ["Assalomu alaykum! Xizmatingizga tayyorman.", "Va alaykum assalom! Nima yordam kerak?", "Salom! {name} shu yerda."],
+    "how_are_you": ["Zo'r! Protsessor salqin, kayfiyat a'lo. O'zingiz-chi?", "Yaxshi, rahmat! Internetsiz ham baxtliman."],
+    "who": "Men {name}, o'zbek tilida gapiradigan kompyuter yordamchisiman. Internetsiz ishlayman va eski kompyuterlarda ham uchib yuraman.",
+    "thanks": ["Arziydi!", "Doim xizmatingizdaman.", "Hech gap emas!"],
+    "bye": ["Xayr! Kerak bo'lsam, chaqiring.", "Ko'rishguncha!"],
+    "sleep": "Mayli, dam olaman. Kerak bo'lsam, {name} deb chaqiring.",
+    "wake": "Labbay?",
+    "unknown": ["Kechirasiz, tushunmadim. Yordam deng, nima qila olishimni aytaman.", "Hmm, buni hali o'rganmadim. Yordam deb so'rang."],
+    "help": ("Men mana bularni qila olaman: vaqt va sanani aytaman, saytlar, dasturlar, papka va fayllarni ochaman, "
+             "fayl qidiraman, Google va YouTube'da qidiraman, taymer qo'yaman, eslatma yozaman, ovozni boshqaraman, "
+             "skrinshot olaman, kompyuterni qulflayman yoki o'chiraman, ob-havoni aytaman, hisoblayman va latifa aytib beraman."),
+    "confirm_shutdown": "Rostdan ham kompyuterni o'chiraymi? Ha yoki yo'q deng.",
+    "confirm_restart": "Rostdan ham kompyuterni qayta yuklaymi? Ha yoki yo'q deng.",
+    "cancelled": "Bekor qilindi. Kompyuter joyida qoladi.",
+    "error": "Xatolik yuz berdi: {e}",
+    # time
+    "time": "Hozir soat {h}:{m:02d}.",
+    "date": "Bugun {d}-{month}, {weekday}.",
+    "weekdays": ["dushanba", "seshanba", "chorshanba", "payshanba", "juma", "shanba", "yakshanba"],
+    "months": ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"],
+    "timer_ask": "Necha daqiqaga qo'yay? Masalan: besh daqiqaga taymer qo'y.",
+    "timer_set": "Taymer qo'yildi: {dur}.",
+    "timer_done": "Diqqat! Taymer vaqti tugadi.",
+    "hours": "{n} soat", "minutes": "{n} daqiqa", "seconds": "{n} soniya",
+    # notes
+    "note_ask": "Nimani yozib qo'yay?",
+    "note_saved": "Yozib qo'ydim: {text}.",
+    "notes_none": "Hozircha eslatmalar yo'q.",
+    "notes_list": "Eslatmalaringiz: {items}.",
+    "notes_cleared": "Barcha eslatmalar o'chirildi. Toza varaq!",
+    # web
+    "opening": "{what} ochilmoqda.",
+    "search_ask": "Nimani qidiray?",
+    "searching": "Qidiryapman: {q}.",
+    "youtube": "YouTube'da qidiryapman: {q}.",
+    "weather_offline": "Ob-havoni bilish uchun internet kerak. Hozir ulanib bo'lmadi.",
+    "weather": "{city}: {temp} daraja", "feels": ". His qilinishi {feels} daraja",
+    "cold": ". Issiq kiyining, sovuq!", "hot": ". Ko'proq suv iching!",
+    "w_clear": "ochiq, quyoshli", "w_partly": "qisman bulutli", "w_cloudy": "bulutli", "w_fog": "tumanli",
+    "w_rain": "yomg'ir", "w_snow": "qor", "w_storm": "momaqaldiroq",
+    # apps & files
+    "app_missing": "Kechirasiz, {app} dasturini topa olmadim.",
+    "open_unknown": "{name} degan narsani topa olmadim. Boshqacha aytib ko'ring.",
+    "apps": {"calculator": "Kalkulyator", "notepad": "Bloknot", "files": "Fayllar", "terminal": "Terminal",
+             "settings": "Sozlamalar", "taskmgr": "Vazifalar dispetcheri", "paint": "Rasm chizish dasturi", "telegram": "Telegram"},
+    "folders": {"documents": "Hujjatlar", "downloads": "Yuklamalar", "pictures": "Rasmlar", "music": "Musiqa",
+                "videos": "Videolar", "desktop": "Ish stoli", "home": "Shaxsiy papka"},
+    "folder_missing": "{folder} papkasi topilmadi.",
+    "file_ask": "Qaysi faylni qidiray? Masalan: referat faylini top.",
+    "file_searching": "Qidiryapman...",
+    "file_none": "{q} nomli fayl topilmadi.",
+    "file_opened": "Topdim va ochdim: {file}.",
+    "file_many": "{n} ta fayl topdim. Eng mosini ochdim: {file}.",
+    "recent_none": "Yaqinda o'zgargan fayllar topilmadi.",
+    "recent": "Oxirgi fayllar: {items}.",
+    # system
+    "screenshot": "Skrinshot saqlandi: {path}",
+    "screenshot_fail": "Skrinshot olib bo'lmadi. Pillow kutubxonasini o'rnating.",
+    "vol_up": "Ovoz balandlatildi.", "vol_down": "Ovoz pasaytirildi.", "vol_mute": "Ovoz o'chirildi.",
+    "vol_unmute": "Ovoz yoqildi.", "vol_fail": "Ovozni boshqarib bo'lmadi.",
+    "locked": "Kompyuter qulflandi.",
+    "pc_sleep": "Kompyuter uyqu rejimiga o'tmoqda. Xayrli tun!",
+    "shutdown": "Kompyuter 10 soniyada o'chadi. Xayr!",
+    "restart": "Kompyuter qayta yuklanmoqda.",
+    "battery": "Batareya: {p} foiz{plug}.", "battery_plug": ", quvvatlanmoqda", "battery_none": "Batareya ma'lumotini olib bo'lmadi.",
+    # fun
+    "coin": ["Gerb tushdi!", "Raqam tushdi!"],
+    "dice": "Zar tashladim: {n}.",
+    "calc": "Javob: {r}.",
+    "div_zero": "Nolga bo'lib bo'lmaydi. Hatto men ham qila olmayman!",
+    "jokes": [
+        "Afandidan so'rashibdi: Internet nima? Afandi aytibdi: Hamma narsani biladigan, lekin hech narsani eslab qolmaydigan qo'shni.",
+        "Afandi kalkulyator sotib olibdi. Nega olding deyishsa: Xotinim bilan bahslashganda kim haq ekanini hisoblab beradi, debdi. Hali ham hisoblayapti.",
+        "Mehmon Wi-Fi parolini so'rabdi. Afandi aytibdi: Avval choy iching, keyin parol. O'zbekchilik!",
+        "Men oflayn ishlayman. Internet o'chsa ham xafa bo'lmayman. Siz ham shunday bo'ling!",
+        "Kompyuterim: Sizga dam kerak, dedi. Men: Sen-chi? dedim. U: Menda yuzta yangilanish kutib turibdi, dedi.",
+        "Sichqonchamni yo'qotib qo'ydim. Mushugim esa juda mamnun ko'rinadi.",
+        "Dasturchi do'kondan non olib kel deyishsa, nonni topa olmay, xato xabarini qaytaribdi.",
+    ],
+    # UI
+    "ui_title": "{name} — o'zbek tilidagi yordamchi",
+    "ui_loading": "Yuklanmoqda...",
+    "ui_talk": "● Gapiring",
+    "ui_you": "Siz",
+    "ui_wake": "\"{name}\" deb chaqirganda uyg'onsin",
+    "ui_voice": "Ovozli javob",
+    "ui_lang": "Til",
+    "ui_hello": "Assalomu alaykum! Men {name}. Yozing yoki gapiring. Nima qila olishimni bilish uchun \"yordam\" deb yozing.",
+    "ui_no_tts": "Ovozli javob uchun espeak-ng kerak (README'ga qarang). Hozircha yozib javob beraman.",
+    "ui_no_mic": "Mikrofon uchun vosk va sounddevice o'rnatilmagan. Hozircha matn rejimida ishlayman.",
+    "ui_model_ask": "O'zbek nutqini tanish modeli kerak ({size}, bir marta yuklanadi).\nShundan keyin {name} internetsiz ishlaydi.\n\nHozir yuklab olaymi?",
+    "ui_model_dl": "Model yuklanmoqda: {p}%",
+    "ui_model_ok": "Model tayyor!",
+    "ui_model_fail": "Modelni yuklab bo'lmadi ({e}). Internetni tekshiring yoki README'dagi qo'lda o'rnatish yo'lini ko'ring.",
+    "ui_text_mode": "Matn rejimi",
+    "ui_mic_not_ready": "Mikrofon hali tayyor emas. Model yuklanganini tekshiring.",
+    "ui_restart_lang": "Til o'zgardi. To'liq kuchga kirishi uchun Zukko'ni qayta oching.",
+    "st_type": "Yozing — men javob beraman",
+    "st_wake": "\"{name}\" deb chaqiring",
+    "st_listening": "Tinglayapman...",
+    "st_hearing": "Eshitaman...",
+    "ai_offline": "Sun'iy intellekt bilan bog'lanib bo'lmadi.",
+}
+
+EN = {
+    "greet": ["Hello! Ready to help.", "Hi there! What can I do for you?", "Hey! {name} is here."],
+    "how_are_you": ["Great! CPU is cool, mood is excellent. And you?", "Fine, thanks! Happy even without internet."],
+    "who": "I'm {name}, a voice assistant built for Uzbek first, and English too. I work offline and run fine on old computers.",
+    "thanks": ["You're welcome!", "Always happy to help.", "No problem!"],
+    "bye": ["Bye! Call me when you need me.", "See you!"],
+    "sleep": "Okay, taking a break. Say {name} when you need me.",
+    "wake": "Yes?",
+    "unknown": ["Sorry, I didn't get that. Say help to hear what I can do.", "Hmm, I haven't learned that yet. Try saying help."],
+    "help": ("I can tell the time and date, open websites, apps, folders and files, find files, search Google and YouTube, "
+             "set timers, take notes, control the volume, take screenshots, lock or shut down the computer, "
+             "tell the weather, do math and tell jokes."),
+    "confirm_shutdown": "Do you really want me to shut down the computer? Say yes or no.",
+    "confirm_restart": "Do you really want me to restart the computer? Say yes or no.",
+    "cancelled": "Cancelled. The computer stays on.",
+    "error": "Something went wrong: {e}",
+    "time": "It's {h}:{m:02d}.",
+    "date": "Today is {weekday}, {month} {d}.",
+    "weekdays": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+    "months": ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+    "timer_ask": "For how long? For example: set a timer for five minutes.",
+    "timer_set": "Timer set for {dur}.",
+    "timer_done": "Attention! Your timer is done.",
+    "hours": "{n} hours", "minutes": "{n} minutes", "seconds": "{n} seconds",
+    "note_ask": "What should I write down?",
+    "note_saved": "Noted: {text}.",
+    "notes_none": "No notes yet.",
+    "notes_list": "Your notes: {items}.",
+    "notes_cleared": "All notes deleted. Clean slate!",
+    "opening": "Opening {what}.",
+    "search_ask": "What should I search for?",
+    "searching": "Searching for {q}.",
+    "youtube": "Searching YouTube for {q}.",
+    "weather_offline": "I need internet for the weather, and I couldn't connect.",
+    "weather": "{city}: {temp} degrees", "feels": ". Feels like {feels}",
+    "cold": ". Dress warm!", "hot": ". Drink plenty of water!",
+    "w_clear": "clear and sunny", "w_partly": "partly cloudy", "w_cloudy": "cloudy", "w_fog": "foggy",
+    "w_rain": "rain", "w_snow": "snow", "w_storm": "thunderstorm",
+    "app_missing": "Sorry, I couldn't find {app}.",
+    "open_unknown": "I couldn't find {name}. Try saying it another way.",
+    "apps": {"calculator": "Calculator", "notepad": "Notepad", "files": "Files", "terminal": "Terminal",
+             "settings": "Settings", "taskmgr": "Task Manager", "paint": "Paint", "telegram": "Telegram"},
+    "folders": {"documents": "Documents", "downloads": "Downloads", "pictures": "Pictures", "music": "Music",
+                "videos": "Videos", "desktop": "Desktop", "home": "Home folder"},
+    "folder_missing": "I couldn't find the {folder} folder.",
+    "file_ask": "Which file should I look for? For example: find my essay file.",
+    "file_searching": "Searching...",
+    "file_none": "No file called {q} found.",
+    "file_opened": "Found it and opened: {file}.",
+    "file_many": "Found {n} files. Opened the best match: {file}.",
+    "recent_none": "No recently changed files found.",
+    "recent": "Recent files: {items}.",
+    "screenshot": "Screenshot saved: {path}",
+    "screenshot_fail": "Couldn't take a screenshot. Please install Pillow.",
+    "vol_up": "Volume up.", "vol_down": "Volume down.", "vol_mute": "Muted.", "vol_unmute": "Unmuted.",
+    "vol_fail": "Couldn't control the volume.",
+    "locked": "Computer locked.",
+    "pc_sleep": "Going to sleep. Good night!",
+    "shutdown": "Shutting down in 10 seconds. Bye!",
+    "restart": "Restarting the computer.",
+    "battery": "Battery: {p} percent{plug}.", "battery_plug": ", charging", "battery_none": "Couldn't read the battery.",
+    "coin": ["Heads!", "Tails!"],
+    "dice": "I rolled a {n}.",
+    "calc": "The answer is {r}.",
+    "div_zero": "You can't divide by zero. Not even I can!",
+    "jokes": [
+        "Someone asked Afandi what the internet is. He said: a neighbour who knows everything and remembers nothing.",
+        "Afandi bought a calculator to settle arguments with his wife. It's still calculating.",
+        "I work offline. When the internet goes down, I don't panic. Be like me!",
+        "I lost my mouse. My cat looks very pleased.",
+        "My computer told me I need a break. I said: what about you? It said: I have a hundred updates waiting.",
+    ],
+    "ui_title": "{name} — voice assistant",
+    "ui_loading": "Loading...",
+    "ui_talk": "● Talk",
+    "ui_you": "You",
+    "ui_wake": "Wake up when I say \"{name}\"",
+    "ui_voice": "Voice replies",
+    "ui_lang": "Language",
+    "ui_hello": "Hello! I'm {name}. Type or talk to me. Type \"help\" to see what I can do.",
+    "ui_no_tts": "Voice replies need espeak-ng (see README). I'll answer in text for now.",
+    "ui_no_mic": "vosk and sounddevice aren't installed, so the microphone is off. Text mode for now.",
+    "ui_model_ask": "The English speech model is needed ({size}, downloaded once).\nAfter that {name} works offline.\n\nDownload it now?",
+    "ui_model_dl": "Downloading model: {p}%",
+    "ui_model_ok": "Model ready!",
+    "ui_model_fail": "Couldn't download the model ({e}). Check your internet or see the manual install steps in the README.",
+    "ui_text_mode": "Text mode",
+    "ui_mic_not_ready": "The microphone isn't ready yet. Check that the model is downloaded.",
+    "ui_restart_lang": "Language changed. Reopen Zukko for it to fully apply.",
+    "st_type": "Type and I'll answer",
+    "st_wake": "Say \"{name}\"",
+    "st_listening": "Listening...",
+    "st_hearing": "I'm listening...",
+    "ai_offline": "Couldn't reach the AI.",
+}
+
+TABLES = {"uz": UZ, "en": EN}
+LANGS = {"uz": "O'zbekcha", "en": "English"}
+
+
+def set_lang(lang: str) -> None:
+    _LANG["value"] = lang if lang in TABLES else "uz"
+
+
+def lang() -> str:
+    return _LANG["value"]
+
+
+def raw(key: str):
+    """The raw value (string, list or dict) for the current language."""
+    return TABLES[lang()].get(key, UZ.get(key, key))
+
+
+def t(key: str, **kw) -> str:
+    import random
+    val = raw(key)
+    if isinstance(val, list):
+        val = random.choice(val)
+    try:
+        return val.format(**kw) if kw else val
+    except (KeyError, IndexError, ValueError):
+        return val
