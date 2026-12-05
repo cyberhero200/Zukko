@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import queue
 import threading
+import time
 import tkinter as tk
 import tkinter.font as tkfont
 from pathlib import Path
@@ -27,8 +28,8 @@ class App:
         self.cfg = cfg
         self.events = queue.Queue()
         self.root = tk.Tk()
-        self.root.geometry("480x680")
-        self.root.minsize(380, 480)
+        self.root.geometry("1060x720")
+        self.root.minsize(400, 520)
         self.root.configure(bg=C["bg"])
         self._set_icon()
         from .safety import tk_errors
@@ -82,6 +83,8 @@ class App:
         right.pack(side="right")
         self.settings_btn = IconButton(right, "gear", lambda: self.open_settings(), size=36, kind="ghost")
         self.settings_btn.pack(side="right", padx=(6, 0))
+        self.panel_btn = IconButton(right, "panel", lambda: self.toggle_dashboard(), size=36, kind="ghost")
+        self.panel_btn.pack(side="right", padx=(6, 0))
         self.orb_btn = IconButton(right, "orb", lambda: self.to_orb(), size=36, kind="ghost")
         self.orb_btn.pack(side="right")
         self.lang_var = tk.StringVar(value=LANGS.get(self.cfg.get("language", "uz"), LANGS["uz"]))
@@ -90,8 +93,10 @@ class App:
 
         body = tk.Frame(self.root, bg=C["bg"])
         fam = tkfont.nametofont("TkDefaultFont").actual("family")
+        self.dash_holder = tk.Frame(body, bg=C["bg"], padx=12, pady=12)
         self.chat = ChatView(body, (fam, 13), (fam, 10), t("ui_you"), self.name)
-        self.chat.pack(fill="both", expand=True)
+        self.chat.pack(side="left", fill="both", expand=True)
+        self.dashboard = None
 
         self.partial = tk.Label(self.root, text="", font=(fam, 11, "italic"), fg=C["muted"], bg=C["bg"], anchor="w", padx=18)
         bar = tk.Frame(self.root, bg=C["bg"], padx=14, pady=14)
@@ -132,6 +137,8 @@ class App:
                 kind, text = self.events.get_nowait()
                 if kind in ("user", "bot"):
                     self.add(kind, text)
+                    if kind == "bot" and self.dashboard is not None:
+                        self.dashboard.refresh_memory()
                     if self.orb:
                         self.orb.on_message(kind, text)
                 elif kind == "partial":
@@ -181,6 +188,10 @@ class App:
         if self.cfg.get("auto_update", True):
             self.root.after(4000, self.check_updates)
         self.start_hotkeys()
+        self.start_monitor()
+        self.root.after(2500, self.greet_once_a_day)
+        if self.cfg.get("dashboard", True) and self.root.winfo_screenwidth() >= 1100:
+            self.toggle_dashboard(True)
 
     def _prepare_voice(self):
         if not deps_ok():
@@ -205,6 +216,70 @@ class App:
         except Exception as e:
             self.events.put(("bot", t("ui_model_fail", e=e)))
             self.events.put(("status", t("ui_text_mode")))
+
+    # --- Zukko OS panel, STOP, proactive alerts ------------------------------------
+    def toggle_dashboard(self, show=None):
+        visible = self.dashboard is not None and self.dash_holder.winfo_ismapped()
+        show = (not visible) if show is None else show
+        if show:
+            if self.dashboard is None:
+                from .dashboard import Dashboard
+                try:
+                    self.dashboard = Dashboard(self.dash_holder, self)
+                    self.dashboard.pack(fill="y", expand=True)
+                except Exception as e:
+                    from .safety import log
+                    log("dashboard failed: %s" % e)
+                    self.dashboard = None
+                    return
+            self.dash_holder.pack(side="right", fill="y", before=self.chat)
+        elif visible:
+            self.dash_holder.pack_forget()
+        self.cfg["dashboard"] = bool(show)
+
+    def emergency_stop(self):
+        self.assistant.stop_all()
+        self.add("bot", t("stopped"))
+        if self.orb:
+            self.orb.on_message("bot", t("stopped"))
+
+    def start_monitor(self):
+        """Proactive but polite: low battery / low disk alerts, at most once per hour each."""
+        self._alerted = {}
+
+        def check():
+            try:
+                import psutil
+                now = time.time()
+                b = psutil.sensors_battery() if hasattr(psutil, "sensors_battery") else None
+                if b and not b.power_plugged and b.percent <= 15 and now - self._alerted.get("bat", 0) > 3600:
+                    self._alerted["bat"] = now
+                    self.assistant._notify_async(t("alert_battery", p=int(b.percent)))
+                du = psutil.disk_usage(str(Path.home()))
+                if du.free < 3 * 1024 ** 3 and now - self._alerted.get("disk", 0) > 3600 * 6:
+                    self._alerted["disk"] = now
+                    from .skills import _human_size
+                    self.assistant._notify_async(t("alert_disk", free=_human_size(du.free)))
+            except Exception:
+                pass
+            self.root.after(120000, check)
+
+        self.root.after(30000, check)
+
+    def greet_once_a_day(self):
+        import datetime as _dt
+        today = _dt.date.today().isoformat()
+        if self.cfg.get("last_greet") == today or self.cfg.get("_safe_mode"):
+            return
+        self.cfg["last_greet"] = today
+        config.save(self.cfg)
+        name = self.assistant.brain.memory.name
+        hour = _dt.datetime.now().hour
+        key = "good_morning" if hour < 12 else ("good_evening" if hour >= 18 else None)
+        if key:
+            from .skills import Skills
+            date = Skills(self.cfg).date().replace("Bugun ", "").rstrip(".")
+            self.assistant._notify_async(t(key, user=(", " + name) if name else "", date=date))
 
     # --- Shortcuts & settings -------------------------------------------------------
     def start_hotkeys(self):

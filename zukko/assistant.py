@@ -33,6 +33,7 @@ class Assistant:
         self.listener = None
         self.awake_until = 0.0
         self.thinking = False   # for the orb: brain is working
+        self.current_utterance = ""
         self.speaking = False   # for the orb: voice is playing
         self._busy = threading.Lock()
 
@@ -73,9 +74,43 @@ class Assistant:
         """Shortcut-only mode: audio is dropped unless the shortcut/orb click opened a window."""
         return self.cfg.get("listen_mode", "wake") == "wake" or time.time() < self.awake_until
 
+    _STOP_WORDS = {"toxta", "toxtat", "jim", "bas", "boldi", "yetarli", "stop", "enough", "cancel", "bekor"}
+
+    def _is_echo(self, words) -> bool:
+        """Did the microphone just hear Zukko's own voice?"""
+        said = set(self.current_utterance.split())
+        if not words or not said:
+            return False
+        overlap = sum(1 for w in words if w in said)
+        return overlap / float(len(words)) >= 0.6
+
+    def stop_all(self) -> None:
+        """Emergency stop: silence, cancel the running plan, stop listening for a command."""
+        self.speaker.stop()
+        self.brain.cancel()
+        self.awake_until = 0
+        self.emit("status", t("stopped"))
+
     def on_heard(self, text: str) -> None:
         words = normalize(text).split()
         awake = time.time() < self.awake_until
+        if self.speaking:
+            # Barge-in: while Zukko talks, only its name or a stop word interrupts it.
+            if self._is_echo(words):
+                return
+            if any(w in self._STOP_WORDS for w in words):
+                self.stop_all()
+                return
+            idx = self._find_wake(words)
+            if idx < 0:
+                return
+            self.speaker.stop()
+            command = " ".join(words[:idx] + words[idx + 1:])
+            if command:
+                self.handle(command)
+            else:
+                self.wake()
+            return
         if self.cfg.get("listen_mode", "wake") == "hotkey":
             if awake:
                 self.handle(text)
@@ -93,7 +128,8 @@ class Assistant:
 
     # --- Core ---------------------------------------------------------------
     def handle(self, text: str) -> None:
-        """Process a command (typed or spoken) in a worker thread."""
+        """Process a command (typed or spoken) in a worker thread. A new command interrupts speech."""
+        self.speaker.stop()
         threading.Thread(target=self._handle, args=(text,), daemon=True).start()
 
     def _handle(self, text: str) -> None:
@@ -129,16 +165,22 @@ class Assistant:
         self.emit("status", self.idle_status())
 
     def _say(self, text: str) -> None:
-        if self.listener:
+        barge_in = self.cfg.get("barge_in", True)
+        if self.listener and not barge_in:
             self.listener.paused = True
+        self.current_utterance = normalize(text or "")
         self.speaking = bool(text) and self.speaker.available and self.cfg.get("speak", True)
         try:
             self.speaker.speak(text)
         finally:
             self.speaking = False
-            if self.listener:
+            self.current_utterance = ""
+            if self.listener and not barge_in:
                 time.sleep(0.2)
                 self.listener.paused = False
+
+    def _notify_async(self, text: str) -> None:
+        threading.Thread(target=self._notify, args=(text,), daemon=True).start()
 
     def _notify(self, text: str) -> None:
         """Something finished in the background (timer, AI task): show it and say it."""

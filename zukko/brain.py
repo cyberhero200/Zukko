@@ -32,6 +32,9 @@ class Brain:
         self.skills = Skills(cfg, notify)
         self.memory = Memory()
         self.ai = AI(cfg, memory=self.memory)
+        self.skills.ai = self.ai
+        self.cancelled = False
+        self.on_progress = None   # UI callback(step, total, label)
         self.pending = None  # intent waiting for "yes"
 
     @property
@@ -39,10 +42,13 @@ class Brain:
         return self.cfg.get("name", NAME)
 
     def handle(self, text: str) -> Reply:
+        self.cancelled = False
         if self.pending is not None:
-            intent, self.pending = self.pending, None
+            pending, self.pending = self.pending, None
             if intents.is_yes(text):
-                return Reply(getattr(self.skills, intent.name)())
+                if isinstance(pending, tuple) and pending[0] == "plan":
+                    return self._run_plan(pending[1], pending[2], approved=True)
+                return self._tool(pending.name, lambda: getattr(self.skills, pending.name)(), confirmed=True)
             return Reply(t("cancelled"))
 
         it = intents.parse(text)
@@ -53,9 +59,70 @@ class Brain:
                 if routed[1] in ("shutdown", "restart"):
                     args["needs_confirm"] = True
                 it = intents.Intent(routed[1], args)
+            elif routed and routed[0] == "plan":
+                return self._run_plan(routed[1], text)
             elif routed and routed[0] == "answer":
                 return Reply(routed[1])
         return self._run(it)
+
+    def cancel(self) -> None:
+        """Emergency stop: stop the running plan after the current step."""
+        self.cancelled = True
+        self.pending = None
+
+    # --- tools: permission, dry-run, audit -------------------------------------------------
+    def _tool(self, name: str, fn, confirmed: bool = False) -> Reply:
+        from . import tools
+        tool = tools.TOOLS.get(name)
+        if tool is None:
+            return Reply(fn())
+        if not tools.allowed(self.cfg, tool):
+            tools.audit(name, "blocked", "permission")
+            return Reply(t("perm_blocked", what=t("perm_" + tool.permission)))
+        if self.cfg.get("permissions", {}).get("dry_run") and tool.risk != "read":
+            tools.audit(name, "dry-run")
+            return Reply(t("dry_run", what=name))
+        timer = tools.Timer()
+        try:
+            text = fn()
+            tools.audit(name, "ok", ms=timer.ms)
+            return Reply(text)
+        except Exception as e:
+            tools.audit(name, "error", type(e).__name__, ms=timer.ms)
+            return Reply(t("error", e=str(e)[:100]))
+
+    # --- multi-step plans (observe → plan → act → verify) ------------------------------------
+    def _run_plan(self, steps, request: str, approved: bool = False) -> Reply:
+        from . import tools
+        clean = []
+        for st in steps[:6]:
+            name = st.get("intent")
+            tool = tools.TOOLS.get(name)
+            if not tool:
+                continue
+            clean.append({"intent": name, "args": tools.validate(tool, st.get("args") or {}), "why": str(st.get("why", ""))[:80]})
+        if not clean:
+            return Reply(t("unknown"))
+        plan_text = "; ".join("%d) %s" % (i + 1, st["why"] or st["intent"]) for i, st in enumerate(clean))
+        risky = any(tools.TOOLS[st["intent"]].risk == "confirm" for st in clean)
+        if (risky or len(clean) > 3) and not approved:
+            self.pending = ("plan", clean, request)
+            return Reply(t("plan_confirm", plan=plan_text))
+        results = []
+        for i, st in enumerate(clean):
+            if self.cancelled:
+                tools.audit("plan", "cancelled", "step %d" % (i + 1))
+                results.append((st["intent"], t("plan_stopped")))
+                break
+            if self.on_progress:
+                self.on_progress(i + 1, len(clean), st["why"] or st["intent"])
+            reply = self._run(intents.Intent(st["intent"], dict(st["args"])), from_plan=True)
+            results.append((st["intent"], reply.text))
+        try:
+            final = self.ai.explain_results(request, results)
+        except Exception:
+            final = " ".join(r for _, r in results)
+        return Reply(t("plan_done", plan=plan_text) + "\n" + final)
 
     def _learn_city(self, fact: str) -> None:
         """"Men Samarqandda yashayman" -> weather defaults to Samarkand."""
@@ -91,12 +158,39 @@ class Brain:
         threading.Thread(target=work, daemon=True).start()
         return Reply(t("ai_started", p=title))
 
-    def _run(self, it) -> Reply:
+    def _run(self, it, from_plan: bool = False) -> Reply:
         s, n, a = self.skills, it.name, it.args
+        if n in ("system_status", "list_folder", "largest_files", "read_document", "screen_look"):
+            fn = {
+                "system_status": lambda: s.system_status(),
+                "list_folder": lambda: s.list_folder(a.get("folder", "downloads")),
+                "largest_files": lambda: s.largest_files(a.get("folder", "downloads"), a.get("count", 3)),
+                "read_document": lambda: s.read_document(a.get("query", "")),
+                "screen_look": lambda: s.screen_look(a.get("question", "")),
+            }[n]
+            return self._tool(n, fn)
+        if n == "open_last":
+            files = s.last_files
+            idx = a.get("index", 1)
+            if not files:
+                return Reply(t("no_last_files"))
+            try:
+                path = files[idx - 1] if idx > 0 else files[-1]
+            except IndexError:
+                return Reply(t("no_last_files"))
+            from .skills import open_path
+            import os as _os
+            return self._tool("find_file", lambda: (open_path(path), t("opening", what=_os.path.basename(path)))[1])
 
-        if n in ("empty", "stop"):
+        if n == "stop":
+            self.cancel()
+            return Reply("", silent=True)
+        if n == "empty":
             return Reply("", silent=True)
         if n in ("shutdown", "restart"):
+            from . import tools as _tools
+            if not _tools.allowed(self.cfg, _tools.TOOLS[n]):
+                return Reply(t("perm_blocked", what=t("perm_system")))
             self.pending = it
             return Reply(t("confirm_" + n))
         if n == "exit":
@@ -124,36 +218,38 @@ class Brain:
             k = self.memory.forget(a.get("what", ""))
             return Reply(t("mem_forgot") if k else t("mem_not_found"))
         if n in _SIMPLE:
-            return Reply(getattr(s, n)())
+            return self._tool(n, lambda: getattr(s, n)())
         if n == "timer":
             try:
-                return Reply(s.timer(int(a.get("seconds") or 0) or None))
+                secs = int(a.get("seconds") or 0) or None
             except (TypeError, ValueError):
-                return Reply(s.timer(None))
+                secs = None
+            return self._tool("timer", lambda: s.timer(secs))
         if n == "note_add":
-            return Reply(s.note_add(a.get("text", "")))
+            return self._tool("note_add", lambda: s.note_add(a.get("text", "")))
         if n == "calc":
             try:
-                return Reply(s.calc(float(a["a"]) if "." in str(a["a"]) else int(a["a"]), a["op"],
-                                    float(a["b"]) if "." in str(a["b"]) else int(a["b"])))
+                x = float(a["a"]) if "." in str(a["a"]) else int(a["a"])
+                y = float(a["b"]) if "." in str(a["b"]) else int(a["b"])
             except (KeyError, TypeError, ValueError):
                 return Reply(t("unknown"))
+            return self._tool("calc", lambda: s.calc(x, a["op"], y))
         if n == "volume":
-            return Reply(s.volume(a["action"]))
+            return self._tool("volume", lambda: s.volume(a["action"]))
         if n == "weather":
-            return Reply(s.weather(a.get("city")))
+            return self._tool("weather", lambda: s.weather(a.get("city")))
         if n == "youtube":
-            return Reply(s.youtube(a.get("query", "")))
+            return self._tool("youtube", lambda: s.youtube(a.get("query", "")))
         if n == "search":
-            return Reply(s.search(a.get("query", "")))
+            return self._tool("search", lambda: s.search(a.get("query", "")))
         if n == "open_url":
             self.memory.used("site:" + a["url"].split("//")[-1].replace("www.", "").split("/")[0])
-            return Reply(s.open_url(a["url"]))
+            return self._tool("open_url", lambda: s.open_url(a["url"]))
         if n == "open_app":
             self.memory.used("app:" + a["app"])
-            return Reply(s.open_app(a["app"]))
+            return self._tool("open_app", lambda: s.open_app(a["app"]))
         if n == "open_folder":
-            return Reply(s.open_folder(a["folder"]))
+            return self._tool("open_folder", lambda: s.open_folder(a["folder"]))
         if n == "check_update":
             return Reply("", update=True)
         if n == "open_settings":
@@ -161,7 +257,7 @@ class Brain:
         if n == "delegate":
             return self._delegate(a.get("provider", ""), a.get("task", ""))
         if n == "find_file":
-            return Reply(s.find_file(a.get("query", "")))
+            return self._tool("find_file", lambda: s.find_file(a.get("query", "")))
 
         if n == "open_unknown":
             return Reply(t("open_unknown", name=a.get("name") or "?"))

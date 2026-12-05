@@ -175,8 +175,14 @@ class Settings:
                        kind="primary" if self._recording == key else "secondary", font=("Segoe UI", 12, "bold")).pack(anchor="w")
         tk.Label(self.body, text=t("set_hk_hint"), font=self.small, fg=C["muted"], bg=C["bg"]).pack(anchor="w", pady=(14, 0))
         if OS == "Darwin":
-            tk.Label(self.body, text=t("set_hk_hint_mac"), font=self.small, fg=C["gold"], bg=C["bg"], wraplength=500,
-                     justify="left").pack(anchor="w", pady=(4, 0))
+            from .hotkeys import mac_request_access, mac_trusted
+            if mac_trusted():
+                tk.Label(self.body, text="✓ " + t("set_hk_ok_mac"), font=self.small, fg=C["accent"], bg=C["bg"]).pack(anchor="w", pady=(6, 0))
+            else:
+                tk.Label(self.body, text=t("set_hk_hint_mac"), font=self.small, fg=C["gold"], bg=C["bg"], wraplength=500,
+                         justify="left").pack(anchor="w", pady=(6, 4))
+                FlatButton(self.body, t("set_hk_grant"), mac_request_access, kind="secondary",
+                           font=("Segoe UI", 10, "bold")).pack(anchor="w")
         FlatButton(self.body, t("set_hk_reset"), self._reset_keys, kind="ghost", font=("Segoe UI", 10, "bold")).pack(anchor="w", pady=(12, 0))
 
     def _record(self, key):

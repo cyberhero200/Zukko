@@ -106,11 +106,9 @@ class MacHotkeys:
         def local_handler(event):
             return None if match(event) else event
 
-        try:  # ask once for Accessibility so shortcuts work in other apps too
-            from ApplicationServices import AXIsProcessTrustedWithOptions
-            AXIsProcessTrustedWithOptions({"AXTrustedCheckOptionPrompt": True})
-        except Exception:
-            pass
+        # No permission prompt here: macOS would ask on every launch. Without
+        # Accessibility the shortcuts still work while Zukko is in front; the
+        # user can grant it once from Settings → Shortcuts.
         self.monitors.append(NSEvent.addGlobalMonitorForEventsMatchingMask_handler_(mask, global_handler))
         self.monitors.append(NSEvent.addLocalMonitorForEventsMatchingMask_handler_(mask, local_handler))
 
@@ -123,6 +121,25 @@ class MacHotkeys:
         except Exception:
             pass
         self.monitors = []
+
+
+def mac_trusted() -> bool:
+    """Is Zukko allowed (Accessibility) to see shortcuts while other apps are in front?"""
+    try:
+        from ApplicationServices import AXIsProcessTrusted
+        return bool(AXIsProcessTrusted())
+    except Exception:
+        return False
+
+
+def mac_request_access() -> None:
+    """Show macOS's Accessibility prompt once, only when the user presses the button."""
+    try:
+        from ApplicationServices import AXIsProcessTrustedWithOptions
+        AXIsProcessTrustedWithOptions({"AXTrustedCheckOptionPrompt": True})
+    except Exception:
+        import subprocess
+        subprocess.Popen(["open", "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"])
 
 
 class Hotkeys:

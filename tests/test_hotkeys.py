@@ -43,3 +43,20 @@ def test_wake_mode_needs_zukko():
     assert handled == []
     a.on_heard("zukko soat necha")
     assert handled == ["soat necha"]
+
+
+def test_barge_in_wake_word_interrupts_but_echo_does_not():
+    from zukko.assistant import Assistant
+    cfg = {"name": "Zukko", "listen_mode": "wake", "wake_words": ["zukko"], "speak": False}
+    handled, stopped = [], []
+    a = Assistant(cfg, lambda k, t: None)
+    a.handle = handled.append
+    a.speaker.stop = lambda: stopped.append(1)
+    a.speaking = True
+    a.current_utterance = "hozir soat on tort dan ottiz daqiqa otdi"
+    a.on_heard("hozir soat on tort")            # its own voice
+    assert handled == [] and stopped == []
+    a.on_heard("zukko youtubeni och")            # the user interrupts
+    assert stopped and handled == ["youtubeni och"]
+    a.on_heard("toxta")                          # stop word cancels
+    assert a.awake_until == 0

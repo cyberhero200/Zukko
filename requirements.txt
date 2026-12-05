@@ -10,3 +10,7 @@ certifi
 edge-tts>=6.1
 # Global shortcuts (voice / type mode from any app)
 pynput>=1.7.6
+# System status panel (CPU, memory, disk, battery)
+psutil>=5.9
+# Read PDF documents ("referat faylini o'qib ber")
+pypdf>=3.0

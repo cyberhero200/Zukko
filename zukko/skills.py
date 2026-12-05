@@ -140,10 +140,129 @@ def notify_os(title: str, body: str) -> None:
         pass
 
 
+def _human_size(n: int) -> str:
+    for unit in ("B", "KB", "MB", "GB", "TB"):
+        if n < 1024 or unit == "TB":
+            return ("%d %s" % (n, unit)) if unit == "B" else ("%.1f %s" % (n, unit))
+        n /= 1024.0
+    return str(n)
+
+
 class Skills:
     def __init__(self, cfg: dict, notify=None):
         self.cfg = cfg
         self.notify = notify or (lambda text: None)
+        self.ai = None          # set by Brain (for summaries and screen analysis)
+        self.last_files = []    # short-term memory: "open the second one"
+
+    # --- System status ------------------------------------------------------------
+    def system_status(self) -> str:
+        try:
+            import psutil
+            cpu = psutil.cpu_percent(interval=0.3)
+            mem = psutil.virtual_memory().percent
+            disk = psutil.disk_usage(str(Path.home()))
+            free = _human_size(disk.free)
+            msg = t("sys_status", cpu=int(cpu), mem=int(mem), free=free)
+        except Exception:
+            total, used, free_b = shutil.disk_usage(str(Path.home()))
+            msg = t("sys_status_basic", free=_human_size(free_b))
+        bat = self.battery()
+        if bat != t("battery_none"):
+            msg += " " + bat
+        return msg
+
+    # --- Folders & files (read-only) ----------------------------------------------------
+    def list_folder(self, folder: str) -> str:
+        p = folder_path(folder)
+        name = raw("folders").get(folder, folder)
+        if not p:
+            return t("folder_missing", folder=name)
+        try:
+            entries = sorted((e for e in os.scandir(str(p)) if not e.name.startswith(".")),
+                             key=lambda e: e.stat().st_mtime, reverse=True)
+        except OSError:
+            return t("folder_missing", folder=name)
+        files = [e.name for e in entries if e.is_file()]
+        dirs = [e.name for e in entries if e.is_dir()]
+        self.last_files = [os.path.join(str(p), f) for f in files[:10]]
+        if not files and not dirs:
+            return t("folder_empty", folder=name)
+        return t("folder_list", folder=name, n=len(files), d=len(dirs), items=", ".join(files[:6]) or "—")
+
+    def largest_files(self, folder: str = "downloads", count: int = 3) -> str:
+        p = folder_path(folder)
+        name = raw("folders").get(folder, folder)
+        if not p:
+            return t("folder_missing", folder=name)
+        count = max(1, min(int(count or 3), 10))
+        found = []
+        deadline = time.time() + 8
+        for dirpath, dirnames, filenames in os.walk(str(p)):
+            if time.time() > deadline:
+                break
+            dirnames[:] = [d for d in dirnames if not d.startswith(".") and d not in _SKIP_DIRS]
+            for fn in filenames:
+                full = os.path.join(dirpath, fn)
+                try:
+                    found.append((os.path.getsize(full), full))
+                except OSError:
+                    pass
+        if not found:
+            return t("folder_empty", folder=name)
+        found.sort(reverse=True)
+        top = found[:count]
+        self.last_files = [f for _, f in top]
+        items = "; ".join("%s (%s)" % (os.path.basename(f), _human_size(sz)) for sz, f in top)
+        return t("largest", n=len(top), folder=name, items=items)
+
+    def read_document(self, query: str) -> str:
+        from .docs import DOC_EXT, extract, local_summary
+        if not query:
+            return t("file_ask")
+        files = [f for f in find_files(query) if os.path.splitext(f)[1].lower() in DOC_EXT]
+        if not files:
+            return t("file_none", q=query)
+        path = files[0]
+        try:
+            text = extract(path)
+        except Exception as e:
+            return t("doc_fail", file=os.path.basename(path), e=str(e)[:60])
+        if not text.strip():
+            return t("doc_empty", file=os.path.basename(path))
+        name = os.path.basename(path)
+        if self.ai is not None and self.ai.enabled:
+            try:
+                summary = self.ai.summarize(text)
+                return t("doc_summary", file=name, s=summary)
+            except Exception:
+                pass
+        return t("doc_summary_local", file=name, s=local_summary(text), w=len(text.split()))
+
+    def screen_look(self, question: str = "") -> str:
+        if self.ai is None or not self.ai.vision_ready():
+            return t("screen_need_ai")
+        import tempfile
+        path = os.path.join(tempfile.gettempdir(), "zukko_screen.png")
+        ok = False
+        try:
+            from PIL import ImageGrab
+            img = ImageGrab.grab()
+            img.thumbnail((1600, 1600))
+            img.save(path)
+            ok = True
+        except Exception:
+            if OS == "Darwin":
+                ok = subprocess.call(["screencapture", "-x", path]) == 0
+        if not ok:
+            return t("screenshot_fail")
+        try:
+            with open(path, "rb") as f:
+                data = f.read()
+            os.remove(path)  # not kept on disk
+            return self.ai.look(data, question)
+        except Exception as e:
+            return t("ai_failed", p="AI", e=str(e)[:80])
 
     # --- Time ---------------------------------------------------------------
     def time(self) -> str:

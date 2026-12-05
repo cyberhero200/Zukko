@@ -1,5 +1,16 @@
 # O'zgarishlar · Changelog
 
+## 0.8.0 — 2026-12-05 · Zukko OS
+
+- 🔐 **Accessibility ruxsati har safar so'ralmaydi.** Faqat Sozlamalar → Tugmalar'dagi "Ruxsat berish" tugmasi bilan, bir marta
+- 🗣 **Gapini bo'lish (barge-in):** Zukko gapirayotganda "Zukko, ..." desangiz, "to'xta" desangiz, yozsangiz yoki tugmani bossangiz — darhol jim bo'lib, yangi buyruqni bajaradi. O'z ovozini "eshitib" qolmasligi uchun filtr bor
+- 🧰 **Asboblar ro'yxati:** har bir amalning xavf darajasi va ruxsati bor; AI faqat ro'yxatdagi asboblarni chaqira oladi, argumentlar tekshiriladi; har bir amal `~/.zukko/audit.log` ga yoziladi
+- 🧠 **AI agent:** murakkab so'rovni qadamlarga bo'ladi (≤6), rejani ko'rsatadi, xavfli yoki uzun rejalar uchun "Ha" so'raydi, bajaradi va natijani tekshirib yakuniy javob beradi. STOP bilan to'xtatiladi
+- 📂 **Yangi buyruqlar:** "Yuklamalardagi eng katta 3 ta fayl", "Yuklamalarda nima bor", "Ikkinchisini och", "Referat faylini o'qib ber" (txt, md, pdf, docx), "Tizim holati", "Ekranda nima bor?" (faqat so'raganda, AI orqali)
+- 🖥 **Zukko OS paneli:** yadro holati, protsessor/xotira/disk/batareya, ruxsatlar (fayllar, ekran, tizim, sinov rejimi), qizil TO'XTATISH tugmasi, xotirani ko'rish/o'chirish/eksport, faollik jurnali
+- 🔔 **O'zi ogohlantiradi:** batareya ≤15% yoki diskda <3 GB qolsa; kuniga bir marta ertalab/kechqurun salomlashadi
+- 📐 `ARCHITECTURE.md`: sxema, ma'lumot oqimi, ishonch chegaralari, ruxsatlar jadvali, xavf modeli, imkoniyatlar holati
+
 ## 0.7.0 — 2026-12-05
 
 - 🛡 **Mac'da barqarorlik:** "quit unexpectedly" ning ehtimoliy sababi — global tugmalar kutubxonasi Mac'da fon oqimida ishlab, ilovani yiqitardi. Endi Mac'da tugmalar macOS'ning o'z vositasi (AppKit) bilan asosiy oqimda ishlaydi. macOS shisha effekti standart holatda o'chiq

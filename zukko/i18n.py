@@ -256,7 +256,9 @@ UZ.update({
     "set_test_voice": "Ovozni sinash",
     "set_hotkeys": "Har qanday dasturda ishlaydigan tugmalar", "set_hk_voice": "Ovoz rejimi", "set_hk_type": "Yozish rejimi",
     "set_hk_record": "Tugmalarni bosing...", "set_hk_reset": "Asl holiga qaytarish",
-    "set_hk_hint_mac": "Mac birinchi marta \"Input Monitoring\" ruxsatini so'raydi: System Settings → Privacy & Security.",
+    "set_hk_hint_mac": "Hozir tugmalar faqat Zukko oynasi oldinda bo'lganda ishlaydi. Boshqa dasturlarda ham ishlashi uchun bir marta Accessibility ruxsatini bering.",
+    "set_hk_grant": "Ruxsat berish (bir marta)",
+    "set_hk_ok_mac": "Tugmalar har qanday dasturda ishlaydi.",
     "set_hk_hint": "Ustiga bosing va yangi tugmalar birikmasini bosing.",
     "set_brain": "Asosiy miya (tushunishga yordam beradi)", "set_none": "Yo'q", "set_other": "Boshqa",
     "set_key": "API kalit", "set_model": "Model", "set_url": "Manzil (URL)", "set_get_key": "Kalit olish",
@@ -264,6 +266,43 @@ UZ.update({
     "set_save": "Saqlash", "set_cancel": "Bekor qilish", "set_saved": "Sozlamalar saqlandi.",
     "st_hotkey": "Gapirish uchun {key}",
     "orb_settings": "Sozlamalar",
+})
+
+UZ.update({
+    "os_core": "Zukko yadrosi", "os_system": "Tizim", "os_permissions": "Ruxsatlar", "os_memory": "Xotira",
+    "os_log": "Faollik jurnali", "os_cpu": "Protsessor", "os_ram": "Xotira", "os_disk": "Disk", "os_battery": "Batareya",
+    "os_perm_files": "Fayllarni ko'rish", "os_perm_screen": "Ekranni tahlil", "os_perm_system": "Tizimni boshqarish",
+    "os_perm_dry_run": "Sinov rejimi (bajarmasdan)", "os_stop": "TO'XTATISH",
+    "os_state_idle": "Tayyor", "os_state_listening": "Tinglayapman", "os_state_thinking": "O'ylayapman",
+    "os_state_speaking": "Gapiryapman", "os_mic_on": "Mikrofon: lokal", "os_mic_off": "Mikrofon o'chiq",
+    "os_offline_brain": "oflayn miya", "os_uptime": "Ish vaqti",
+    "os_mem_export": "Eksport", "os_mem_clear": "Hammasini o'chirish", "os_mem_exported": "Xotira saqlandi: {path}",
+    "os_show": "Zukko OS paneli",
+})
+
+UZ.update({
+    "perm_blocked": "Bu amal uchun ruxsat o'chirilgan: {what}. Zukko OS → Ruxsatlar bo'limida yoqishingiz mumkin.",
+    "perm_files": "fayllar", "perm_screen": "ekran", "perm_system": "tizimni boshqarish",
+    "dry_run": "Sinov rejimi yoqilgan: \"{what}\" bajarilmadi, faqat ko'rsatildi.",
+    "plan_confirm": "Reja: {plan}. Bajaraymi? Ha yoki yo'q deng.",
+    "plan_done": "Bajarildi: {plan}.",
+    "plan_stopped": "To'xtatildi.",
+    "stopped": "To'xtatdim. Hamma ishlar to'xtadi.",
+    "no_last_files": "Avval fayllar ro'yxatini so'rang, masalan: yuklamalarda nima bor.",
+    "sys_status": "Protsessor {cpu}%, xotira {mem}% band, diskda {free} bo'sh.",
+    "sys_status_basic": "Diskda {free} bo'sh.",
+    "folder_list": "{folder}: {n} ta fayl, {d} ta papka. Yangilari: {items}.",
+    "folder_empty": "{folder} papkasi bo'sh.",
+    "largest": "{folder} papkasidagi eng katta {n} ta fayl: {items}. Hech narsa o'zgartirilmadi.",
+    "doc_fail": "{file} faylini o'qib bo'lmadi: {e}",
+    "doc_empty": "{file} ichida o'qiladigan matn topilmadi.",
+    "doc_summary": "{file}: {s}",
+    "doc_summary_local": "{file} ({w} so'z), boshlanishi: {s}",
+    "screen_need_ai": "Ekranni tushunish uchun Sozlamalar → AI'da asosiy miyani ulang (ChatGPT, Claude yoki Gemini). Ekran faqat siz so'raganingizda olinadi.",
+    "alert_battery": "Batareya {p} foiz qoldi. Quvvatlagichni ulang.",
+    "alert_disk": "Diskda faqat {free} joy qoldi. \"Eng katta fayllar\" deb so'rang, nimani o'chirish mumkinligini ko'rsataman.",
+    "good_morning": "Xayrli tong{user}! Bugun {date}. Kuningiz zo'r o'tsin!",
+    "good_evening": "Xayrli kech{user}! Bugun ham zo'r ishladingiz.",
 })
 
 UZ.update({
@@ -383,7 +422,9 @@ EN.update({
     "set_test_voice": "Test voice",
     "set_hotkeys": "Shortcuts that work in any app", "set_hk_voice": "Voice mode", "set_hk_type": "Type mode",
     "set_hk_record": "Press keys...", "set_hk_reset": "Reset to defaults",
-    "set_hk_hint_mac": "On Mac, allow \"Input Monitoring\" once: System Settings → Privacy & Security.",
+    "set_hk_hint_mac": "Right now shortcuts work while Zukko is in front. To use them in every app, allow Accessibility once.",
+    "set_hk_grant": "Allow (once)",
+    "set_hk_ok_mac": "Shortcuts work in every app.",
     "set_hk_hint": "Click a shortcut, then press the new key combination.",
     "set_brain": "Main brain (helps understanding)", "set_none": "None", "set_other": "Other",
     "set_key": "API key", "set_model": "Model", "set_url": "URL", "set_get_key": "Get a key",
@@ -391,6 +432,43 @@ EN.update({
     "set_save": "Save", "set_cancel": "Cancel", "set_saved": "Settings saved.",
     "st_hotkey": "Press {key} to talk",
     "orb_settings": "Settings",
+})
+
+EN.update({
+    "os_core": "Zukko core", "os_system": "System", "os_permissions": "Permissions", "os_memory": "Memory",
+    "os_log": "Activity log", "os_cpu": "CPU", "os_ram": "Memory", "os_disk": "Disk", "os_battery": "Battery",
+    "os_perm_files": "Read files", "os_perm_screen": "Screen analysis", "os_perm_system": "System control",
+    "os_perm_dry_run": "Dry run (don't execute)", "os_stop": "STOP",
+    "os_state_idle": "Ready", "os_state_listening": "Listening", "os_state_thinking": "Thinking",
+    "os_state_speaking": "Speaking", "os_mic_on": "Mic: local", "os_mic_off": "Mic off",
+    "os_offline_brain": "offline brain", "os_uptime": "Uptime",
+    "os_mem_export": "Export", "os_mem_clear": "Clear all", "os_mem_exported": "Memory saved: {path}",
+    "os_show": "Zukko OS panel",
+})
+
+EN.update({
+    "perm_blocked": "Permission for this is turned off: {what}. You can turn it on in Zukko OS → Permissions.",
+    "perm_files": "files", "perm_screen": "screen", "perm_system": "system control",
+    "dry_run": "Dry-run mode is on: \"{what}\" was not executed, only shown.",
+    "plan_confirm": "Plan: {plan}. Shall I go ahead? Say yes or no.",
+    "plan_done": "Done: {plan}.",
+    "plan_stopped": "Stopped.",
+    "stopped": "Stopped. Everything is halted.",
+    "no_last_files": "Ask for a list first, for example: what's in downloads.",
+    "sys_status": "CPU {cpu}%, memory {mem}% used, {free} free on disk.",
+    "sys_status_basic": "{free} free on disk.",
+    "folder_list": "{folder}: {n} files, {d} folders. Newest: {items}.",
+    "folder_empty": "The {folder} folder is empty.",
+    "largest": "The {n} largest files in {folder}: {items}. Nothing was changed.",
+    "doc_fail": "Couldn't read {file}: {e}",
+    "doc_empty": "No readable text found in {file}.",
+    "doc_summary": "{file}: {s}",
+    "doc_summary_local": "{file} ({w} words) begins: {s}",
+    "screen_need_ai": "To understand the screen, connect a main brain in Settings → AI (ChatGPT, Claude or Gemini). The screen is only captured when you ask.",
+    "alert_battery": "Battery is at {p} percent. Plug in the charger.",
+    "alert_disk": "Only {free} left on disk. Ask for \"largest files\" and I'll show what could go.",
+    "good_morning": "Good morning{user}! Today is {date}. Have a great day!",
+    "good_evening": "Good evening{user}! Great work today.",
 })
 
 EN.update({

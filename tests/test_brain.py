@@ -94,3 +94,34 @@ def test_memory_name_facts_forget(tmp_path, monkeypatch):
     # memory survives a restart
     b2 = make()
     assert b2.memory.name == "Behruz"
+
+
+def test_permissions_dry_run_and_audit(tmp_path, monkeypatch):
+    from zukko import tools
+    monkeypatch.setattr(tools, "AUDIT", tmp_path / "audit.log")
+    b = Brain({"name": "Zukko", "permissions": {"system": False}})
+    assert "ruxsat" in b.handle("ovozni ko'tar").text.lower()
+    assert "ruxsat" in b.handle("kompyuterni o'chir").text.lower()
+    b2 = Brain({"name": "Zukko", "permissions": {"dry_run": True}})
+    assert "Sinov" in b2.handle("YouTube'ni och").text
+    assert b2.handle("soat necha").text.startswith("Hozir soat")   # read tools still run
+    log = tools.recent_audit()
+    assert [e["outcome"] for e in log][-3:] == ["blocked", "dry-run", "ok"]
+
+
+def test_plan_runs_steps_and_needs_approval_when_risky(monkeypatch):
+    b = Brain({"name": "Zukko", "ai": {"brain": "chatgpt", "providers": {"chatgpt": {"api_key": "k"}}}})
+    monkeypatch.setattr(b.ai, "route", lambda text: ("plan", [
+        {"intent": "time", "args": {}, "why": "vaqt"}, {"intent": "date", "args": {}, "why": "sana"}]))
+    monkeypatch.setattr(b.ai, "explain_results", lambda req, res: "Tayyor: " + " | ".join(r for _, r in res))
+    r = b.handle("menga ikki xil malumot kerak")
+    assert "Bajarildi" in r.text and "Hozir soat" in r.text
+    monkeypatch.setattr(b.ai, "route", lambda text: ("plan", [{"intent": "shutdown", "args": {}, "why": "o'chirish"}]))
+    assert "Bajaraymi" in b.handle("hammasini yop va o'chir").text
+    assert "Bekor" in b.handle("yo'q").text
+
+
+def test_untrusted_plan_args_are_validated():
+    from zukko import tools
+    assert tools.validate(tools.TOOLS["volume"], {"action": "rm -rf /"}) == {}
+    assert tools.validate(tools.TOOLS["largest_files"], {"folder": "downloads", "count": "5", "evil": 1}) == {"folder": "downloads", "count": 5}

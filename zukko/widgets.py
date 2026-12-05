@@ -43,6 +43,7 @@ class FlatButton(tk.Canvas):
         "primary": (C["accent"], C["dark"], C["gold"], C["dark"]),
         "secondary": (C["bot"], C["text"], C["user"], "#FFFFFF"),
         "ghost": (None, C["muted"], None, C["text"]),
+        "danger": ("#D9434B", "#FFFFFF", "#F0565E", "#FFFFFF"),
     }
 
     def __init__(self, parent, text, command, kind="primary", font=("Segoe UI", 11, "bold"), **kw):
@@ -277,6 +278,9 @@ class IconButton(tk.Canvas):
                                  c + _m.sin(a) * (r1 + 2 * k), fill=fg, width=w + 0.8, capstyle="round")
             self.create_oval(c - r1 + 1, c - r1 + 1, c + r1 - 1, c + r1 - 1, outline=fg, width=w)
             self.create_oval(c - 3 * k, c - 3 * k, c + 3 * k, c + 3 * k, outline=fg, width=w)
+        elif self.icon == "panel":
+            for dx, dy in ((-5, -5), (2, -5), (-5, 2), (2, 2)):
+                round_rect(self, c + dx * k, c + dy * k, c + (dx + 4) * k, c + (dy + 4) * k, 1.2 * k, fill=fg)
         elif self.icon == "orb":
             self.create_oval(c - 7 * k, c - 7 * k, c + 7 * k, c + 7 * k, outline=fg, width=w)
             self.create_oval(c - 2.5 * k, c - 2.5 * k, c + 2.5 * k, c + 2.5 * k, fill=fg, outline="")
@@ -355,3 +359,27 @@ class ChatView(tk.Canvas):
         self.coords(tid, bx0 + pad_x, by0 + pad_y)
         self.tag_raise(tid)
         self.y = by1 + 10
+
+
+class Toggle(tk.Canvas):
+    """An iOS-style switch."""
+
+    def __init__(self, parent, value: bool, command=None, width=42, height=24):
+        super().__init__(parent, width=width, height=height, bg=_parent_bg(parent), highlightthickness=0, bd=0, cursor="hand2")
+        self.value, self.command, self.w, self.h = bool(value), command, width, height
+        self.bind("<Button-1>", lambda e: self.set(not self.value, notify=True))
+        self._draw()
+
+    def set(self, value: bool, notify: bool = False):
+        self.value = bool(value)
+        self._draw()
+        if notify and self.command:
+            self.command(self.value)
+
+    def _draw(self):
+        self.delete("all")
+        w, h = self.w, self.h
+        round_rect(self, 1, 1, w - 1, h - 1, (h - 2) / 2, fill=C["accent"] if self.value else C["line"])
+        x = w - h / 2 - 1 if self.value else h / 2 + 1
+        r = h / 2 - 3
+        self.create_oval(x - r, h / 2 - r, x + r, h / 2 + r, fill="#FFFFFF" if self.value else C["muted"], outline="")

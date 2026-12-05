@@ -62,6 +62,7 @@ Zukko:  Afandi kalkulyator sotib olibdi...
 - 🗣 **Tabiiy o'zbek ovozi:** internet bo'lsa Sardor/Madina ovozi, internetsiz — oflayn ovoz.
 - ⌨️ **Global tugmalar:** `Ctrl+Alt+Z` gapirish, `Ctrl+Alt+X` yozish — istalgan dasturda. Sozlamalardan o'zgartiring.
 - 🤖 **ChatGPT, Claude, Gemini ulash:** "Claude'dan so'ra: ..." — vazifa bajarilgach Zukko xabar beradi.
+- 🖥 **Zukko OS paneli:** tizim holati, ruxsatlar, qizil TO'XTATISH, xotira va faollik jurnali. Batafsil: [ARCHITECTURE.md](ARCHITECTURE.md).
 - 🪶 **Yengil:** oyna oddiy tkinter'da, faqat 2 ta kutubxona. Oynasiz konsol rejimi ham bor.
 
 <p align="center"><img src="branding/screenshot.png" alt="Zukko oynasi" width="360"></p>
@@ -130,6 +131,10 @@ Modelni boshqa kompyuterda <a href="https://alphacephei.com/vosk/models/vosk-mod
 | *Yordam* | Hamma imkoniyatlarni aytadi |
 | *Claude'dan so'ra: referat rejasini yoz* | Vazifani AI'ga beradi, tayyor bo'lganda aytadi |
 | *Ismim Behruz* · *Men haqimda nima bilasan?* | Siz haqingizda eslab qoladi (faqat kompyuterda) |
+| *Yuklamalardagi eng katta 3 ta fayl* · *Ikkinchisini och* | Fayllarni topadi (hech narsani o'zgartirmaydi) |
+| *Referat faylini o'qib ber* | Hujjatni o'qib, qisqacha mazmunini aytadi |
+| *Tizim holati* · *Ekranda nima bor?* | Kompyuter holati · ekranni AI bilan tushuntiradi (faqat so'raganda) |
+| *To'xta* | Gapni va bajarilayotgan ishni darhol to'xtatadi |
 | *Sozlamalarni och* | Sozlamalar oynasi |
 | *Uxla* · *Xayr* | Tinglashni to'xtatadi · dasturni yopadi |
 
@@ -214,6 +219,9 @@ def coffee(self):
 - [x] Ilova ichida bir tugmada yangilash
 - [x] Zukko Orb, tabiiy ovoz, bir tugmada o'rnatish
 - [x] Global tugmalar, ChatGPT/Claude/Gemini ulash, sozlamalar oynasi
+- [x] Zukko OS: AI agent, ruxsatlar, faollik jurnali, gapini bo'lish, hujjat va ekran tahlili, xotira
+- [ ] Kamera va obyektlarni tanish (ixtiyoriy)
+- [ ] Aqlli uy (Home Assistant), kalendar
 - [ ] 📱 Android ilovasi
 - [ ] To'liq oflayn tabiiy o'zbek ovozi (yengil neyron TTS)
 - [ ] Ilova ichida sozlamalar oynasi

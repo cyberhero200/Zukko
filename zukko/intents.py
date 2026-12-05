@@ -263,6 +263,33 @@ def _parse_uz(t: str):
     if _has(r"\b(yangilan|yangila|update|obnovl)\w*", t):
         return Intent("check_update")
 
+    # --- Zukko OS tools: status, folders, documents, screen -----------------------------
+    if _has(r"\b(tizim holati|kompyuter holati|kompyuterning holati|protsessor|operativ xotira|xotira qancha|disk qancha|joy qancha qoldi|tizim haqida)\b", t):
+        return Intent("system_status")
+    m = re.search(r"\b(eng katta|katta)\b.*\bfayl", t) or re.search(r"\bjoy (egallayotgan|olayotgan)\w* fayl", t)
+    if m:
+        n = parse_number(t) or 3
+        folder = "downloads"
+        for key, pat in FOLDER_WORDS:
+            if _has(pat, t):
+                folder = key
+                break
+        if _has(r"\b(kompyuter|hamma|barcha|shaxsiy)\w*", t):
+            folder = "home"
+        return Intent("largest_files", {"folder": folder, "count": n})
+    if _has(r"\b(ekranda nima|ekranga qara|ekranni tushuntir|ekranimda|ekrandagi)\w*", t):
+        return Intent("screen_look", {"question": ""})
+    m = re.search(r"^(.+?)\s+(?:fayl|hujjat|pdf|dokument)\w*\s+(?:oqi|oqib|qisqacha|xulosa|mazmun)\w*", t)
+    if m:
+        return Intent("read_document", {"query": re.sub(r"\b(mening|menga|ning)\b", " ", m.group(1)).strip()})
+    for key, pat in FOLDER_WORDS:
+        if _has(pat, t) and _has(r"\b(nima bor|nimalar bor|ichida|royxat|korsat)\w*", t):
+            return Intent("list_folder", {"folder": key})
+    m = re.search(r"\b(birinchi|ikkinchi|uchinchi|tortinchi|beshinchi|oxirgi)\w*\s*(?:sini|ni)?\s*(och|ochib)\w*", t)
+    if m:
+        idx = {"birinchi": 1, "ikkinchi": 2, "uchinchi": 3, "tortinchi": 4, "beshinchi": 5, "oxirgi": -1}[m.group(1)]
+        return Intent("open_last", {"index": idx})
+
     # --- Files & folders ----------------------------------------------------
     if _has(r"\b(oxirgi|songgi|yaqindagi|yangi) fayl\w*", t):
         return Intent("recent_files")
@@ -426,6 +453,23 @@ def _parse_en(t: str):
             return Intent("volume", {"action": "mute"})
     if _has(r"\b(update|updates|new version)\b", t):
         return Intent("check_update")
+    if _has(r"\b(system status|cpu|memory usage|disk space|ram usage)\b", t):
+        return Intent("system_status")
+    m = re.search(r"\b(largest|biggest) (\w+ )?files?\b", t)
+    if m:
+        folder = next((v for k, v in _EN_FOLDERS.items() if re.search(r"\b%s\b" % k, t)), "downloads")
+        return Intent("largest_files", {"folder": folder, "count": parse_number(t) or 3})
+    if _has(r"\b(whats on my screen|what is on my screen|look at my screen|describe my screen|on the screen)\b", t):
+        return Intent("screen_look", {"question": ""})
+    m = re.search(r"\b(?:read|summari[sz]e)\s+(?:the |my )?(.+?)\s+(?:file|document|pdf)\b", t)
+    if m:
+        return Intent("read_document", {"query": m.group(1).strip()})
+    m = re.search(r"\bwhats in (?:my )?(\w+)", t)
+    if m and m.group(1) in _EN_FOLDERS:
+        return Intent("list_folder", {"folder": _EN_FOLDERS[m.group(1)]})
+    m = re.search(r"\bopen the (first|second|third|fourth|fifth|last) one\b", t)
+    if m:
+        return Intent("open_last", {"index": {"first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5, "last": -1}[m.group(1)]})
     if _has(r"\bbattery\b", t):
         return Intent("battery")
     if _has(r"\block (the |my )?(computer|pc|screen|laptop)\b", t):
