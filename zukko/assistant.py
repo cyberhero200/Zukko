@@ -1,0 +1,129 @@
+"""Glue between ears, brain and mouth. Shared by the window and the console.
+
+Events sent to the UI through ``emit(kind, text)``:
+  "user"    - what the person said/typed
+  "bot"     - Zukko's answer
+  "partial" - words being heard right now
+  "status"  - short status line
+  "exit"    - close the app
+"""
+
+from __future__ import annotations
+
+import difflib
+import threading
+import time
+
+from .brain import Brain, Reply
+from .listener import Listener, deps_ok, model_ready
+from .speaker import Speaker
+from .text import normalize
+
+AWAKE_SECONDS = 8  # after the wake word / an answer, listen without it for a bit
+
+
+class Assistant:
+    def __init__(self, cfg: dict, emit):
+        self.cfg = cfg
+        self.emit = emit
+        self.brain = Brain(cfg, notify=self._notify)
+        self.speaker = Speaker(cfg)
+        self.listener = None
+        self.awake_until = 0.0
+        self._busy = threading.Lock()
+
+    # --- Voice --------------------------------------------------------------
+    @property
+    def voice_possible(self) -> bool:
+        return deps_ok() and model_ready(self.cfg)
+
+    def start_listening(self) -> bool:
+        if self.listener or not self.voice_possible:
+            return False
+        self.listener = Listener(self.cfg, self.on_heard,
+                                 on_partial=lambda t: self.emit("partial", t),
+                                 on_error=lambda e: self.emit("status", e))
+        self.listener.start()
+        return True
+
+    def wake(self) -> None:
+        """Push-to-talk: the next phrase is a command, no wake word needed."""
+        self.speaker.stop()
+        self.awake_until = time.time() + AWAKE_SECONDS
+        self.emit("status", "Eshitaman...")
+
+    def _find_wake(self, words):
+        wakes = [normalize(w) for w in self.cfg.get("wake_words", [])] + [normalize(self.cfg.get("name", "zukko"))]
+        for i, w in enumerate(words):
+            for wk in wakes:
+                if w == wk or difflib.SequenceMatcher(None, w, wk).ratio() >= 0.75:
+                    return i
+        return -1
+
+    def on_heard(self, text: str) -> None:
+        words = normalize(text).split()
+        awake = time.time() < self.awake_until or not self.cfg.get("wake_word_enabled", True)
+        idx = self._find_wake(words)
+        if idx >= 0:
+            command = " ".join(words[:idx] + words[idx + 1:])
+            if not command:
+                self.awake_until = time.time() + AWAKE_SECONDS
+                self._answer(Reply("Labbay?"), show_user=None)
+                return
+            self.handle(command)
+        elif awake:
+            self.handle(text)
+
+    # --- Core ---------------------------------------------------------------
+    def handle(self, text: str) -> None:
+        """Process a command (typed or spoken) in a worker thread."""
+        threading.Thread(target=self._handle, args=(text,), daemon=True).start()
+
+    def _handle(self, text: str) -> None:
+        with self._busy:
+            self.emit("user", text)
+            try:
+                reply = self.brain.handle(text)
+            except Exception as e:  # never crash on a command
+                reply = Reply("Xatolik yuz berdi: %s" % e)
+            self._answer(reply)
+
+    def _answer(self, reply: Reply, show_user=None) -> None:
+        if reply.silent:
+            self.speaker.stop()
+            return
+        self.emit("bot", reply.text)
+        self._say(reply.text)
+        if reply.exit:
+            self.emit("exit", "")
+        elif reply.sleep:
+            self.awake_until = 0
+        else:
+            self.awake_until = time.time() + AWAKE_SECONDS
+        self.emit("status", self.idle_status())
+
+    def _say(self, text: str) -> None:
+        if self.listener:
+            self.listener.paused = True
+        try:
+            self.speaker.speak(text)
+        finally:
+            if self.listener:
+                time.sleep(0.2)
+                self.listener.paused = False
+
+    def _notify(self, text: str) -> None:
+        self.emit("bot", text)
+        self._say(text)
+
+    def idle_status(self) -> str:
+        if not self.listener:
+            return "Yozing — men javob beraman"
+        if self.cfg.get("wake_word_enabled", True):
+            return "\"%s\" deb chaqiring" % self.cfg.get("name", "Zukko")
+        return "Tinglayapman..."
+
+    def shutdown(self) -> None:
+        self.speaker.stop()
+        if self.listener:
+            self.listener.stop()

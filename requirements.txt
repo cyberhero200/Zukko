@@ -1,0 +1,6 @@
+# Offline Uzbek speech recognition (small, ~300 MB RAM)
+vosk>=0.3.44
+# Microphone access (ships its own PortAudio on Windows/macOS)
+sounddevice>=0.4.6
+# Optional: screenshots on Windows/macOS
+pillow>=9.0

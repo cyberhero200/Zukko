@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- Zukko logo: a "Z" whose diagonal is a voice wave, in Registan turquoise,
+       with a gold eight-point star (a classic Uzbek tile motif). -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#10284A"/>
+      <stop offset="1" stop-color="#07111F"/>
+    </linearGradient>
+    <linearGradient id="tq" gradientUnits="userSpaceOnUse" x1="140" y1="140" x2="372" y2="370">
+      <stop offset="0" stop-color="#3FE0D0"/>
+      <stop offset="1" stop-color="#0099B5"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+  <rect x="10" y="10" width="492" height="492" rx="106" fill="none" stroke="#3FE0D0" stroke-opacity=".14" stroke-width="4"/>
+  <g stroke="url(#tq)" stroke-linecap="round" fill="none">
+    <!-- top and bottom strokes of the Z -->
+    <path d="M140 146 H350" stroke-width="40"/>
+    <path d="M162 366 H372" stroke-width="40"/>
+    <!-- the diagonal, drawn as a sound wave -->
+    <g stroke-width="20">
+      <path d="M340 168 V184"/>
+      <path d="M312 174 V230"/>
+      <path d="M284 179 V279"/>
+      <path d="M256 186 V326"/>
+      <path d="M228 233 V333"/>
+      <path d="M200 282 V338"/>
+      <path d="M172 328 V344"/>
+    </g>
+  </g>
+  <!-- eight-point star -->
+  <g transform="translate(392 112)" fill="#F2B632">
+    <rect x="-22" y="-22" width="44" height="44"/>
+    <rect x="-22" y="-22" width="44" height="44" transform="rotate(45)"/>
+  </g>
+</svg>

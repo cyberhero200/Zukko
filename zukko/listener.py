@@ -1,0 +1,125 @@
+"""Zukko's ears: offline Uzbek speech recognition with Vosk.
+
+Uses the small Uzbek model (49 MB download, ~300 MB RAM, runs fine on
+old dual-core laptops). Nothing ever leaves the computer.
+"""
+
+from __future__ import annotations
+
+import json
+import queue
+import shutil
+import threading
+import urllib.request
+import zipfile
+
+from . import config
+
+SAMPLE_RATE = 16000
+
+
+def deps_ok() -> bool:
+    try:
+        import sounddevice  # noqa: F401
+        import vosk  # noqa: F401
+        return True
+    except Exception:
+        return False
+
+
+def model_ready(cfg: dict) -> bool:
+    return (config.model_dir(cfg) / "am").exists() or (config.model_dir(cfg) / "conf").exists()
+
+
+def download_model(progress=None) -> None:
+    """Download and unpack the Uzbek model into ~/.zukko/models."""
+    config.MODELS_DIR.mkdir(parents=True, exist_ok=True)
+    zpath = config.MODELS_DIR / (config.MODEL_NAME + ".zip")
+    tmp = zpath.with_suffix(".part")
+    with urllib.request.urlopen(config.MODEL_URL, timeout=30) as r, open(tmp, "wb") as f:
+        total = int(r.headers.get("Content-Length") or 0)
+        done = 0
+        while True:
+            chunk = r.read(64 * 1024)
+            if not chunk:
+                break
+            f.write(chunk)
+            done += len(chunk)
+            if progress and total:
+                progress(done * 100 // total)
+    tmp.replace(zpath)
+    with zipfile.ZipFile(zpath) as z:
+        z.extractall(config.MODELS_DIR)
+    zpath.unlink()
+
+
+class Listener:
+    """Background thread that turns microphone audio into text."""
+
+    def __init__(self, cfg: dict, on_text, on_partial=None, on_error=None):
+        self.cfg = cfg
+        self.on_text = on_text
+        self.on_partial = on_partial or (lambda t: None)
+        self.on_error = on_error or (lambda e: None)
+        self.paused = False     # True while Zukko is talking (so it won't hear itself)
+        self._stop = threading.Event()
+        self._thread = None
+
+    def start(self) -> None:
+        self._thread = threading.Thread(target=self._run, daemon=True)
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._stop.set()
+
+    def _run(self) -> None:
+        try:
+            import sounddevice as sd
+            import vosk
+            vosk.SetLogLevel(-1)
+            model = vosk.Model(str(config.model_dir(self.cfg)))
+            rec = vosk.KaldiRecognizer(model, SAMPLE_RATE)
+        except Exception as e:  # missing libs, broken model...
+            self.on_error("Nutqni tanish ishga tushmadi: %s" % e)
+            return
+
+        audio = queue.Queue(maxsize=50)
+
+        def callback(indata, frames, time, status):
+            if not self.paused:
+                try:
+                    audio.put_nowait(bytes(indata))
+                except queue.Full:
+                    pass
+
+        try:
+            with sd.RawInputStream(samplerate=SAMPLE_RATE, blocksize=4000, dtype="int16",
+                                   channels=1, callback=callback):
+                was_paused = False
+                while not self._stop.is_set():
+                    if self.paused:
+                        was_paused = True
+                        self._stop.wait(0.1)
+                        continue
+                    if was_paused:  # forget what was heard while we were talking
+                        rec.Reset()
+                        while not audio.empty():
+                            audio.get_nowait()
+                        was_paused = False
+                    try:
+                        data = audio.get(timeout=0.3)
+                    except queue.Empty:
+                        continue
+                    if rec.AcceptWaveform(data):
+                        text = json.loads(rec.Result()).get("text", "").strip()
+                        self.on_partial("")
+                        if text:
+                            self.on_text(text)
+                    else:
+                        self.on_partial(json.loads(rec.PartialResult()).get("partial", ""))
+        except Exception as e:
+            self.on_error("Mikrofon topilmadi yoki band: %s" % e)
+
+
+def remove_model() -> None:
+    shutil.rmtree(config.MODELS_DIR / config.MODEL_NAME, ignore_errors=True)

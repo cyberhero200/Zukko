@@ -1,0 +1,86 @@
+name: Build & release
+
+# Every push runs the tests. Pushing a tag like v0.1.0 also builds
+# downloadable apps for Windows, macOS and Linux and attaches them to a
+# GitHub Release.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install pytest
+      - run: python -m pytest -q
+
+  build:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            python: "3.11"
+            asset: Zukko-windows-x64
+          - os: windows-2019
+            python: "3.8"          # last Python that runs on Windows 7
+            asset: Zukko-windows7-x64
+          - os: macos-latest
+            python: "3.11"
+            asset: Zukko-macos
+          - os: ubuntu-22.04
+            python: "3.11"
+            asset: Zukko-linux-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Install
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then sudo apt-get update && sudo apt-get install -y libportaudio2 python3-tk; fi
+          pip install -r requirements.txt "pyinstaller>=5,<7"
+
+      - name: Build app
+        shell: bash
+        run: |
+          SEP=":"; [ "$RUNNER_OS" = "Windows" ] && SEP=";"
+          pyinstaller --noconfirm --windowed --name Zukko \
+            --icon zukko/assets/zukko.ico \
+            --add-data "zukko/assets${SEP}zukko/assets" \
+            --collect-all vosk --collect-all _sounddevice_data \
+            run_zukko.py
+
+      - name: Bundle espeak-ng voice (Windows)
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download -R espeak-ng/espeak-ng -p "*.msi" -D esp
+          $msi = Get-ChildItem esp\*.msi | Sort-Object { $_.Name -notmatch '64' } | Select-Object -First 1
+          Start-Process msiexec -Wait -ArgumentList "/a `"$($msi.FullName)`" /qn TARGETDIR=`"$PWD\espx`""
+          $src = Get-ChildItem -Recurse espx -Filter espeak-ng.exe | Select-Object -First 1
+          Copy-Item -Recurse $src.Directory.FullName dist\Zukko\espeak-ng
+
+      - name: Zip
+        shell: bash
+        run: |
+          cd dist
+          if [ "$RUNNER_OS" = "Windows" ]; then 7z a ../${{ matrix.asset }}.zip Zukko*; else zip -qr ../${{ matrix.asset }}.zip Zukko*; fi
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ matrix.asset }}.zip
