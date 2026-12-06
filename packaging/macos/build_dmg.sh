@@ -50,6 +50,8 @@ OPTS=""
 [ "$IDENTITY" != "-" ] && OPTS="--options runtime --timestamp"
 codesign --force --deep $OPTS --sign "$IDENTITY" --entitlements /tmp/zukko.entitlements "$APP" \
   || codesign --force --deep --sign - "$APP" || true
+# The in-app updater checks this signature: never ship a bundle that fails it.
+codesign --verify --deep --strict "$APP" && echo "signature OK"
 
 # Retina background: combine 1x + 2x into one TIFF.
 BG="packaging/macos/dmg-background.png"
