@@ -871,3 +871,33 @@ EN.update({
     "owner_no_voice": "no voice heard",
     "owner_ignored": "Another voice — ignored (similarity {p}%)",
 })
+UZ.update({
+    "vis_double": "Ikki marta bosildi", "vis_drag": "Ushlab olindi", "vis_drop": "Qo'yib yuborildi",
+    "vis_right": "O'ng tugma", "vis_vol_up": "Ovoz +", "vis_vol_down": "Ovoz −", "vis_playpause": "Pauza / davom",
+    "vis_g_three": "Uch barmoq + yuqoriga/pastga — aylantirish (scroll)",
+    "vis_g_drag": "Chimdib ushlab turish — sudrab olib borish",
+    "vis_g_right": "Bosh barmoq + o'rta barmoq — o'ng tugma",
+    "vis_g_swipe": "Kaftni chapga/o'ngga tez surish — oldingi/keyingi (slayd, rasm)",
+    "vis_g_fist": "Musht — musiqani pauza/davom",
+    "set_air_speed": "Sichqoncha tezligi",
+})
+EN.update({
+    "vis_double": "Double click", "vis_drag": "Grabbed", "vis_drop": "Dropped",
+    "vis_right": "Right click", "vis_vol_up": "Volume +", "vis_vol_down": "Volume −", "vis_playpause": "Play / pause",
+    "vis_g_three": "Three fingers + move up/down — scroll",
+    "vis_g_drag": "Pinch and hold — drag",
+    "vis_g_right": "Thumb + middle finger — right click",
+    "vis_g_swipe": "Swipe your palm left/right — previous/next (slides, photos)",
+    "vis_g_fist": "Fist — play/pause music",
+    "set_air_speed": "Mouse speed",
+})
+UZ["vis_g_up"] = "Bosh barmoq yuqoriga — ha (savol bo'lmasa: ovoz +)"
+UZ["vis_g_down"] = "Bosh barmoq pastga — yo'q (savol bo'lmasa: ovoz −)"
+UZ["vis_g_point"] = "Ko'rsatkich barmoq — sichqoncha (kursor barmoq bo'g'imiga ergashadi)"
+UZ["vis_g_pinch"] = "Chimdish — bosish, ikki marta chimdish — ikki marta bosish"
+EN["vis_g_up"] = "Thumbs up — yes (no question: volume +)"
+EN["vis_g_down"] = "Thumbs down — no (no question: volume −)"
+EN["vis_g_point"] = "Index finger — mouse (the cursor follows your knuckle)"
+EN["vis_g_pinch"] = "Pinch — click, two pinches — double click"
+UZ["vis_hint"] = "✌ tinglash · ✋ to'xtatish · ☝ sichqoncha · chimdish = bosish · ushlab turish = sudrash · 3 barmoq = scroll · Esc — chiqish"
+EN["vis_hint"] = "✌ listen · ✋ stop · ☝ mouse · pinch = click · hold = drag · 3 fingers = scroll · Esc — exit"

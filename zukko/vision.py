@@ -113,6 +113,8 @@ def classify(lm) -> str:
             return "thumbs_down"
     if fingers == 4 and thumb_out:
         return "palm"
+    if ext["index"] and ext["middle"] and ext["ring"] and not ext["pinky"]:
+        return "three"
     if ext["index"] and ext["middle"] and not ext["ring"] and not ext["pinky"]:
         return "victory"
     if ext["index"] and not ext["middle"] and not ext["ring"] and not ext["pinky"]:
@@ -125,7 +127,7 @@ def classify(lm) -> str:
 class GestureGate:
     """Fires a gesture once after it is held steadily, then waits for a cooldown."""
 
-    HOLD = {"palm": 0.7, "victory": 0.5, "thumbs_up": 0.6, "thumbs_down": 0.6, "pinch": 0.0}
+    HOLD = {"palm": 0.7, "victory": 0.9, "thumbs_up": 0.6, "thumbs_down": 0.6, "fist": 0.8}
 
     def __init__(self, cooldown: float = 1.5):
         self.cooldown = cooldown
@@ -226,12 +228,41 @@ class Tracker:
 
 
 # --- actions -------------------------------------------------------------------------------
-class AirMouse:
-    """Index fingertip → screen cursor (smoothed); pinch → click.
+class OneEuro:
+    """One Euro filter: steady when the hand is still, responsive when it moves fast."""
 
-    macOS: moving uses CGWarpMouseCursorPosition (works without extra permission);
-    clicking needs Accessibility (Settings → Shortcuts → Grant access).
-    Windows: SetCursorPos / mouse_event. Linux: pynput."""
+    def __init__(self, mincutoff=1.0, beta=0.02, dcutoff=1.0):
+        self.mincutoff, self.beta, self.dcutoff = mincutoff, beta, dcutoff
+        self.x = self.dx = self.t = None
+
+    @staticmethod
+    def _alpha(cutoff, dt):
+        tau = 1.0 / (2 * math.pi * cutoff)
+        return 1.0 / (1.0 + tau / dt)
+
+    def __call__(self, x, t):
+        if self.t is None:
+            self.x, self.dx, self.t = x, 0.0, t
+            return x
+        dt = max(1e-3, t - self.t)
+        self.t = t
+        dx = (x - self.x) / dt
+        a_d = self._alpha(self.dcutoff, dt)
+        self.dx = a_d * dx + (1 - a_d) * self.dx
+        cutoff = self.mincutoff + self.beta * abs(self.dx)
+        a = self._alpha(cutoff, dt)
+        self.x = a * x + (1 - a) * self.x
+        return self.x
+
+    def reset(self):
+        self.x = self.dx = self.t = None
+
+
+class AirMouse:
+    """OS mouse/keyboard: move, click, double click, right click, drag, scroll, arrow keys.
+
+    macOS: Quartz events (moving works without permission via warp; clicks need Accessibility).
+    Windows: user32. Linux: pynput."""
 
     def __init__(self, screen_w, screen_h):
         self.sw, self.sh = screen_w, screen_h
@@ -239,6 +270,7 @@ class AirMouse:
         self.backend = None
         self.needs_permission = False
         self.error = ""
+        self.last_click = (0.0, None)
         try:
             if OS == "Darwin":
                 import Quartz
@@ -254,23 +286,19 @@ class AirMouse:
                 self.sw, self.sh = self.u32.GetSystemMetrics(0), self.u32.GetSystemMetrics(1)
                 self.backend = "win"
             else:
-                from pynput.mouse import Button, Controller
-                self.mouse, self.button = Controller(), Button.left
-                self.backend = "pynput"
+                self._pynput()
         except Exception as e:
             self.error = str(e) or type(e).__name__
             try:
-                from pynput.mouse import Button, Controller
-                self.mouse, self.button = Controller(), Button.left
-                self.backend = "pynput"
+                self._pynput()
             except Exception:
                 self.backend = None
 
-    def target(self, x, y):
-        # use the middle 70% of the picture so the corners are reachable
-        nx = min(1.0, max(0.0, (x - 0.15) / 0.7))
-        ny = min(1.0, max(0.0, (y - 0.15) / 0.7))
-        return nx * (self.sw - 1), ny * (self.sh - 1)
+    def _pynput(self):
+        from pynput.keyboard import Controller as K, Key
+        from pynput.mouse import Button, Controller
+        self.mouse, self.Button, self.kb, self.Key = Controller(), Button, K(), Key
+        self.backend = "pynput"
 
     def refresh_permission(self):
         """Pick up a permission the user just granted (no restart needed)."""
@@ -281,56 +309,326 @@ class AirMouse:
                 from .hotkeys import mac_trusted
                 self.needs_permission = not mac_trusted()
 
-    def move(self, x, y):
+    def _ok_events(self):
+        if self.backend == "mac" and self.needs_permission:
+            self.refresh_permission()
+            return not self.needs_permission
+        return self.backend is not None
+
+    def _mac(self, kind, button=None, clicks=1):
+        Q = self.Q
+        ev = Q.CGEventCreateMouseEvent(None, kind, (int(self.pos[0]), int(self.pos[1])),
+                                       button if button is not None else Q.kCGMouseButtonLeft)
+        if clicks > 1:
+            Q.CGEventSetIntegerValueField(ev, Q.kCGMouseEventClickState, clicks)
+        Q.CGEventPost(Q.kCGHIDEventTap, ev)
+
+    def move_to(self, px, py, dragging=False):
         if not self.backend:
             return
-        tx, ty = self.target(x, y)
-        if self.pos is None:
-            self.pos = (tx, ty)
-        # faster when far, steady when close: no jitter, no lag
-        dist = abs(tx - self.pos[0]) + abs(ty - self.pos[1])
-        k = 0.25 if dist < 40 else 0.5
-        self.pos = (self.pos[0] + (tx - self.pos[0]) * k, self.pos[1] + (ty - self.pos[1]) * k)
-        px, py = int(self.pos[0]), int(self.pos[1])
+        px = min(self.sw - 1, max(0, px))
+        py = min(self.sh - 1, max(0, py))
+        self.pos = (px, py)
         try:
             if self.backend == "mac":
                 Q = self.Q
-                if not self.needs_permission:
-                    ev = Q.CGEventCreateMouseEvent(None, Q.kCGEventMouseMoved, (px, py), Q.kCGMouseButtonLeft)
-                    Q.CGEventPost(Q.kCGHIDEventTap, ev)
+                if dragging and not self.needs_permission:
+                    self._mac(Q.kCGEventLeftMouseDragged)
+                elif not self.needs_permission:
+                    self._mac(Q.kCGEventMouseMoved)
                 else:
-                    Q.CGWarpMouseCursorPosition((px, py))
+                    Q.CGWarpMouseCursorPosition((int(px), int(py)))
                     Q.CGAssociateMouseAndMouseCursorPosition(True)
             elif self.backend == "win":
-                self.u32.SetCursorPos(px, py)
+                self.u32.SetCursorPos(int(px), int(py))
             else:
-                self.mouse.position = (px, py)
+                self.mouse.position = (int(px), int(py))
         except Exception as e:
             self.error = str(e)[:80]
 
-    def click(self):
-        if not self.backend or self.pos is None:
+    def down(self):
+        if self.pos is None or not self._ok_events():
             return False
-        px, py = int(self.pos[0]), int(self.pos[1])
         try:
             if self.backend == "mac":
-                if self.needs_permission:
-                    from .hotkeys import mac_trusted
-                    self.needs_permission = not mac_trusted()
-                    if self.needs_permission:
-                        return False
-                Q = self.Q
-                for kind in (Q.kCGEventLeftMouseDown, Q.kCGEventLeftMouseUp):
-                    Q.CGEventPost(Q.kCGHIDEventTap, Q.CGEventCreateMouseEvent(None, kind, (px, py), Q.kCGMouseButtonLeft))
+                self._mac(self.Q.kCGEventLeftMouseDown)
             elif self.backend == "win":
                 self.u32.mouse_event(0x0002, 0, 0, 0, 0)
-                self.u32.mouse_event(0x0004, 0, 0, 0, 0)
             else:
-                self.mouse.click(self.button)
+                self.mouse.press(self.Button.left)
             return True
         except Exception as e:
             self.error = str(e)[:80]
             return False
+
+    def up(self):
+        if self.pos is None or not self._ok_events():
+            return False
+        try:
+            if self.backend == "mac":
+                self._mac(self.Q.kCGEventLeftMouseUp)
+            elif self.backend == "win":
+                self.u32.mouse_event(0x0004, 0, 0, 0, 0)
+            else:
+                self.mouse.release(self.Button.left)
+            return True
+        except Exception as e:
+            self.error = str(e)[:80]
+            return False
+
+    def click(self):
+        """Left click; a second click within 0.45 s on the same spot becomes a double click."""
+        if self.pos is None or not self._ok_events():
+            return 0
+        now = time.time()
+        at, where = self.last_click
+        count = 2 if (now - at < 0.45 and where and abs(where[0] - self.pos[0]) + abs(where[1] - self.pos[1]) < 25) else 1
+        self.last_click = (now, self.pos)
+        try:
+            if self.backend == "mac":
+                Q = self.Q
+                self._mac(Q.kCGEventLeftMouseDown, clicks=count)
+                self._mac(Q.kCGEventLeftMouseUp, clicks=count)
+            elif self.backend == "win":
+                self.u32.mouse_event(0x0002, 0, 0, 0, 0)
+                self.u32.mouse_event(0x0004, 0, 0, 0, 0)
+            else:
+                self.mouse.click(self.Button.left)
+            return count
+        except Exception as e:
+            self.error = str(e)[:80]
+            return 0
+
+    def right_click(self):
+        if self.pos is None or not self._ok_events():
+            return False
+        try:
+            if self.backend == "mac":
+                Q = self.Q
+                self._mac(Q.kCGEventRightMouseDown, Q.kCGMouseButtonRight)
+                self._mac(Q.kCGEventRightMouseUp, Q.kCGMouseButtonRight)
+            elif self.backend == "win":
+                self.u32.mouse_event(0x0008, 0, 0, 0, 0)
+                self.u32.mouse_event(0x0010, 0, 0, 0, 0)
+            else:
+                self.mouse.click(self.Button.right)
+            return True
+        except Exception as e:
+            self.error = str(e)[:80]
+            return False
+
+    def scroll(self, dy, dx=0, phase=None):
+        """Trackpad-like scroll. dy > 0 = content up, dx > 0 = content right.
+
+        phase: "begin" | "change" | "end" — sent on macOS like a real two-finger trackpad swipe,
+        so apps with swipe actions (e.g. Telegram reply) can react."""
+        if not (dy or dx or phase == "end") or not self._ok_events():
+            return
+        try:
+            if self.backend == "mac":
+                Q = self.Q
+                ev = Q.CGEventCreateScrollWheelEvent(None, Q.kCGScrollEventUnitPixel, 2, int(dy), int(dx))
+                if phase:
+                    code = {"begin": 1, "change": 2, "end": 4}[phase]
+                    try:
+                        Q.CGEventSetIntegerValueField(ev, getattr(Q, "kCGScrollWheelEventScrollPhase", 99), code)
+                    except Exception:
+                        pass
+                Q.CGEventPost(Q.kCGHIDEventTap, ev)
+            elif self.backend == "win":
+                if dy:
+                    self.u32.mouse_event(0x0800, 0, 0, int(dy * 4) & 0xFFFFFFFF, 0)
+                if dx:
+                    self.u32.mouse_event(0x01000, 0, 0, int(dx * 4) & 0xFFFFFFFF, 0)
+            else:
+                self.mouse.scroll((1 if dx > 0 else -1) if dx else 0, (1 if dy > 0 else -1) if dy else 0)
+        except Exception as e:
+            self.error = str(e)[:80]
+
+    def key(self, name):
+        """'left' / 'right' arrow (slides, photos, video seek)."""
+        if not self._ok_events():
+            return False
+        try:
+            if self.backend == "mac":
+                Q = self.Q
+                code = {"left": 123, "right": 124}[name]
+                for down in (True, False):
+                    Q.CGEventPost(Q.kCGHIDEventTap, Q.CGEventCreateKeyboardEvent(None, code, down))
+            elif self.backend == "win":
+                vk = {"left": 0x25, "right": 0x27}[name]
+                self.u32.keybd_event(vk, 0, 0, 0)
+                self.u32.keybd_event(vk, 0, 2, 0)
+            else:
+                k = getattr(self.Key, name)
+                self.kb.press(k)
+                self.kb.release(k)
+            return True
+        except Exception as e:
+            self.error = str(e)[:80]
+            return False
+
+
+class Pointer:
+    """Hand → cursor logic (pure, testable). Calls an AirMouse-like backend.
+
+    * cursor follows the index KNUCKLE (not the tip): the tip moves when you pinch, the knuckle doesn't
+    * One Euro smoothing + 1 px dead zone: steady when still, quick when moving
+    * cursor freezes as soon as thumb and index start closing, and the click lands where the
+      cursor was ~0.2 s before the pinch began → small buttons are easy to hit
+    * quick pinch = click, two quick pinches = double click, pinch and hold = drag
+    * thumb + middle finger = right click; three fingers up and move = scroll
+    """
+
+    OPEN, CLOSING, PINCH = 0.50, 0.38, 0.26     # thumb-index distance / palm size
+
+    def __init__(self, mouse, sensitivity: float = 1.0):
+        self.m = mouse
+        self.fx, self.fy = OneEuro(1.0, 0.015), OneEuro(1.0, 0.015)
+        self.sens = sensitivity
+        self.history = []          # [(t, x, y)] of recent cursor positions
+        self.state = "free"        # free | frozen | pressed | drag
+        self.pressed_at = 0.0
+        self.scroll_y = None
+        self.scroll_x = None
+        self.scroll_phase = None
+        self.scroll_start = (0.0, 0.0)
+        self.last_right = 0.0
+        self.events = []           # for the HUD/tests: "click", "double", "drag", "drop", "right", "scroll"
+
+    def _map(self, nx, ny):
+        # middle part of the picture → whole screen; sensitivity widens/narrows that box
+        box = 0.6 / max(0.5, min(2.0, self.sens))
+        x0 = 0.5 - box / 2
+        y0 = 0.45 - box / 2
+        return ((nx - x0) / box) * self.m.sw, ((ny - y0) / box) * self.m.sh
+
+    def _position_before(self, t, delay=0.2):
+        for (tt, x, y) in reversed(self.history):
+            if tt <= t - delay:
+                return x, y
+        return (self.history[0][1], self.history[0][2]) if self.history else None
+
+    def update(self, lm, gesture, now):
+        """lm: 21 normalized (x, y). Returns the cursor event fired this frame (or None)."""
+        size = _d(lm[0], lm[9]) or 1e-6
+        pinch = _d(lm[4], lm[8]) / size
+        mid_pinch = _d(lm[4], lm[12]) / size
+        kx = lm[5][0] * 0.75 + lm[9][0] * 0.25
+        ky = lm[5][1] * 0.75 + lm[9][1] * 0.25
+        tx, ty = self._map(kx, ky)
+        sx, sy = self.fx(tx, now), self.fy(ty, now)
+        fired = None
+
+        # trackpad mode: two fingers (✌) or three fingers moving → scroll in any direction;
+        # sideways = two-finger swipe (Telegram reply/forward, browser back/forward)
+        if gesture in ("victory", "three"):
+            if self.scroll_y is None:
+                self.scroll_y, self.scroll_x, self.scrolled, self.scroll_phase = ky, kx, 0.0, None
+                self.scroll_start = (kx, ky)
+                return None
+            dx = (kx - self.scroll_x) * 3000
+            dy = (self.scroll_y - ky) * 2500
+            self.scroll_x, self.scroll_y = kx, ky
+            moved = abs(kx - self.scroll_start[0]) + abs(ky - self.scroll_start[1])
+            if moved > 0.03 or self.scroll_phase:          # a still ✌ stays "listen"
+                if abs(dx) < 2:
+                    dx = 0
+                if abs(dy) < 2:
+                    dy = 0
+                if dx or dy:
+                    self.m.scroll(dy, dx, "change" if self.scroll_phase else "begin")
+                    self.scroll_phase = "change"
+                    fired = "hswipe" if abs(dx) > abs(dy) else "scroll"
+            return fired
+        if self.scroll_y is not None and getattr(self, "scroll_phase", None):
+            self.m.scroll(0, 0, "end")
+        self.scroll_y = None
+        self.scroll_phase = None
+
+        # right click: thumb + middle finger, index away
+        if mid_pinch < self.PINCH and pinch > self.OPEN and now - self.last_right > 0.8 and self.state == "free":
+            self.last_right = now
+            if self.m.right_click():
+                fired = "right"
+            return fired
+
+        if self.state == "free":
+            if pinch < self.CLOSING:
+                self.state = "frozen"           # fingers closing: stop the cursor right here
+                back = self._position_before(now)
+                if back:
+                    self.m.move_to(*back)
+            elif gesture in ("point", "pinch", "") or pinch < self.OPEN + 0.3:
+                last = self.m.pos
+                if last is None or abs(sx - last[0]) + abs(sy - last[1]) >= 1.0:
+                    self.m.move_to(sx, sy)
+                self.history = (self.history + [(now, sx, sy)])[-30:]
+        if self.state == "frozen":
+            if pinch < self.PINCH:
+                self.state, self.pressed_at = "pressed", now
+            elif pinch > self.OPEN:
+                self.state = "free"             # changed mind: no click
+                self.fx.reset()
+                self.fy.reset()
+        elif self.state == "pressed":
+            if pinch > self.CLOSING:            # released quickly → click / double click
+                n = self.m.click()
+                fired = "double" if n == 2 else ("click" if n else None)
+                self.state = "free"
+                self.fx.reset()
+                self.fy.reset()
+            elif now - self.pressed_at > 0.45:   # held → drag
+                if self.m.down():
+                    self.state = "drag"
+                    fired = "drag"
+                    self.fx.reset()
+                    self.fy.reset()
+        elif self.state == "drag":
+            if pinch > self.CLOSING:
+                self.m.up()
+                self.state = "free"
+                fired = "drop"
+            else:
+                self.m.move_to(sx, sy, dragging=True)
+        if fired:
+            self.events = (self.events + [fired])[-5:]
+        return fired
+
+    def scrolling(self) -> bool:
+        return bool(self.scroll_phase)
+
+    def lost(self):
+        """Hand left the picture: never leave the button held down."""
+        if self.state == "drag":
+            self.m.up()
+        if self.scroll_phase:
+            self.m.scroll(0, 0, "end")
+            self.scroll_phase = None
+        self.state = "free"
+        self.scroll_y = None
+        self.fx.reset()
+        self.fy.reset()
+
+
+class SwipeDetector:
+    """Open palm moving fast sideways → 'left' / 'right' (next slide, photo, track)."""
+
+    def __init__(self):
+        self.track = []
+        self.until = 0.0
+
+    def update(self, gesture, x, now):
+        if gesture != "palm" or now < self.until:
+            self.track = []
+            return None
+        self.track = [(t, xx) for t, xx in self.track if now - t < 0.35] + [(now, x)]
+        dx = self.track[-1][1] - self.track[0][1]
+        if len(self.track) >= 3 and abs(dx) > 0.22:
+            self.track = []
+            self.until = now + 0.9
+            return "right" if dx > 0 else "left"
+        return None
 
 
 # --- the window ----------------------------------------------------------------------------
@@ -358,6 +656,8 @@ class VisionWindow:
         self.angle = 0
         self.gate = GestureGate()
         self.mouse = AirMouse(self.win.winfo_screenwidth(), self.win.winfo_screenheight())
+        self.pointer = Pointer(self.mouse, float(app.cfg.get("air_mouse_speed", 1.0)))
+        self.swipe = SwipeDetector()
         self.last_face = time.time()
         self.face_seen = False
         self.last_gesture = ""
@@ -390,20 +690,29 @@ class VisionWindow:
         elif g == "thumbs_up":
             if a.brain.pending is not None:
                 a.handle("ha")
-            self.flash = ("YES", time.time())
+                self.flash = ("YES", time.time())
+            else:
+                a.brain.skills.volume("up")
+                self.flash = (t("vis_vol_up"), time.time())
         elif g == "thumbs_down":
             if a.brain.pending is not None:
                 a.handle("yo'q")
-            self.flash = ("NO", time.time())
-        elif g == "pinch":
-            if self.mouse.click():
-                self.flash = (t("vis_click"), time.time())
-            elif self.mouse.needs_permission:
-                self.flash = (t("vis_need_access"), time.time())
-                if not getattr(self, "_asked_access", False):
-                    self._asked_access = True
-                    from .hotkeys import mac_request_access
-                    mac_request_access()
+                self.flash = ("NO", time.time())
+            else:
+                a.brain.skills.volume("down")
+                self.flash = (t("vis_vol_down"), time.time())
+        elif g == "fist":
+            a.brain.skills.media("pause")
+            self.flash = (t("vis_playpause"), time.time())
+
+    def _pointer_event(self, ev):
+        t = self.t
+        labels = {"click": t("vis_click"), "double": t("vis_double"), "drag": t("vis_drag"),
+                  "drop": t("vis_drop"), "right": t("vis_right")}
+        if ev in labels:
+            self.flash = (labels[ev], time.time())
+        if self.mouse.needs_permission and ev is None:
+            pass
 
     def _loop(self):
         if not self.alive:
@@ -476,8 +785,28 @@ class VisionWindow:
             cv.create_oval(tip[0] - 14, tip[1] - 14, tip[0] + 14, tip[1] + 14, outline=gold, width=2, dash=(3, 3))
             if k == 0:
                 gesture = classify(pts)
-                if gesture == "point" and self.app.cfg.get("air_mouse", True):  # frozen while pinching = precise clicks
-                    self.mouse.move(*hand[8])
+                knuckle = pts[5]
+                cv.create_oval(knuckle[0] - 6, knuckle[1] - 6, knuckle[0] + 6, knuckle[1] + 6, outline=cyan, width=2)
+                if self.app.cfg.get("air_mouse", True) and gesture not in ("palm", "thumbs_up", "thumbs_down", "fist"):
+                    ev = self.pointer.update(hand, gesture, now)
+                    if self.pointer.scrolling():
+                        self.gate.current, self.gate.since = gesture, now   # moving ✌ is scrolling, not "listen"
+                    if ev:
+                        self._pointer_event(ev)
+                    elif self.pointer.state in ("frozen", "pressed") and self.mouse.needs_permission:
+                        self.flash = (self.t("vis_need_access"), now)
+                        if not getattr(self, "_asked_access", False):
+                            self._asked_access = True
+                            from .hotkeys import mac_request_access
+                            mac_request_access()
+                side = self.swipe.update(gesture, hand[9][0], now)
+                if side:
+                    self.gate.last_fire["palm"] = now      # a swipe is not "stop"
+                    self.gate.current = ""
+                    if self.mouse.key(side):
+                        self.flash = ("→" if side == "right" else "←", now)
+        if not hands:
+            self.pointer.lost()
         fired = self.gate.update(gesture, now)
         if fired:
             self._act(fired)
@@ -507,8 +836,13 @@ class VisionWindow:
         cv.create_arc(W - 60 - r, H - 64 - r, W - 60 + r, H - 64 + r, start=-self.angle, extent=280, style="arc",
                       outline=cyan, width=3)
         cv.create_text(W - 60, H - 30, text="SCANNING", fill=C["text"], font=f_mono)
-        names = {"victory": "✌  LISTEN", "palm": "✋  STOP", "thumbs_up": "YES", "thumbs_down": "NO",
-                 "point": "☝  CURSOR", "pinch": "CLICK", "fist": "✊"}
+        if self.pointer.scrolling():
+            gesture = "scrolling"
+        names = {"scrolling": "✌  SCROLL / SWIPE", "victory": "✌  LISTEN (hold still)", "palm": "✋  STOP / SWIPE", "thumbs_up": "YES / VOL +", "thumbs_down": "NO / VOL -",
+                 "point": "☝  CURSOR", "pinch": "CLICK", "fist": "✊  PLAY / PAUSE", "three": "SCROLL"}
+        if self.pointer.state == "drag":
+            gesture = "drag"
+            names["drag"] = "DRAG"
         if gesture:
             cv.create_text(W / 2, H - 48, text=names.get(gesture, ""), fill=gold, font=self.f_title)
         text, at = self.flash

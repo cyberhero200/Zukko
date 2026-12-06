@@ -40,7 +40,8 @@ DEFAULTS = {
     "ui_mode": "orb",        # "orb" (floating glass orb) or "window" (classic chat window)
     "orb_position": "top",   # "top" (under the notch) or "bottom"
     "animations": True,
-    "air_mouse": True,         # Vision mode: index finger moves the cursor, pinch clicks
+    "air_mouse": True,
+    "air_mouse_speed": 1.0,    # 0.75 slow · 1.0 normal · 1.4 fast         # Vision mode: index finger moves the cursor, pinch clicks
     "wake_word": True,         # "Zukko" opens the mic in every mode, like "Hey Siri"
     "wake_chime": True,        # short sound when it starts listening
     "bilingual": True,         # also understand English (second small model, ~40 MB)

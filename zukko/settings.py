@@ -557,9 +557,12 @@ class Settings:
                    lambda: (self.app.toggle_vision(not on), self.render()), kind="primary",
                    font=F("small", "bold"), padx=14, pady=6).pack(anchor="w", pady=(0, 8))
         self._toggle(t("set_air_mouse"), "air_mouse", hint=t("set_air_mouse_hint"))
+        self._choice(t("set_air_speed"), ("air_mouse_speed",),
+                     [(0.75, t("set_slow")), (1.0, t("set_normal")), (1.4, t("set_fast"))])
         self._group(t("set_g_gestures"))
         for sym, key in (("✌", "vis_g_v"), ("✋", "vis_g_palm"), ("+", "vis_g_up"), ("-", "vis_g_down"),
-                         ("☝", "vis_g_point"), ("●", "vis_g_pinch")):
+                         ("☝", "vis_g_point"), ("●", "vis_g_pinch"), ("◎", "vis_g_drag"), ("◐", "vis_g_right"),
+                         ("≡", "vis_g_three"), ("⇆", "vis_g_swipe"), ("✊", "vis_g_fist")):
             row = tk.Frame(self.body, bg=C["panel"])
             row.pack(fill="x", pady=3)
             tk.Label(row, text=sym, font=F("title", "bold"), fg=C["gold"], bg=C["panel"], width=3).pack(side="left")

@@ -1,5 +1,13 @@
 # O'zgarishlar · Changelog
 
+## 1.5.0 — 2026-12-06 · Barmoq-sichqoncha: aniq, silliq, trackpad kabi
+
+- 🎯 **Bosishda kursor endi surilmaydi:** kursor barmoq uchiga emas, ko'rsatkich barmoq bo'g'imiga ergashadi (chimdiganda bo'g'im qimirlamaydi); barmoqlar yaqinlasha boshlashi bilan kursor qotadi, bosish esa chimdishdan ~0,2 s oldingi joyga tushadi — kichik tugmalarni ham aniq bosasiz
+- 🧈 **Silliqroq:** One Euro filtri — qo'l tinch tursa titramaydi, tez yursa kechikmaydi; sichqoncha tezligi sozlanadi (sekin / o'rtacha / tez)
+- ✌️ **Ikki barmoq — trackpad kabi:** yuqoriga/pastga — scroll, chapga/o'ngga — yon tomonga surish (Telegram'da javob berish/forward, brauzerda orqaga/oldinga). Ikki barmoqni qimirlatmay ushlab tursangiz — avvalgidek tinglaydi
+- 🆕 **Yangi ishoralar:** ikki marta chimdish — ikki marta bosish; chimdib ushlab turish — sudrash (drag & drop); bosh barmoq + o'rta barmoq — o'ng tugma; kaftni tez surish — oldingi/keyingi (slayd, rasm); musht — musiqa pauza/davom; savol bo'lmasa bosh barmoq yuqoriga/pastga — ovoz +/−
+- 🛡 Qo'l kadrdan chiqsa, sudrash avtomatik qo'yib yuboriladi (tugma bosilib qolmaydi)
+
 ## 1.4.0 — 2026-12-06 · Istalgan dastur, bir nechta buyruq, faqat egasining ovozi
 
 - 📱 **Istalgan o'rnatilgan dasturni ochadi:** "Spotifyni och", "vatsapni och", "xromni och", "vordni ishga tushir", "otkroy zoom" — kompyuterdagi dasturlar ro'yxatidan o'xshashlik bo'yicha topadi (o'zbekcha/ruscha talaffuz ham). Avval "Spotifyni och" topilmay qolardi, "Zoomni och" esa ovozni o'chirardi — tuzatildi
