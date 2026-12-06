@@ -61,7 +61,9 @@ ALLOWED = {"time", "date", "joke", "screenshot", "lock", "battery", "recent_file
            "timer", "note_add", "volume", "weather", "youtube", "search", "open_url", "open_app",
            "open_folder", "find_file", "calc", "shutdown", "restart", "system_status", "list_folder",
            "largest_files", "read_document", "screen_look", "web_search", "read_webpage", "save_text",
-           "copy_text", "open_any_app", "remind_at", "calc_expr"}
+           "copy_text", "open_any_app", "remind_at", "calc_expr", "media", "brightness", "set_volume",
+           "show_desktop", "close_window", "create_folder", "ip_address", "currency", "prayer_times", "uptime",
+           "top_apps", "disk_space", "random_number", "password", "translate", "wikipedia", "maps", "briefing"}
 
 
 def migrate(cfg: dict) -> None:

@@ -25,6 +25,7 @@ from . import config
 from .net import urlopen
 from .i18n import raw, t
 from .text import normalize
+from .more_skills import MoreSkills
 
 OS = platform.system()  # "Windows", "Darwin", "Linux"
 
@@ -159,7 +160,7 @@ def _human_size(n: int) -> str:
     return str(n)
 
 
-class Skills:
+class Skills(MoreSkills):
     def __init__(self, cfg: dict, notify=None):
         self.cfg = cfg
         self.notify = notify or (lambda text: None)

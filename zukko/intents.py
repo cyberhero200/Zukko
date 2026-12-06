@@ -186,6 +186,107 @@ def _parse_memory(t: str):
     return None
 
 
+_CUR = r"(dollar|usd|yevro|evro|euro|eur|rubl|ruble|rub|funt|pound|gbp|tenge|kzt|lira|yuan|yen|iena|von|won|dirham)"
+
+
+def _num(t: str):
+    m = re.search(r"\d+(?:[.,]\d+)?", t)
+    if m:
+        return float(m.group(0).replace(",", "."))
+    return parse_number(t)
+
+
+def _parse_more(t: str):
+    """Everyday commands added in 1.1 (Uzbek + English in one place)."""
+    # money
+    m = re.search(_CUR, t)
+    if m and _has(r"\b(kurs|necha|qancha|som|rate|how much|convert|to sum|in sum)\w*", t):
+        amount = _num(t)
+        cur = m.group(1)
+        return Intent("currency", {"code": cur, "amount": amount if amount and amount != 1 else None})
+    if _has(r"\bvalyuta kurs|\bexchange rate|\bkurslar\b", t):
+        return Intent("currency", {"code": "usd"})
+    # prayer times
+    if _has(r"\b(namoz|nomoz|prayer|azon)\w*", t) and _has(r"\b(vaqt|payt|time|qachon|soat)\w*", t):
+        from .intents import CITIES as _C
+        city = next((_C[strip_suffix(w)] for w in t.split() if strip_suffix(w) in _C), None)
+        return Intent("prayer_times", {"city": city})
+    # media
+    if _has(r"\b(keyingi|next) (qoshiq|trek|musiqa|song|track)\w*|\bnext song\b|\bskip (song|track)\b", t):
+        return Intent("media", {"action": "next"})
+    if _has(r"\b(oldingi|previous|avvalgi) (qoshiq|trek|musiqa|song|track)\w*", t):
+        return Intent("media", {"action": "prev"})
+    if _has(r"\b(musiqa|qoshiq|muzika|music|song)\w* ?(ni )?(toxtat|pauza|pause|stop|davom ettir|resume|qayta qoy)\w*", t) \
+            or _has(r"^(pauza|pause|play|resume)$|\b(pause|stop|resume|play) (the )?(music|song|track)\b", t):
+        return Intent("media", {"action": "pause" if _has(r"toxtat|pauza|pause|stop", t) else "play"})
+    # brightness
+    if _has(r"\b(yorqin|yorug|brightness|ravshan)\w*", t) and _has(r"\b(ekran|screen|brightness|yorqin)\w*", t):
+        down = _has(r"\b(pasaytir|kamaytir|xira|tushir|down|lower|dim|less)\w*", t)
+        return Intent("brightness", {"action": "down" if down else "up"})
+    # exact volume
+    if _has(r"\b(ovoz|volume|tovush)\w*", t) and _has(r"\d+|\b(foiz|percent|%)\w*", t):
+        n = _num(t)
+        if n is not None and 0 <= n <= 100:
+            return Intent("set_volume", {"percent": int(n)})
+    # windows
+    if _has(r"\b(ish stoli|rabochiy stol|desktop)\w* ?(ni )?(korsat|och|show)\w*|\bshow (the )?desktop\b|\bhammasini (yig|kichrayt)\w*", t):
+        return Intent("show_desktop")
+    if _has(r"^(bu )?(oynani|oyna|window|tabni|tab) (yop|close)\w*$|^close (this )?(window|tab)$", t):
+        return Intent("close_window")
+    # create folder
+    if _has(r"\b(papka|jild|folder)\w* ?(yarat|create|make|tuz)\w*|\b(create|make|new) (a )?folder\b|\byangi (papka|jild)\b", t) \
+            and not _has(r"\b(papkasini|papkani|jildni|jildini) och\b", t):
+        where = "desktop"
+        for key, pat in FOLDER_WORDS:
+            if key != "desktop" and re.search(pat, t):
+                where = key
+                break
+        name = _remove([r"\b(ish stoli|rabochiy stol|desktop|hujjat|dokument|documents|yuklama|downloads|zagruz)\w*",
+                        r"\b(yangi|nomli|degan|called|named|new|a|create|make|qil|yarat|ochib|qoy|och|ber)\w*",
+                        r"\b(papka|jild|folder)\w*", r"\b(da|ga|in|on|the)\b"], t)
+        name = " ".join(w[:1].upper() + w[1:] for w in name.split())
+        return Intent("create_folder", {"name": name or ("Yangi papka" if lang_is_uz(t) else "New folder"), "where": where})
+    # computer info
+    if _has(r"\bip\b|\bip manzil|\bip address", t):
+        return Intent("ip_address")
+    if _has(r"\b(qachondan beri|qancha vaqtdan beri|uptime|how long).*(ishla|yoniq|running|on\b|up\b)\w*|\buptime\b", t):
+        return Intent("uptime")
+    if _has(r"\b(kop|eng kop|kim|qaysi)\b.*\b(xotira|ram|memory)\w*.*\b(ye|ishlat|sarf|use|eat)\w*|\btop (apps|processes)\b|\bwhat.*using.*memory\b", t):
+        return Intent("top_apps")
+    if _has(r"\b(disk|xotira)\w*.*\b(joy|bosh joy|space|free)\w*|\b(bosh joy|free space|disk space)\b", t):
+        return Intent("disk_space")
+    # utilities
+    if _has(r"\b(tasodifiy|random)\w* (son|raqam|number)\w*|\b(son|raqam) (tanla|top)\w*\b|\bpick a number\b", t):
+        nums = [int(x) for x in re.findall(r"\d+", t)]
+        lo, hi = (nums + [1, 100])[:2] if len(nums) != 1 else (1, nums[0])
+        return Intent("random_number", {"low": lo, "high": hi})
+    if _has(r"\b(parol|password)\w* ?(yarat|tuz|ber|top|generate|make|create|qil)\w*|\b(generate|create|make) (a )?(strong )?password\b|\b(yangi|kuchli) parol\b", t):
+        n = _num(t)
+        return Intent("password", {"length": int(n) if n else 16})
+    m = re.match(r"^(tarjima qil\w*|translate|ingliz(chaga| tiliga)|ozbek(chaga| tiliga)|ruschaga)\s*:?\s*(.*)$", t)
+    if m and m.group(4).strip():
+        to = "en" if "ingliz" in m.group(1) else "uz" if "ozbek" in m.group(1) else "ru" if "rus" in m.group(1) else ""
+        return Intent("translate", {"text": m.group(4).strip(), "to": to})
+    m = re.search(r"\b(vikipediya|wikipedia|vikipedia)\w*\s+(.+)$", t) or re.match(r"^(.+?)\s+(vikipediya|wikipedia)\w*", t)
+    if m:
+        q = m.group(2) if m.group(1).startswith(("vik", "wik")) else m.group(1)
+        q = _remove([r"\b(dan|da|qidir|top|och|haqida|search|about|on)\b"], q)
+        if q:
+            return Intent("wikipedia", {"query": q})
+    m = re.search(r"\b(xaritada|xaritadan|on (the )?map|map of|google maps)\s+(.+)$", t)
+    if m:
+        q = _remove([r"\b(qayerda|qani|korsat|top|show|where is|qidir)\w*"], m.group(3))
+        if q:
+            return Intent("maps", {"query": q})
+    if _has(r"^(xayrli tong|good morning|kunlik xulosa|brifing|briefing|kun xulosasi|bugun nima gap)\b", t):
+        return Intent("briefing")
+    return None
+
+
+def lang_is_uz(t: str) -> bool:
+    return not _has(r"\b(create|make|new|folder|the)\b", t)
+
+
 def _parse_uz(t: str):
     t = _aliases(t)
     words = t.split()
@@ -195,6 +296,9 @@ def _parse_uz(t: str):
     mem = _parse_memory(t)
     if mem:
         return mem
+    extra = _parse_more(t)
+    if extra:
+        return extra
     if _has(r"\b(korish|kamera|vision|jarvis|yuz va qol|imo ishora)\w* (rejim|mode)\w*|\b(vision|kamera) (mode|rejimi)", t) \
             or _has(r"\b(kamerani|kamera) (yoq|och|ishga tushir)\w*", t):
         off = _has(r"\b(ochir|yop|toxtat|off|disable|turn off)\w*", t)

@@ -30,78 +30,163 @@ SPEEDS = {"slow": ("-15%", 125), "normal": ("+0%", 145), "fast": ("+15%", 170)}
 
 
 class Settings:
+    """Settings as a page inside the main window (a separate macOS window could stay blank)."""
+
+    SECTIONS = ("general", "voice", "keys", "ai", "vision", "commands")
+
     def __init__(self, app):
         self.app = app
         self.cfg = app.cfg
         migrate(self.cfg)
-        # Work on a copy; write back on Save.
         import copy
         self.draft = copy.deepcopy(self.cfg)
-        w = self.win = tk.Toplevel(app.root)
-        w.title(t("set_title"))
-        w.configure(bg=C["bg"])
-        w.geometry("600x780")
-        w.minsize(480, 520)
-        from .gui import _float_window
-        _float_window(w, app.root)
-        try:
-            if w.tk.call("tk", "windowingsystem") != "aqua":
-                w.iconphoto(True, app._icon)
-        except (AttributeError, tk.TclError):
-            pass
+        self.was_hidden = not app.root.winfo_viewable()
+        app.show_window()
+        root = app.root
+        w = self.win = tk.Frame(root, bg=C["bg"])
+        w.place(x=0, y=0, relwidth=1, relheight=1)
+        w.lift()
         self.font = F("body")
         self.small = F("small")
         self.tab = "general"
         self._recording = None
-        tk.Label(w, text=t("set_title"), font=F("display", "bold"), fg=C["text"], bg=C["bg"]).pack(anchor="w", padx=24, pady=(20, 8))
-        self.tabs = tk.Frame(w, bg=C["bg"])
-        self.tabs.pack(fill="x", padx=20)
-        self.body = tk.Frame(w, bg=C["bg"])
-        self.body.pack(fill="both", expand=True, padx=24, pady=10)
-        bottom = tk.Frame(w, bg=C["bg"])
-        bottom.pack(fill="x", side="bottom", padx=24, pady=18)
+        self._query = ""
+
+        # sidebar
+        side = tk.Frame(w, bg=C["panel"], width=210)
+        side.pack(side="left", fill="y")
+        side.pack_propagate(False)
+        tk.Label(side, text=t("set_title"), font=F("display", "bold"), fg=C["text"], bg=C["panel"]).pack(anchor="w", padx=20, pady=(22, 16))
+        self.nav = tk.Frame(side, bg=C["panel"])
+        self.nav.pack(fill="x", padx=12)
+        tk.Label(side, text="Zukko %s" % __import__("zukko").VERSION, font=self.small, fg=C["muted"],
+                 bg=C["panel"]).pack(side="bottom", anchor="w", padx=20, pady=16)
+
+        # content: heading, scrollable body, bottom bar
+        main = tk.Frame(w, bg=C["bg"])
+        main.pack(side="left", fill="both", expand=True)
+        bottom = tk.Frame(main, bg=C["bg"])
+        bottom.pack(fill="x", side="bottom", padx=28, pady=16)
         FlatButton(bottom, t("set_save"), self.save).pack(side="right")
-        FlatButton(bottom, t("set_cancel"), w.destroy, kind="ghost").pack(side="right", padx=8)
-        w.bind("<KeyPress>", self._key)
-        w.bind("<Escape>", lambda e: self._recording is None and w.destroy())
+        FlatButton(bottom, t("set_cancel"), self.close, kind="ghost").pack(side="right", padx=8)
+        self.heading = tk.Label(main, text="", font=F("title", "bold"), fg=C["text"], bg=C["bg"])
+        self.heading.pack(anchor="w", padx=28, pady=(24, 4))
+        holder = tk.Frame(main, bg=C["bg"])
+        holder.pack(fill="both", expand=True, padx=(28, 8))
+        self.canvas = tk.Canvas(holder, bg=C["bg"], highlightthickness=0, bd=0)
+        sb = tk.Scrollbar(holder, command=self.canvas.yview)
+        self.canvas.configure(yscrollcommand=sb.set)
+        sb.pack(side="right", fill="y")
+        self.canvas.pack(side="left", fill="both", expand=True)
+        self.content = tk.Frame(self.canvas, bg=C["bg"])
+        self._cw = self.canvas.create_window(0, 0, window=self.content, anchor="nw")
+        self.content.bind("<Configure>", lambda e: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
+        self.canvas.bind("<Configure>", lambda e: self.canvas.itemconfigure(self._cw, width=e.width))
+        self.body = self.content
+        root.bind_all("<MouseWheel>", self._wheel, add="+")
+        root.bind_all("<Button-4>", self._wheel, add="+")
+        root.bind_all("<Button-5>", self._wheel, add="+")
+        root.bind_all("<KeyPress>", self._key, add="+")
+        root.bind("<Escape>", lambda e: self._recording is None and self.close())
         self.render()
+
+    # --- frame plumbing ---------------------------------------------------------------
+    def _wheel(self, e):
+        try:
+            if not self.win.winfo_exists():
+                return
+        except tk.TclError:
+            return
+        if getattr(e, "num", None) == 4:
+            step = -1
+        elif getattr(e, "num", None) == 5:
+            step = 1
+        else:
+            d = e.delta
+            step = -int(d / 120) if abs(d) >= 120 else (-1 if d > 0 else 1)
+        self.canvas.yview_scroll(step, "units")
+
+    def close(self):
+        root = self.app.root
+        for seq in ("<MouseWheel>", "<Button-4>", "<Button-5>", "<KeyPress>"):
+            try:
+                root.unbind_all(seq)
+            except tk.TclError:
+                pass
+        try:
+            root.unbind("<Escape>")
+        except tk.TclError:
+            pass
+        self.win.destroy()
+        if self.was_hidden and getattr(self.app, "orb", None):
+            root.withdraw()
 
     # --- building blocks ------------------------------------------------------------
     def render(self):
-        for f in (self.tabs, self.body):
-            for c in f.winfo_children():
-                c.destroy()
-        for key in ("general", "voice", "keys", "ai"):
-            kind = "primary" if key == self.tab else "secondary"
-            FlatButton(self.tabs, t("set_tab_" + key), lambda k=key: self._switch(k), kind=kind,
-                       font=F("small", "bold"), padx=14, pady=6).pack(side="left", padx=4)
+        for c in self.nav.winfo_children():
+            c.destroy()
+        for c in self.content.winfo_children():
+            c.destroy()
+        for key in self.SECTIONS:
+            kind = "primary" if key == self.tab else "ghost"
+            b = FlatButton(self.nav, t("set_tab_" + key), lambda k=key: self._switch(k), kind=kind,
+                           font=F("body", "bold"), padx=14, pady=8)
+            b.pack(fill="x", pady=2, anchor="w")
+        self.heading.configure(text=t("set_tab_" + self.tab))
+        self.body = self.content
         getattr(self, "_tab_" + self.tab)()
+        self.canvas.yview_moveto(0)
 
     def _switch(self, key):
         self._recording = None
         self.tab = key
         self.render()
 
+    def _group(self, title=None):
+        """A rounded-feel card that groups related settings."""
+        if title:
+            tk.Label(self.content, text=title, font=F("small", "bold"), fg=C["accent"], bg=C["bg"]).pack(anchor="w", pady=(18, 6))
+        card = tk.Frame(self.content, bg=C["panel"], padx=18, pady=12)
+        card.pack(fill="x", pady=(0, 4), padx=(0, 16))
+        self.body = card
+        return card
+
     def _label(self, text, hint=None):
-        tk.Label(self.body, text=text, font=F("small", "bold"), fg=C["muted"], bg=C["bg"]).pack(anchor="w", pady=(12, 4))
+        bg = self.body.cget("bg")
+        tk.Label(self.body, text=text, font=F("body", "bold"), fg=C["text"], bg=bg).pack(anchor="w", pady=(8, 4))
         if hint:
-            tk.Label(self.body, text=hint, font=self.small, fg=C["muted"], bg=C["bg"], wraplength=500, justify="left").pack(anchor="w")
+            tk.Label(self.body, text=hint, font=self.small, fg=C["muted"], bg=bg, wraplength=520, justify="left").pack(anchor="w")
 
     def _choice(self, label, path, options, hint=None, on_change=None):
         """Segmented buttons. path = ("key",) or ("ai","brain"); options = [(value, text)]."""
         self._label(label)
-        row = tk.Frame(self.body, bg=C["bg"])
-        row.pack(anchor="w")
+        bg = self.body.cget("bg")
+        row = tk.Frame(self.body, bg=bg)
+        row.pack(anchor="w", pady=(0, 4))
         current = self._get(path)
         for value, text in options:
             kind = "primary" if value == current else "secondary"
             FlatButton(row, text, lambda v=value: self._set_and_render(path, v, on_change), kind=kind,
                        font=F("small", "bold"), padx=12, pady=5).pack(side="left", padx=(0, 6))
         if hint:
-            tk.Label(self.body, text=hint, font=self.small, fg=C["muted"], bg=C["bg"], wraplength=500, justify="left").pack(anchor="w", pady=(4, 0))
+            tk.Label(self.body, text=hint, font=self.small, fg=C["muted"], bg=bg, wraplength=520, justify="left").pack(anchor="w", pady=(2, 4))
 
-    def _toggle(self, label, key):
-        self._choice(label, (key,), [(True, t("set_on")), (False, t("set_off"))])
+    def _toggle(self, label, key, hint=None):
+        """A row: label on the left, switch on the right."""
+        from .widgets import Toggle
+        bg = self.body.cget("bg")
+        row = tk.Frame(self.body, bg=bg)
+        row.pack(fill="x", pady=6)
+        texts = tk.Frame(row, bg=bg)
+        texts.pack(side="left", fill="x", expand=True)
+        tk.Label(texts, text=label, font=self.font, fg=C["text"], bg=bg, anchor="w").pack(anchor="w")
+        if hint:
+            tk.Label(texts, text=hint, font=self.small, fg=C["muted"], bg=bg, wraplength=440, justify="left").pack(anchor="w")
+        try:
+            sw = Toggle(row, bool(self.draft.get(key, True)), lambda v, k=key: self._put((k,), bool(v)))
+            sw.pack(side="right")
+        except Exception:
+            self._choice(label, (key,), [(True, t("set_on")), (False, t("set_off"))])
 
     def _entry(self, parent, path, secret=False, width=34):
         """A rounded field. Returns the RoundEntry box (its .entry is the real Entry)."""
@@ -127,39 +212,48 @@ class Settings:
         self._put(path, value)
         if on_change:
             on_change(value)
+        y = self.canvas.yview()[0]
         self.render()
+        self.canvas.update_idletasks()
+        self.canvas.yview_moveto(y)
 
     # --- tabs ---------------------------------------------------------------------------
     def _tab_general(self):
+        self._group(t("set_g_basic"))
         self._choice(t("set_language"), ("language",), list(LANGS.items()))
+        self._label(t("set_city"))
+        self._entry(self.body, ("city",), width=24).pack(anchor="w", pady=(0, 6))
+        self._group(t("set_g_look"))
         self._choice(t("set_look"), ("ui_mode",), [("orb", t("set_look_orb")), ("window", t("set_look_window"))])
         self._choice(t("set_orb_pos"), ("orb_position",), [("top", t("set_top")), ("bottom", t("set_bottom"))])
         self._toggle(t("set_hud"), "hud")
+        self._toggle(t("set_anim"), "animations")
+        self._group(t("set_g_captions"))
         self._toggle(t("set_captions"), "captions")
         self._choice(t("set_caption_style"), ("caption_style",),
                      [("auto", t("set_cap_auto")), ("dark", t("set_cap_dark")), ("light", t("set_cap_light"))])
-        self._toggle(t("set_anim"), "animations")
+        self._group(t("set_g_app"))
         self._toggle(t("set_updates"), "auto_update")
-        self._label(t("set_city"))
-        self._entry(self.body, ("city",), width=24).pack(anchor="w")
 
     def _tab_voice(self):
         name = self.draft.get("name", "Zukko")
+        self._group(t("set_g_listen"))
         self._choice(t("set_listen"), ("listen_mode",),
                      [("wake", t("set_listen_wake").replace("Zukko", name)), ("hotkey", t("set_listen_hotkey"))],
                      hint=t("set_listen_hint"))
+        self._group(t("set_g_speak"))
         self._toggle(t("set_speak"), "speak")
         self._choice(t("set_engine"), ("voice_engine",), [("auto", t("set_engine_auto")), ("espeak", t("set_engine_espeak"))])
         self._choice(t("set_gender"), ("voice_gender",), [("male", t("set_male")), ("female", t("set_female"))])
         speed = next((k for k, v in SPEEDS.items() if v[1] == self.draft.get("voice_speed", 145)), "normal")
         self._label(t("set_speed"))
-        row = tk.Frame(self.body, bg=C["bg"])
+        row = tk.Frame(self.body, bg=self.body.cget("bg"))
         row.pack(anchor="w")
         for key in ("slow", "normal", "fast"):
             FlatButton(row, t("set_" + key), lambda k=key: self._set_speed(k), kind="primary" if key == speed else "secondary",
                        font=F("small", "bold"), padx=12, pady=5).pack(side="left", padx=(0, 6))
         FlatButton(self.body, t("set_test_voice"), self._test_voice, kind="secondary",
-                   font=F("small", "bold")).pack(anchor="w", pady=(18, 0))
+                   font=F("small", "bold")).pack(anchor="w", pady=(14, 4))
 
     def _set_speed(self, key):
         rate, wpm = SPEEDS[key]
@@ -172,19 +266,20 @@ class Settings:
         threading.Thread(target=lambda: sp.speak(t("ob_voice_line")), daemon=True).start()
 
     def _tab_keys(self):
+        self._group()
         self._toggle(t("set_hotkeys"), "hotkeys_enabled")
         for key, label in (("hotkey_voice", t("set_hk_voice")), ("hotkey_type", t("set_hk_type"))):
             self._label(label)
             text = t("set_hk_record") if self._recording == key else pretty_hotkey(self.draft.get(key, "")) or "—"
             FlatButton(self.body, "  %s  " % text, lambda k=key: self._record(k),
                        kind="primary" if self._recording == key else "secondary", font=F("body", "bold")).pack(anchor="w")
-        tk.Label(self.body, text=t("set_hk_hint"), font=self.small, fg=C["muted"], bg=C["bg"]).pack(anchor="w", pady=(14, 0))
+        tk.Label(self.body, text=t("set_hk_hint"), font=self.small, fg=C["muted"], bg=self.body.cget("bg")).pack(anchor="w", pady=(14, 0))
         if OS == "Darwin":
             from .hotkeys import mac_request_access, mac_trusted
             if mac_trusted():
-                tk.Label(self.body, text="✓ " + t("set_hk_ok_mac"), font=self.small, fg=C["accent"], bg=C["bg"]).pack(anchor="w", pady=(6, 0))
+                tk.Label(self.body, text="✓ " + t("set_hk_ok_mac"), font=self.small, fg=C["accent"], bg=self.body.cget("bg")).pack(anchor="w", pady=(6, 0))
             else:
-                tk.Label(self.body, text=t("set_hk_hint_mac"), font=self.small, fg=C["gold"], bg=C["bg"], wraplength=500,
+                tk.Label(self.body, text=t("set_hk_hint_mac"), font=self.small, fg=C["gold"], bg=self.body.cget("bg"), wraplength=500,
                          justify="left").pack(anchor="w", pady=(6, 4))
                 FlatButton(self.body, t("set_hk_grant"), mac_request_access, kind="secondary",
                            font=F("small", "bold")).pack(anchor="w")
@@ -194,7 +289,7 @@ class Settings:
         self._recording = key
         self._held = set()
         self.render()
-        self.win.focus_force()
+        self.win.focus_set()
 
     def _key(self, event):
         if not self._recording:
@@ -215,19 +310,15 @@ class Settings:
 
     def _tab_ai(self):
         names = [("none", t("set_none"))] + [(k, PROVIDERS[k][0] if k != "custom" else t("set_other")) for k in PROVIDERS]
+        self._group()
         self._choice(t("set_brain"), ("ai", "brain"), names, hint=t("set_ai_hint"))
+        self.body = self.content
         self._local_ai_card()
-        canvas = tk.Canvas(self.body, bg=C["bg"], highlightthickness=0, height=250)
-        frame = tk.Frame(canvas, bg=C["bg"])
-        sb = tk.Scrollbar(self.body, command=canvas.yview)
-        canvas.configure(yscrollcommand=sb.set)
-        sb.pack(side="right", fill="y", pady=(10, 0))
-        canvas.pack(fill="both", expand=True, pady=(10, 0))
-        canvas.create_window(0, 0, window=frame, anchor="nw")
-        frame.bind("<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
+        tk.Label(self.content, text=t("set_g_providers"), font=F("small", "bold"), fg=C["accent"], bg=C["bg"]).pack(anchor="w", pady=(18, 6))
+        frame = self.content
         for name, (title, kind, _, _) in PROVIDERS.items():
-            box = tk.Frame(frame, bg=C["panel"], padx=12, pady=10)
-            box.pack(fill="x", pady=5)
+            box = tk.Frame(frame, bg=C["panel"], padx=16, pady=12)
+            box.pack(fill="x", pady=5, padx=(0, 16))
             head = tk.Frame(box, bg=C["panel"])
             head.pack(fill="x")
             tk.Label(head, text=title if name != "custom" else t("set_other") + " (OpenRouter, Groq, DeepSeek...)",
@@ -252,8 +343,9 @@ class Settings:
 
     def _local_ai_card(self):
         """One click: find Ollama, start it, download a small model, switch Zukko to it."""
-        box = tk.Frame(self.body, bg=C["panel"], padx=12, pady=10)
-        box.pack(fill="x", pady=(12, 0))
+        tk.Label(self.content, text=t("set_g_local"), font=F("small", "bold"), fg=C["accent"], bg=C["bg"]).pack(anchor="w", pady=(18, 6))
+        box = tk.Frame(self.content, bg=C["panel"], padx=16, pady=12)
+        box.pack(fill="x", padx=(0, 16))
         tk.Label(box, text=t("ollama_title"), font=F("body", "bold"), fg=C["text"], bg=C["panel"]).pack(anchor="w")
         tk.Label(box, text=t("ollama_desc"), font=self.small, fg=C["muted"], bg=C["panel"], wraplength=480,
                  justify="left").pack(anchor="w", pady=(2, 8))
@@ -299,6 +391,69 @@ class Settings:
 
         threading.Thread(target=work, daemon=True).start()
 
+    def _tab_vision(self):
+        self._group()
+        tk.Label(self.body, text=t("set_vis_desc"), font=self.small, fg=C["muted"], bg=C["panel"], wraplength=520,
+                 justify="left").pack(anchor="w", pady=(4, 8))
+        on = getattr(self.app, "vision", None) is not None
+        FlatButton(self.body, t("set_vis_stop") if on else t("set_vis_start"),
+                   lambda: (self.app.toggle_vision(not on), self.render()), kind="primary",
+                   font=F("small", "bold"), padx=14, pady=6).pack(anchor="w", pady=(0, 8))
+        self._toggle(t("set_air_mouse"), "air_mouse", hint=t("set_air_mouse_hint"))
+        self._group(t("set_g_gestures"))
+        for sym, key in (("✌", "vis_g_v"), ("✋", "vis_g_palm"), ("+", "vis_g_up"), ("-", "vis_g_down"),
+                         ("☝", "vis_g_point"), ("●", "vis_g_pinch")):
+            row = tk.Frame(self.body, bg=C["panel"])
+            row.pack(fill="x", pady=3)
+            tk.Label(row, text=sym, font=F("title", "bold"), fg=C["gold"], bg=C["panel"], width=3).pack(side="left")
+            tk.Label(row, text=t(key), font=self.font, fg=C["text"], bg=C["panel"]).pack(side="left")
+
+    def _tab_commands(self):
+        from .commands_catalog import CATALOG, CATEGORIES
+        from .i18n import lang
+        uz = lang() == "uz"
+        top = tk.Frame(self.content, bg=C["bg"])
+        top.pack(fill="x", padx=(0, 16), pady=(4, 0))
+        tk.Label(top, text=t("set_cmd_hint"), font=self.small, fg=C["muted"], bg=C["bg"], wraplength=520,
+                 justify="left").pack(anchor="w", pady=(0, 8))
+        var = tk.StringVar(value=self._query)
+        search = RoundEntry(top, width=320, height=36, font=self.font, fill=C["panel"], textvariable=var,
+                            placeholder=t("set_cmd_search"))
+        search.pack(anchor="w")
+        listing = tk.Frame(self.content, bg=C["bg"])
+        listing.pack(fill="x")
+
+        def fill(*_):
+            self._query = var.get().strip().lower()
+            for c in listing.winfo_children():
+                c.destroy()
+            q = self._query
+            for cat, (cuz, cen) in CATEGORIES.items():
+                rows = [r for r in CATALOG if r[0] == cat and (not q or q in (r[1] + r[2] + r[3] + r[4]).lower())]
+                if not rows:
+                    continue
+                tk.Label(listing, text=cuz if uz else cen, font=F("small", "bold"), fg=C["accent"],
+                         bg=C["bg"]).pack(anchor="w", pady=(16, 6))
+                card = tk.Frame(listing, bg=C["panel"], padx=14, pady=8)
+                card.pack(fill="x", padx=(0, 16))
+                for _cat, puz, pen, duz, den, safe in rows:
+                    phrase = puz if uz else pen
+                    row = tk.Frame(card, bg=C["panel"])
+                    row.pack(fill="x", pady=4)
+                    FlatButton(row, "▶", lambda p=phrase: self._try(p), kind="secondary",
+                               font=F("small", "bold"), padx=8, pady=2).pack(side="right")
+                    tk.Label(row, text="“%s”" % phrase, font=F("body", "bold"), fg=C["text"], bg=C["panel"],
+                             anchor="w").pack(anchor="w")
+                    tk.Label(row, text=duz if uz else den, font=self.small, fg=C["muted"], bg=C["panel"],
+                             anchor="w").pack(anchor="w")
+        var.trace_add("write", fill)
+        fill()
+
+    def _try(self, phrase):
+        """Run an example command: close settings and send it like a typed message."""
+        self.close()
+        self.app.assistant.handle(phrase)
+
     # --- save ---------------------------------------------------------------------------
     def save(self):
         old = dict(self.cfg)
@@ -307,5 +462,5 @@ class Settings:
         config.save(self.cfg)
         if self.cfg.get("language") != old.get("language"):
             set_lang(self.cfg.get("language", "uz"))
-        self.win.destroy()
+        self.close()
         self.app.apply_settings(old)

@@ -293,6 +293,28 @@ class Brain:
             "remind_at": lambda: s.remind_at(a.get("at", ""), a.get("text", "")),
             "calc_expr": lambda: s.calc_expr(a.get("expression", "")),
         }
+        agent_tools.update({
+            "media": lambda: s.media(a.get("action", "play")),
+            "brightness": lambda: s.brightness(a.get("action", "up")),
+            "set_volume": lambda: s.set_volume(a.get("percent", 50)),
+            "show_desktop": lambda: s.show_desktop(),
+            "close_window": lambda: s.close_window(),
+            "create_folder": lambda: s.create_folder(a.get("name", ""), a.get("where", "desktop")),
+            "ip_address": lambda: s.ip_address(),
+            "currency": lambda: s.currency(a.get("code", "usd"), a.get("amount")),
+            "prayer_times": lambda: s.prayer_times(a.get("city")),
+            "uptime": lambda: s.uptime(),
+            "top_apps": lambda: s.top_apps(),
+            "disk_space": lambda: s.disk_space(),
+            "random_number": lambda: s.random_number(a.get("low", 1), a.get("high", 100)),
+            "password": lambda: s.password(a.get("length", 16)),
+            "translate": lambda: s.translate(a.get("text", ""), a.get("to", "")),
+            "wikipedia": lambda: s.wikipedia(a.get("query", "")),
+            "maps": lambda: s.maps(a.get("query", "")),
+            "briefing": lambda: s.briefing(),
+        })
+        if n == "briefing":
+            s.memory_name = self.memory.name or ""
         if n in agent_tools:
             if n == "open_any_app":
                 self.memory.used("app:" + a.get("name", ""))

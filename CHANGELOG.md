@@ -1,5 +1,13 @@
 # O'zgarishlar · Changelog
 
+## 1.1.0 — 2026-12-06 · Sozlamalar va yangi buyruqlar
+
+- 🛠 **Mac'da bo'sh Sozlamalar tuzatildi.** Sabab topildi: 0.9.1 dan beri tugma chizadigan kodda shrift funksiyasi import qilinmagan edi — Sozlamalar oynasi ochilishi bilan xato berib, bo'sh qolardi. Bunday xatolar endi testda avtomatik ushlanadi
+- ⚙️ **Yangi Sozlamalar:** alohida oyna emas, asosiy oyna ichida sahifa — chapda bo'limlar (Umumiy, Ovoz, Tugmalar, AI, Ko'rish, Buyruqlar), guruhlangan kartochkalar, iOS uslubidagi o'chirgichlar, sichqoncha g'ildiragi bilan aylantirish
+- 📖 **Buyruqlar sahifasi:** 50+ buyruq toifalar bo'yicha, qidiruv bilan; ▶ bosib darhol sinab ko'rish mumkin
+- 🆕 **Yangi buyruqlar:** "Dollar kursi qancha?", "100 dollar necha so'm" (Markaziy bank), "Namoz vaqtlari" (shahringiz bo'yicha), "Musiqani to'xtat" / "Keyingi qo'shiq", "Ekranni yorqinroq qil", "Ovozni 40 foizga qo'y", "Ish stolida Loyiha nomli papka yarat", "Ish stolini ko'rsat", "Oynani yop", "IP manzilim", "Diskda qancha bo'sh joy bor", "Qaysi dastur ko'p xotira yeyapti", "Kompyuter qachondan beri ishlayapti", "Parol yarat", "1 dan 50 gacha tasodifiy son", "Tarjima qil: ...", "Vikipediyada ...", "Xaritada ...", "Xayrli tong" (kunlik xulosa)
+- 👁 Ko'rish rejimi sozlamalari: yoqish tugmasi, barmoq-sichqoncha, ishoralar ro'yxati
+
 ## 1.0.0 — 2026-12-06 · Aqlli agent
 
 - 🧠 **Vazifani qadam-baqadam bajaradi (local AI kabi):** o'ylaydi → bitta asbob tanlaydi → natijani o'qiydi → keyingi qadam → yakuniy javob (≤8 qadam). Har qanday AI bilan ishlaydi: kompyuterdagi Ollama, ChatGPT, Claude, Gemini. Xavfli qadamlar "Ha" so'raydi, STOP to'xtatadi, har qadam audit jurnaliga yoziladi. Model ishlamasa — oddiy rejimga qaytadi

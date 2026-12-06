@@ -8,6 +8,8 @@ from __future__ import annotations
 import tkinter as tk
 import tkinter.font as tkfont
 
+from .typography import F
+
 C = {
     # Night-blue base, Registan turquoise accent, gold highlight (contrast-checked on bg)
     "bg": "#0A1526", "panel": "#11233D", "user": "#0B7C8E", "bot": "#1A3253",
