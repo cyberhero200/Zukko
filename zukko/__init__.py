@@ -4,5 +4,5 @@ Zukko — an offline, lightweight, Uzbek-first voice assistant for PCs.
 """
 
 NAME = "Zukko"
-VERSION = "1.5.0"
+VERSION = "1.6.0"
 TAGLINE = "O'zbek tilida gapiradigan kompyuter yordamchisi"

@@ -445,6 +445,65 @@ class AirMouse:
         except Exception as e:
             self.error = str(e)[:80]
 
+    def current(self):
+        """Where the real cursor is now (so hand control starts from there)."""
+        try:
+            if self.backend == "mac":
+                loc = self.Q.CGEventGetLocation(self.Q.CGEventCreate(None))
+                return loc.x, loc.y
+            if self.backend == "win":
+                import ctypes
+
+                class P(ctypes.Structure):
+                    _fields_ = [("x", ctypes.c_long), ("y", ctypes.c_long)]
+                pt = P()
+                self.u32.GetCursorPos(ctypes.byref(pt))
+                return float(pt.x), float(pt.y)
+            if self.backend == "pynput":
+                x, y = self.mouse.position
+                return float(x), float(y)
+        except Exception:
+            pass
+        return self.pos or (self.sw / 2, self.sh / 2)
+
+    def scroll_step(self, n=1, lines=4):
+        """One flick = one step: n=+1 next (content down: next Short / older chat), n=-1 back."""
+        if not self._ok_events():
+            return False
+        try:
+            if self.backend == "mac":
+                Q = self.Q
+                Q.CGEventPost(Q.kCGHIDEventTap, Q.CGEventCreateScrollWheelEvent(None, Q.kCGScrollEventUnitLine, 1, -lines * n))
+            elif self.backend == "win":
+                self.u32.mouse_event(0x0800, 0, 0, (-120 * 2 * n) & 0xFFFFFFFF, 0)
+            else:
+                self.mouse.scroll(0, -3 * n)
+            return True
+        except Exception as e:
+            self.error = str(e)[:80]
+            return False
+
+    def swipe(self, direction):
+        """A short two-finger trackpad swipe: 'left' (e.g. Telegram reply) or 'right'."""
+        if not self._ok_events():
+            return False
+        sign = -1 if direction == "left" else 1
+        try:
+            if self.backend == "mac":
+                steps = [("begin", 8)] + [("change", 22)] * 7 + [("end", 0)]
+                for phase, amount in steps:
+                    self.scroll(0, sign * amount, phase)
+                    time.sleep(0.008)
+            elif self.backend == "win":
+                for _ in range(3):
+                    self.u32.mouse_event(0x01000, 0, 0, (sign * 120) & 0xFFFFFFFF, 0)
+            else:
+                self.mouse.scroll(sign * 3, 0)
+            return True
+        except Exception as e:
+            self.error = str(e)[:80]
+            return False
+
     def key(self, name):
         """'left' / 'right' arrow (slides, photos, video seek)."""
         if not self._ok_events():
@@ -470,38 +529,43 @@ class AirMouse:
 
 
 class Pointer:
-    """Hand → cursor logic (pure, testable). Calls an AirMouse-like backend.
+    """Hand → cursor, built to feel like a trackpad (pure logic, testable).
 
-    * cursor follows the index KNUCKLE (not the tip): the tip moves when you pinch, the knuckle doesn't
-    * One Euro smoothing + 1 px dead zone: steady when still, quick when moving
-    * cursor freezes as soon as thumb and index start closing, and the click lands where the
-      cursor was ~0.2 s before the pinch began → small buttons are easy to hit
-    * quick pinch = click, two quick pinches = double click, pinch and hold = drag
-    * thumb + middle finger = right click; three fingers up and move = scroll
+    * RELATIVE: when you point, the cursor starts from wherever it already is; moving the hand
+      moves it from there. Stop pointing = "lift the finger" (clutch), point again to continue.
+      Nothing jumps to a corner just because a hand appeared.
+    * pointing pose = index finger out (thumb may be out too); cursor follows the index knuckle
+    * One Euro smoothing + pointer acceleration: slow hand = precise, fast hand = far
+    * pinch to click: the cursor freezes as the fingers start closing and clicks where it was
+      ~0.2 s earlier; pinch twice = double click; pinch and hold = drag
+    * clicks only after you have been pointing for a moment (no accidental clicks)
+    * thumb + middle finger = right click
+    * two or three fingers: one flick up/down = ONE scroll step (one Short, one screen in a
+      chat), one flick left/right = one swipe (Telegram reply / back-forward)
     """
 
     OPEN, CLOSING, PINCH = 0.50, 0.38, 0.26     # thumb-index distance / palm size
+    FLICK_Y, FLICK_X, REARM = 0.055, 0.07, 0.025
 
     def __init__(self, mouse, sensitivity: float = 1.0):
         self.m = mouse
-        self.fx, self.fy = OneEuro(1.0, 0.015), OneEuro(1.0, 0.015)
+        self.fx, self.fy = OneEuro(1.2, 0.8), OneEuro(1.2, 0.8)
         self.sens = sensitivity
-        self.history = []          # [(t, x, y)] of recent cursor positions
-        self.state = "free"        # free | frozen | pressed | drag
+        self.history = []          # [(t, x, y)] recent cursor positions (for the click rewind)
+        self.state = "idle"        # idle | point | frozen | pressed | drag
+        self.prev = None           # previous filtered hand position
+        self.cursor = None         # where we put the cursor
+        self.point_frames = 0
         self.pressed_at = 0.0
-        self.scroll_y = None
-        self.scroll_x = None
-        self.scroll_phase = None
-        self.scroll_start = (0.0, 0.0)
+        self.flick = None          # {"x0","y0","armed","t"} while two/three fingers are up
         self.last_right = 0.0
-        self.events = []           # for the HUD/tests: "click", "double", "drag", "drop", "right", "scroll"
+        self.events = []
 
-    def _map(self, nx, ny):
-        # middle part of the picture → whole screen; sensitivity widens/narrows that box
-        box = 0.6 / max(0.5, min(2.0, self.sens))
-        x0 = 0.5 - box / 2
-        y0 = 0.45 - box / 2
-        return ((nx - x0) / box) * self.m.sw, ((ny - y0) / box) * self.m.sh
+    # --- helpers ----------------------------------------------------------------------------
+    def _gain(self, speed):
+        """Pointer acceleration (screen widths per hand unit): precise when slow, far when fast."""
+        g = 1.1 + min(2.6, speed * 5.0)
+        return g * max(0.5, min(2.0, self.sens))
 
     def _position_before(self, t, delay=0.2):
         for (tt, x, y) in reversed(self.history):
@@ -509,106 +573,131 @@ class Pointer:
                 return x, y
         return (self.history[0][1], self.history[0][2]) if self.history else None
 
+    def _emit(self, ev):
+        if ev:
+            self.events = (self.events + [ev])[-5:]
+        return ev
+
+    def _release(self):
+        if self.state == "drag":
+            self.m.up()
+        self.state, self.prev, self.point_frames = "idle", None, 0
+        self.fx.reset()
+        self.fy.reset()
+
+    # --- main ---------------------------------------------------------------------------------
     def update(self, lm, gesture, now):
-        """lm: 21 normalized (x, y). Returns the cursor event fired this frame (or None)."""
         size = _d(lm[0], lm[9]) or 1e-6
         pinch = _d(lm[4], lm[8]) / size
         mid_pinch = _d(lm[4], lm[12]) / size
         kx = lm[5][0] * 0.75 + lm[9][0] * 0.25
         ky = lm[5][1] * 0.75 + lm[9][1] * 0.25
-        tx, ty = self._map(kx, ky)
-        sx, sy = self.fx(tx, now), self.fy(ty, now)
+
+        # two / three fingers: discrete flicks
+        if gesture in ("victory", "three") and self.state in ("idle", "point"):
+            self._release()
+            return self._emit(self._flick(kx, ky, now))
+        self.flick = None
+
+        pointing = gesture in ("point", "pinch") or self.state in ("frozen", "pressed", "drag")
+        if not pointing:
+            # right click: thumb + middle finger while the index stays out of the way
+            if mid_pinch < self.PINCH and pinch > self.OPEN and now - self.last_right > 0.8 \
+                    and gesture not in ("palm", "fist", "thumbs_up", "thumbs_down"):
+                self.last_right = now
+                self._release()
+                return self._emit("right" if self.m.right_click() else None)
+            self._release()                       # clutch: hand lifted, cursor stays put
+            return None
+
+        hx, hy = self.fx(kx, now), self.fy(ky, now)
+        if self.state == "idle" or self.prev is None:
+            self.state = "point"
+            self.prev = (hx, hy, now)
+            self.cursor = self.m.current()        # start from where the cursor already is
+            self.history = [(now, self.cursor[0], self.cursor[1])]
+            self.point_frames = 0
+            return None
+
+        px, py, pt = self.prev
+        dt = max(1e-3, now - pt)
+        ddx, ddy = hx - px, hy - py
+        speed = math.hypot(ddx, ddy) / dt
+        self.prev = (hx, hy, now)
         fired = None
 
-        # trackpad mode: two fingers (✌) or three fingers moving → scroll in any direction;
-        # sideways = two-finger swipe (Telegram reply/forward, browser back/forward)
-        if gesture in ("victory", "three"):
-            if self.scroll_y is None:
-                self.scroll_y, self.scroll_x, self.scrolled, self.scroll_phase = ky, kx, 0.0, None
-                self.scroll_start = (kx, ky)
-                return None
-            dx = (kx - self.scroll_x) * 3000
-            dy = (self.scroll_y - ky) * 2500
-            self.scroll_x, self.scroll_y = kx, ky
-            moved = abs(kx - self.scroll_start[0]) + abs(ky - self.scroll_start[1])
-            if moved > 0.03 or self.scroll_phase:          # a still ✌ stays "listen"
-                if abs(dx) < 2:
-                    dx = 0
-                if abs(dy) < 2:
-                    dy = 0
-                if dx or dy:
-                    self.m.scroll(dy, dx, "change" if self.scroll_phase else "begin")
-                    self.scroll_phase = "change"
-                    fired = "hswipe" if abs(dx) > abs(dy) else "scroll"
-            return fired
-        if self.scroll_y is not None and getattr(self, "scroll_phase", None):
-            self.m.scroll(0, 0, "end")
-        self.scroll_y = None
-        self.scroll_phase = None
-
-        # right click: thumb + middle finger, index away
-        if mid_pinch < self.PINCH and pinch > self.OPEN and now - self.last_right > 0.8 and self.state == "free":
-            self.last_right = now
-            if self.m.right_click():
-                fired = "right"
-            return fired
-
-        if self.state == "free":
-            if pinch < self.CLOSING:
-                self.state = "frozen"           # fingers closing: stop the cursor right here
+        if self.state == "point":
+            self.point_frames += 1
+            if pinch < self.CLOSING and self.point_frames >= 4:
+                self.state = "frozen"              # fingers closing: hold the cursor right here
                 back = self._position_before(now)
                 if back:
+                    self.cursor = back
                     self.m.move_to(*back)
-            elif gesture in ("point", "pinch", "") or pinch < self.OPEN + 0.3:
-                last = self.m.pos
-                if last is None or abs(sx - last[0]) + abs(sy - last[1]) >= 1.0:
-                    self.m.move_to(sx, sy)
-                self.history = (self.history + [(now, sx, sy)])[-30:]
+            else:
+                g = self._gain(speed)
+                mx, my = ddx * g * self.m.sw, ddy * g * self.m.sw
+                if abs(mx) + abs(my) >= 0.6:       # tiny tremor stays still
+                    cx = min(self.m.sw - 1, max(0, self.cursor[0] + mx))
+                    cy = min(self.m.sh - 1, max(0, self.cursor[1] + my))
+                    self.cursor = (cx, cy)
+                    self.m.move_to(cx, cy)
+                    self.history = (self.history + [(now, cx, cy)])[-30:]
         if self.state == "frozen":
             if pinch < self.PINCH:
                 self.state, self.pressed_at = "pressed", now
             elif pinch > self.OPEN:
-                self.state = "free"             # changed mind: no click
-                self.fx.reset()
-                self.fy.reset()
+                self.state = "point"               # changed mind: no click
         elif self.state == "pressed":
-            if pinch > self.CLOSING:            # released quickly → click / double click
+            if pinch > self.CLOSING:               # quick pinch → click / double click
                 n = self.m.click()
                 fired = "double" if n == 2 else ("click" if n else None)
-                self.state = "free"
-                self.fx.reset()
-                self.fy.reset()
-            elif now - self.pressed_at > 0.45:   # held → drag
+                self.state = "point"
+                self.point_frames = 4
+            elif now - self.pressed_at > 0.45:      # held → drag
                 if self.m.down():
-                    self.state = "drag"
-                    fired = "drag"
-                    self.fx.reset()
-                    self.fy.reset()
+                    self.state, fired = "drag", "drag"
         elif self.state == "drag":
             if pinch > self.CLOSING:
                 self.m.up()
-                self.state = "free"
-                fired = "drop"
+                self.state, fired = "point", "drop"
             else:
-                self.m.move_to(sx, sy, dragging=True)
-        if fired:
-            self.events = (self.events + [fired])[-5:]
-        return fired
+                g = self._gain(speed)
+                cx = min(self.m.sw - 1, max(0, self.cursor[0] + ddx * g * self.m.sw))
+                cy = min(self.m.sh - 1, max(0, self.cursor[1] + ddy * g * self.m.sw))
+                self.cursor = (cx, cy)
+                self.m.move_to(cx, cy, dragging=True)
+        return self._emit(fired)
+
+    def _flick(self, kx, ky, now):
+        f = self.flick
+        if f is None:
+            self.flick = {"x0": kx, "y0": ky, "armed": True, "moved": 0.0}
+            return None
+        dx, dy = kx - f["x0"], ky - f["y0"]
+        f["moved"] = max(f["moved"], abs(dx) + abs(dy))
+        if not f["armed"]:
+            if abs(dx) < self.REARM and abs(dy) < self.REARM:
+                f["armed"] = True                  # back near the start: ready for the next flick
+            return None
+        if abs(dy) > self.FLICK_Y and abs(dy) > abs(dx) * 1.3:
+            f["armed"] = False
+            n = 1 if dy < 0 else -1                # hand up = next (like flicking a phone)
+            return ("scroll_next" if n > 0 else "scroll_back") if self.m.scroll_step(n) else None
+        if abs(dx) > self.FLICK_X and abs(dx) > abs(dy) * 1.3:
+            f["armed"] = False
+            side = "left" if dx < 0 else "right"
+            return ("swipe_" + side) if self.m.swipe(side) else None
+        return None
 
     def scrolling(self) -> bool:
-        return bool(self.scroll_phase)
+        """Two/three fingers moved: it's a flick, not "listen"."""
+        return bool(self.flick and self.flick["moved"] > 0.02)
 
     def lost(self):
         """Hand left the picture: never leave the button held down."""
-        if self.state == "drag":
-            self.m.up()
-        if self.scroll_phase:
-            self.m.scroll(0, 0, "end")
-            self.scroll_phase = None
-        self.state = "free"
-        self.scroll_y = None
-        self.fx.reset()
-        self.fy.reset()
+        self._release()
+        self.flick = None
 
 
 class SwipeDetector:
@@ -708,7 +797,8 @@ class VisionWindow:
     def _pointer_event(self, ev):
         t = self.t
         labels = {"click": t("vis_click"), "double": t("vis_double"), "drag": t("vis_drag"),
-                  "drop": t("vis_drop"), "right": t("vis_right")}
+                  "drop": t("vis_drop"), "right": t("vis_right"), "scroll_next": "↓", "scroll_back": "↑",
+                  "swipe_left": "←", "swipe_right": "→"}
         if ev in labels:
             self.flash = (labels[ev], time.time())
         if self.mouse.needs_permission and ev is None:
@@ -787,7 +877,7 @@ class VisionWindow:
                 gesture = classify(pts)
                 knuckle = pts[5]
                 cv.create_oval(knuckle[0] - 6, knuckle[1] - 6, knuckle[0] + 6, knuckle[1] + 6, outline=cyan, width=2)
-                if self.app.cfg.get("air_mouse", True) and gesture not in ("palm", "thumbs_up", "thumbs_down", "fist"):
+                if self.app.cfg.get("air_mouse", True):
                     ev = self.pointer.update(hand, gesture, now)
                     if self.pointer.scrolling():
                         self.gate.current, self.gate.since = gesture, now   # moving ✌ is scrolling, not "listen"

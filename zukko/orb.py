@@ -407,6 +407,8 @@ class Orb:
         m.add_command(label=t("orb_open"), command=self.app.show_window)
         m.add_command(label=t("orb_type"), command=self.open_card)
         m.add_command(label=t("orb_settings"), command=self.app.open_settings)
+        if hasattr(self.app, "check_updates"):
+            m.add_command(label=t("set_check_updates"), command=lambda: self.app.check_updates(manual=True))
         if hasattr(self.app, "toggle_vision"):
             on = getattr(self.app, "vision", None) is not None
             m.add_command(label=("✓ " if on else "") + t("orb_vision"), command=lambda: self.app.toggle_vision(not on))

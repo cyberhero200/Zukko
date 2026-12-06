@@ -901,3 +901,19 @@ EN["vis_g_point"] = "Index finger — mouse (the cursor follows your knuckle)"
 EN["vis_g_pinch"] = "Pinch — click, two pinches — double click"
 UZ["vis_hint"] = "✌ tinglash · ✋ to'xtatish · ☝ sichqoncha · chimdish = bosish · ushlab turish = sudrash · 3 barmoq = scroll · Esc — chiqish"
 EN["vis_hint"] = "✌ listen · ✋ stop · ☝ mouse · pinch = click · hold = drag · 3 fingers = scroll · Esc — exit"
+UZ.update({
+    "set_check_updates": "Yangilanishni tekshirish",
+    "up_checking": "Tekshirilmoqda…",
+    "vis_g_point": "Ko'rsatkich barmoq — sichqoncha: kursor turgan joyidan boshlaydi, qo'lni tushirsangiz to'xtaydi",
+    "vis_g_three": "Ikki/uch barmoqni bir marta yuqoriga silkish — bitta scroll (bitta Shorts)",
+    "vis_g_swipe": "Ikki barmoqni chapga/o'ngga silkish — bitta surish (Telegram'da javob)",
+})
+EN.update({
+    "set_check_updates": "Check for updates",
+    "up_checking": "Checking…",
+    "vis_g_point": "Index finger — mouse: starts from where the cursor is, lower your hand to stop",
+    "vis_g_three": "Flick two/three fingers up once — one scroll step (one Short)",
+    "vis_g_swipe": "Flick two fingers left/right — one swipe (Telegram reply)",
+})
+UZ["vis_hint"] = "☝ sichqoncha · chimdish = bosish · ✌ silkish = scroll/surish · ✌ ushlab turish = tinglash · ✋ to'xtatish · Esc — chiqish"
+EN["vis_hint"] = "☝ mouse · pinch = click · ✌ flick = scroll/swipe · ✌ hold still = listen · ✋ stop · Esc — exit"

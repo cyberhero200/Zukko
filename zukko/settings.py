@@ -234,6 +234,44 @@ class Settings:
                      [("auto", t("set_cap_auto")), ("dark", t("set_cap_dark")), ("light", t("set_cap_light"))])
         self._group(t("set_g_app"))
         self._toggle(t("set_updates"), "auto_update")
+        row = tk.Frame(self.body, bg=C["panel"])
+        row.pack(fill="x", pady=(6, 4))
+        status = tk.Label(row, text="Zukko %s" % __import__("zukko").VERSION, font=self.small, fg=C["muted"], bg=C["panel"])
+        FlatButton(row, t("set_check_updates"), lambda: self._check_updates(status), kind="secondary",
+                   font=F("small", "bold"), padx=12, pady=6).pack(side="left")
+        status.pack(side="left", padx=10)
+
+    def _check_updates(self, status):
+        """Ask GitHub right now; a newer version opens the update window (download + one click)."""
+        from . import updater
+        from zukko import VERSION
+        status.configure(text=t("up_checking"), fg=C["accent"])
+
+        def work():
+            up = None
+            try:
+                up = updater.check()
+            except Exception:
+                up = None
+
+            def done():
+                try:
+                    if not status.winfo_exists():
+                        return
+                except tk.TclError:
+                    return
+                if up:
+                    status.configure(text=t("up_found", v=up.version), fg=C["gold"])
+                    self.app._pending_update = up
+                    self.close()
+                    self.app._show_update(up)
+                else:
+                    status.configure(text=t("up_latest", v=VERSION), fg=C["accent"])
+            try:
+                self.win.after(0, done)
+            except (tk.TclError, RuntimeError):
+                pass
+        threading.Thread(target=work, daemon=True).start()
 
     def _tab_voice(self):
         name = self.draft.get("name", "Zukko")

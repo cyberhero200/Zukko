@@ -1,5 +1,13 @@
 # O'zgarishlar · Changelog
 
+## 1.6.0 — 2026-12-06 · Sichqoncha trackpad kabi
+
+- 🖱 **Kursor endi turgan joyidan boshlaydi:** ko'rsatkich barmoqni ko'rsatsangiz, kursor sakramaydi — qo'lni qancha sursangiz, shuncha yuradi (trackpad kabi). Qo'lni tushirsangiz yoki barmoqni yig'sangiz — to'xtaydi, yana ko'rsatsangiz o'sha joydan davom etadi. Qo'l kadrga kirganda burchakka uchib ketib bosib yuborish muammosi yo'qoldi
+- 🚀 **Tezlanish:** sekin harakat — aniq, tez harakat — uzoqqa; kichik harakat bilan butun ekranni bosib o'tasiz (qo'l charchamaydi)
+- 🛡 **Tasodifiy bosish yo'q:** bosish faqat bir zum ko'rsatib turgandan keyin ishlaydi
+- 📜 **Bitta silkish = bitta scroll:** ikki yoki uch barmoqni bir marta yuqoriga silkib qaytarsangiz — bitta qadam (YouTube'da bitta Shorts, Telegram'da bir ekran), uzoqqa ketib qolmaydi. Chapga/o'ngga silkish — bitta surish (Telegram'da javob)
+- 🔄 **"Yangilanishni tekshirish" tugmasi:** Sozlamalar → Umumiy → Dastur va orb menyusida
+
 ## 1.5.0 — 2026-12-06 · Barmoq-sichqoncha: aniq, silliq, trackpad kabi
 
 - 🎯 **Bosishda kursor endi surilmaydi:** kursor barmoq uchiga emas, ko'rsatkich barmoq bo'g'imiga ergashadi (chimdiganda bo'g'im qimirlamaydi); barmoqlar yaqinlasha boshlashi bilan kursor qotadi, bosish esa chimdishdan ~0,2 s oldingi joyga tushadi — kichik tugmalarni ham aniq bosasiz
