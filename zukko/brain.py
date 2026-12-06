@@ -19,6 +19,7 @@ class Reply:
     silent: bool = False    # do not speak (e.g. "stop")
     update: bool = False    # UI should check for updates
     settings: bool = False  # UI should open the settings window
+    vision: str = ""        # "on" / "off": Zukko Vision camera mode
 
 
 # Intents whose skill takes no arguments.
@@ -46,12 +47,23 @@ class Brain:
         if self.pending is not None:
             pending, self.pending = self.pending, None
             if intents.is_yes(text):
+                if isinstance(pending, tuple) and pending[0] == "agent":
+                    return self._agent_result(self._agent().run(pending[1], approved_step=pending[2]))
                 if isinstance(pending, tuple) and pending[0] == "plan":
                     return self._run_plan(pending[1], pending[2], approved=True)
                 return self._tool(pending.name, lambda: getattr(self.skills, pending.name)(), confirmed=True)
             return Reply(t("cancelled"))
 
         it = intents.parse(text)
+        if it.name == "open_unknown" and self.skills.app_exists(it.args.get("name", "")):
+            return self._run(it)  # an installed app: open it right away, no AI needed
+        wants_agent = it.name in ("unknown", "open_unknown", "web_search")
+        if wants_agent and self.ai.enabled and self.cfg.get("ai", {}).get("agent", True):
+            try:
+                return self._agent_result(self._agent().start(text))
+            except Exception as e:  # never crash on a bad model reply
+                from . import tools
+                tools.audit("agent", "error", type(e).__name__)
         if it.name in ("unknown", "open_unknown") and self.ai.enabled:
             routed = self.ai.route(text)
             if routed and routed[0] == "intent":
@@ -64,6 +76,17 @@ class Brain:
             elif routed and routed[0] == "answer":
                 return Reply(routed[1])
         return self._run(it)
+
+    # --- the agent: step-by-step tool use like a local AI -------------------------------------
+    def _agent(self):
+        from .agent import Agent
+        return Agent(self)
+
+    def _agent_result(self, result) -> Reply:
+        if result[0] == "confirm":
+            self.pending = ("agent", result[2], result[3])
+            return Reply(result[1])
+        return Reply(result[1] or t("unknown"))
 
     def cancel(self) -> None:
         """Emergency stop: stop the running plan after the current step."""
@@ -254,11 +277,30 @@ class Brain:
             return Reply("", update=True)
         if n == "open_settings":
             return Reply("", settings=True)
+        if n == "vision":
+            on = a.get("on", True)
+            return Reply(t("vis_on") if on else t("vis_off"), vision="on" if on else "off")
         if n == "delegate":
             return self._delegate(a.get("provider", ""), a.get("task", ""))
         if n == "find_file":
             return self._tool("find_file", lambda: s.find_file(a.get("query", "")))
+        agent_tools = {
+            "web_search": lambda: s.web_search(a.get("query", "")),
+            "read_webpage": lambda: s.read_webpage(a.get("url", "")),
+            "save_text": lambda: s.save_text(a.get("filename", "zukko"), a.get("content", "")),
+            "copy_text": lambda: s.copy_text(a.get("text", "")),
+            "open_any_app": lambda: s.open_any_app(a.get("name", "")),
+            "remind_at": lambda: s.remind_at(a.get("at", ""), a.get("text", "")),
+            "calc_expr": lambda: s.calc_expr(a.get("expression", "")),
+        }
+        if n in agent_tools:
+            if n == "open_any_app":
+                self.memory.used("app:" + a.get("name", ""))
+            return self._tool(n, agent_tools[n])
 
         if n == "open_unknown":
-            return Reply(t("open_unknown", name=a.get("name") or "?"))
+            name = a.get("name") or ""
+            if name and s.app_exists(name):
+                return self._tool("open_any_app", lambda: s.open_any_app(name))
+            return Reply(t("open_unknown", name=name or "?"))
         return Reply(t("unknown"))

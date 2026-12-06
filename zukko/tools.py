@@ -67,11 +67,19 @@ TOOLS = {t.name: t for t in [
     Tool("volume", "Change the volume", {"action": "up|down|mute|unmute"}, risk="change", permission="system"),
     Tool("screenshot", "Save a screenshot to Pictures", risk="change", permission="screen"),
     Tool("lock", "Lock the computer", risk="change", permission="system"),
+    Tool("web_search", "Search the web and get titles, snippets and links", {"query": "str"}, permission="internet", timeout=20),
+    Tool("read_webpage", "Read the text of a web page (from web_search results)", {"url": "str"}, permission="internet", timeout=20),
+    Tool("save_text", "Save text (an essay, list, notes, a plan) as a file in Documents/Zukko", {"filename": "str", "content": "str"},
+         risk="change", permission="files"),
+    Tool("copy_text", "Copy text to the clipboard", {"text": "str"}, risk="change"),
+    Tool("open_any_app", "Open any installed app by its name (e.g. Spotify, Word, Photoshop)", {"name": "str"}, risk="open"),
+    Tool("remind_at", "Remind the user at a clock time today/tomorrow", {"at": "str: HH:MM", "text": "str"}, risk="change"),
+    Tool("calc_expr", "Evaluate a math expression, e.g. (12.5*4)^2/3 or sqrt(81)", {"expression": "str"}),
     Tool("shutdown", "Shut down the computer", risk="confirm", permission="system"),
     Tool("restart", "Restart the computer", risk="confirm", permission="system"),
 ]}
 
-PERMISSIONS = ("files", "screen", "system")
+PERMISSIONS = ("files", "screen", "system", "internet")
 
 
 def allowed(cfg: dict, tool: Tool) -> bool:
@@ -97,7 +105,7 @@ def validate(tool: Tool, args: dict) -> dict:
             elif kind == "number":
                 v = float(v) if "." in str(v) else int(v)
             elif kind == "str":
-                v = str(v)[:300]
+                v = str(v)[:20000 if name in ("content", "text") else 500]
             else:  # enumerations like "up|down|mute"
                 options = spec.split(":")[0].split("|")
                 v = str(v).lower()

@@ -29,12 +29,15 @@ class Assistant:
         self.cfg = cfg
         self.emit = emit
         self.brain = Brain(cfg, notify=self._notify)
+        self.brain.on_progress = lambda n, total, what: self.emit("status", t("agent_step", n=n, what=what))
         self.speaker = Speaker(cfg)
         self.listener = None
         self.awake_until = 0.0
         self.thinking = False   # for the orb: brain is working
         self.current_utterance = ""
         self.speaking = False   # for the orb: voice is playing
+        self.last_utterance = ""  # what Zukko said last (to ignore its own echo)
+        self.echo_until = 0.0     # a short window after speaking when the mic still hears the tail
         self._busy = threading.Lock()
 
     # --- Voice --------------------------------------------------------------
@@ -45,8 +48,8 @@ class Assistant:
     def start_listening(self) -> bool:
         if self.listener or not self.voice_possible:
             return False
-        self.listener = Listener(self.cfg, self.on_heard, gate=self._gate,
-                                 on_partial=lambda t: self.emit("partial", t),
+        self.listener = Listener(self.cfg, self.on_heard, gate=self._gate, pick=self.pick_alternative,
+                                 on_partial=self._on_partial,
                                  on_error=lambda e: self.emit("status", e))
         self.listener.start()
         return True
@@ -76,13 +79,47 @@ class Assistant:
 
     _STOP_WORDS = {"toxta", "toxtat", "jim", "bas", "boldi", "yetarli", "stop", "enough", "cancel", "bekor"}
 
+    def _in_echo_window(self) -> bool:
+        return self.speaking or time.time() < self.echo_until
+
     def _is_echo(self, words) -> bool:
-        """Did the microphone just hear Zukko's own voice?"""
-        said = set(self.current_utterance.split())
+        """Did the microphone just hear Zukko's own voice? (fuzzy: speakers + mic garble words)"""
+        said = (self.current_utterance + " " + self.last_utterance).split()
         if not words or not said:
             return False
-        overlap = sum(1 for w in words if w in said)
-        return overlap / float(len(words)) >= 0.6
+        said_set = set(said)
+        hits = 0
+        for w in words:
+            if w in said_set or (len(w) > 2 and difflib.get_close_matches(w, said, n=1, cutoff=0.75)):
+                hits += 1
+        return hits / float(len(words)) >= 0.5
+
+    def _on_partial(self, text: str) -> None:
+        """Live captions: never show Zukko's own voice as if the user said it."""
+        if text and self._in_echo_window():
+            words = normalize(text).split()
+            if self._is_echo(words) or self._find_wake(words) < 0:
+                return
+        self.emit("partial", text)
+
+    def pick_alternative(self, alts):
+        """Vosk gives a few guesses; keep the one Zukko can act on."""
+        from . import intents
+        norm = [normalize(a).split() for a in alts]
+        if self._in_echo_window():
+            for a, w in zip(alts, norm):  # while talking only "stop" or the name matter
+                if any(x in self._STOP_WORDS for x in w) or self._find_wake(w) >= 0:
+                    return a
+            return alts[0]
+        awake = time.time() < self.awake_until
+        if not awake and self.cfg.get("listen_mode", "wake") == "wake":
+            for a, w in zip(alts, norm):
+                if self._find_wake(w) >= 0:
+                    return a
+        for a in alts:
+            if intents.parse(a).name not in ("unknown", "open_unknown", "empty"):
+                return a
+        return alts[0]
 
     def stop_all(self) -> None:
         """Emergency stop: silence, cancel the running plan, stop listening for a command."""
@@ -94,6 +131,8 @@ class Assistant:
     def on_heard(self, text: str) -> None:
         words = normalize(text).split()
         awake = time.time() < self.awake_until
+        if not self.speaking and time.time() < self.echo_until and self._is_echo(words):
+            return  # the tail of Zukko's own sentence, heard after it finished
         if self.speaking:
             # Barge-in: while Zukko talks, only its name or a stop word interrupts it.
             if self._is_echo(words):
@@ -151,6 +190,10 @@ class Assistant:
         if reply.settings:
             self.emit("open_settings", "")
             return
+        if reply.vision:
+            self.emit("vision", reply.vision)
+            if reply.vision == "on":
+                return   # the window greets when the camera is ready
         if reply.silent:
             self.speaker.stop()
             return
@@ -173,8 +216,12 @@ class Assistant:
         try:
             self.speaker.speak(text)
         finally:
+            self.last_utterance = self.current_utterance
+            self.echo_until = time.time() + 1.5
             self.speaking = False
             self.current_utterance = ""
+            if self.listener:
+                self.listener.flush()  # drop audio buffered while Zukko was talking
             if self.listener and not barge_in:
                 time.sleep(0.2)
                 self.listener.paused = False

@@ -19,7 +19,7 @@ on:
       version:
         description: "Version to release (e.g. 0.2.0)"
         required: true
-        default: "0.9.2"
+        default: "1.0.0"
 
 permissions:
   contents: write
@@ -61,6 +61,12 @@ jobs:
           echo "VERSION=${VERSION#v}" >> "$GITHUB_ENV"
           if [ "$RUNNER_OS" = "Linux" ]; then sudo apt-get update && sudo apt-get install -y libportaudio2 python3-tk; fi
           pip install -r requirements.txt "pyinstaller>=5,<7"
+          # Vision mode models (~11 MB) ship inside the app, so it works offline from the first click
+          if python -c "import mediapipe" 2>/dev/null; then
+            mkdir -p zukko/assets/vision
+            curl -sSfL -o zukko/assets/vision/hand_landmarker.task https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/latest/hand_landmarker.task
+            curl -sSfL -o zukko/assets/vision/face_landmarker.task https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/latest/face_landmarker.task
+          fi
 
       - name: Build app with PyInstaller
         shell: bash
@@ -68,6 +74,9 @@ jobs:
           SEP=":"; [ "$RUNNER_OS" = "Windows" ] && SEP=";"
           ICON=zukko/assets/zukko.ico; EXTRA=""
           if [ "$RUNNER_OS" = "macOS" ]; then ICON=packaging/macos/zukko.icns; EXTRA="--hidden-import AppKit --hidden-import ApplicationServices"; fi
+          if python -c "import mediapipe" 2>/dev/null; then
+            EXTRA="$EXTRA --collect-data mediapipe --collect-binaries mediapipe --collect-submodules mediapipe.tasks --hidden-import cv2"
+          fi
           pyinstaller --noconfirm --windowed --name Zukko \
             --icon "$ICON" $EXTRA \
             --osx-bundle-identifier uz.zukko.app \

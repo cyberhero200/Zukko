@@ -89,7 +89,9 @@ Known gap: the macOS app is ad-hoc signed (no paid Apple Developer ID yet), so m
 ## 6. Resource budget (old PCs)
 
 * Idle: one Python process, Tk UI, ~80–120 MB RAM; with the Vosk model loaded ~350–450 MB.
-* No GPU, no local LLM by default, no camera, no background screen capture.
+* No GPU, no local LLM by default, no background screen capture.
+* Vision mode (camera, MediaPipe face + hands): nothing is imported until it is switched on; while on ~250–400 MB extra and one CPU core; off again frees the camera.
+* Local AI (Ollama) is a separate, optional program; Zukko only talks to it over localhost.
 * Dashboard updates only while visible (system stats every 4 s); orb animation 15–25 fps, can be turned off.
 
 ## 7. Feature matrix
@@ -102,6 +104,11 @@ Known gap: the macOS app is ad-hoc signed (no paid Apple Developer ID yet), so m
 | Natural voice (online) + offline voice | ✅ implemented |
 | Tool registry with risk levels, permissions, audit log, dry-run, STOP | ✅ implemented |
 | Multi-step plans with approval (needs an AI brain) | ✅ implemented |
+| Agent loop: think → one tool → observe → … → answer (≤8 steps, JSON protocol, works with small local models) | ✅ implemented |
+| Web search + page reading, save text to file, clipboard, open any app, clock reminders, safe math | ✅ implemented |
+| One-click local AI (Ollama: detect, start, pull a RAM-sized model) | ✅ implemented |
+| Vision mode: face mesh + hand gestures (listen, stop, yes/no, air mouse, click) | ✅ implemented |
+| Live captions under the orb, own-voice echo filter, recognition alternatives, auto-gain | ✅ implemented |
 | Long-term memory with view / delete / export | ✅ implemented |
 | Files: list folder, largest files, find/open, read & summarise txt/md/pdf/docx | ✅ implemented |
 | Screen analysis on request (needs an AI with vision) | ✅ implemented |
@@ -109,7 +116,7 @@ Known gap: the macOS app is ad-hoc signed (no paid Apple Developer ID yet), so m
 | ChatGPT / Claude / Gemini / Ollama / OpenAI-compatible connectors | ✅ implemented |
 | Self-update, one-click install, crash log, safe mode | ✅ implemented |
 | Semantic (vector) memory, RAG over many documents | 🟡 partial (keyword retrieval only) |
-| Camera / object detection | ⏳ planned (needs OpenCV, opt-in) |
+| Face *identification* (who is it) | ⛔ not planned (privacy) — only detection |
 | Smart home (Home Assistant), calendar, email | ⏳ planned (OAuth connectors) |
 | Fully offline natural Uzbek voice | ⏳ planned (no light model exists yet) |
 | Signed & notarized macOS build | ⏳ planned (needs Apple Developer ID) |

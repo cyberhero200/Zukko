@@ -66,6 +66,46 @@ NEURAL_VOICES = {
 }
 
 
+def split_sentences(text: str, first_max: int = 90, max_len: int = 220):
+    """Short first piece (starts speaking sooner), then whole sentences."""
+    import re
+    parts = [p.strip() for p in re.split(r"(?<=[.!?…:;])\s+|\n+", text or "") if p.strip()]
+    out = []
+    for p in parts:
+        limit = first_max if not out else max_len
+        while len(p) > limit:
+            cut = p.rfind(",", 0, limit)
+            cut = cut if cut > 20 else p.rfind(" ", 0, limit)
+            cut = cut if cut > 20 else limit
+            out.append(p[:cut + 1].strip())
+            p = p[cut + 1:].strip()
+            limit = max_len
+        if p:
+            if out and len(out) > 1 and len(out[-1]) + len(p) < max_len:
+                out[-1] += " " + p
+            else:
+                out.append(p)
+    return out
+
+
+def _cache_dir() -> str:
+    from . import config
+    d = os.path.join(str(config.DATA_DIR), "voice_cache")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def _trim_cache(d: str, keep: int = 300) -> None:
+    try:
+        files = [os.path.join(d, f) for f in os.listdir(d) if f.endswith(".mp3")]
+        if len(files) > keep:
+            files.sort(key=os.path.getmtime)
+            for f in files[:len(files) - keep]:
+                os.remove(f)
+    except OSError:
+        pass
+
+
 def _player():
     """A built-in way to play an mp3 on this computer (no extra packages)."""
     if sys.platform == "darwin":
@@ -94,7 +134,8 @@ class Speaker:
         self._proc = None
         self._stopped = False
         self._lock = threading.Lock()
-        self._neural_ok = True  # turned off after a failure for this session
+        self._neural_ok = True  # turned off after repeated failures for this session
+        self._fails = 0
 
     @property
     def available(self) -> bool:
@@ -121,31 +162,78 @@ class Speaker:
         self._speak_espeak(text)
 
     # --- natural voice -----------------------------------------------------------
+    # Fast start: the reply is cut into sentences; the first one is synthesised and starts
+    # playing while the rest is still being made. Phrases said before come from a disk cache
+    # (instant). If the voice service is slow (>3.5 s for the first sentence), espeak speaks
+    # instead so the user never waits.
     def _speak_neural(self, text: str) -> bool:
-        import asyncio
-        import tempfile
+        import queue
         lang = "en" if self.cfg.get("language") == "en" else "uz"
         voice = self.cfg.get("neural_voice") or NEURAL_VOICES[lang][self.cfg.get("voice_gender", "male")]
-        clean = prepare(text, english=(lang == "en"))
-        out = os.path.join(tempfile.gettempdir(), "zukko_say.mp3")
+        rate = self.cfg.get("neural_rate", "+0%")
+        chunks = split_sentences(prepare(text, english=(lang == "en")))
+        if not chunks:
+            return True
+        ready = queue.Queue()
+
+        def make_all():
+            for i, chunk in enumerate(chunks):
+                if self._stopped:
+                    break
+                ready.put(self._synth(chunk, voice, rate, i))
+            ready.put(None)
+
+        threading.Thread(target=make_all, daemon=True).start()
+        first = True
+        while True:
+            try:
+                path = ready.get(timeout=3.5 if first else 10)
+            except queue.Empty:
+                path = False
+            if self._stopped:
+                return True
+            if path is None:
+                return True
+            if not path:
+                self._fails += 1
+                if self._fails >= 2:
+                    self._neural_ok = False  # offline or blocked: espeak for the rest of the session
+                return not first  # half-spoken: stop; nothing spoken yet: espeak takes over
+            self._fails = 0
+            first = False
+            if not self._play(path):
+                return False
+
+    def _synth(self, chunk: str, voice: str, rate: str, i: int):
+        """mp3 path for one sentence (cached), or False."""
+        import asyncio
+        import hashlib
+        key = hashlib.sha1(("%s|%s|%s" % (voice, rate, chunk)).encode("utf-8")).hexdigest()
+        cache = _cache_dir()
+        cached = os.path.join(cache, key + ".mp3")
+        if os.path.isfile(cached) and os.path.getsize(cached) > 0:
+            return cached
+        tmp = cached + ".part%d" % i
 
         async def synth():
             import edge_tts
-            rate = self.cfg.get("neural_rate", "+0%")
-            await edge_tts.Communicate(clean, voice, rate=rate).save(out)
+            await edge_tts.Communicate(chunk, voice, rate=rate).save(tmp)
 
         try:
             loop = asyncio.new_event_loop()
             try:
-                loop.run_until_complete(asyncio.wait_for(synth(), timeout=8))
+                loop.run_until_complete(asyncio.wait_for(synth(), timeout=10))
             finally:
                 loop.close()
+            os.replace(tmp, cached)
+            _trim_cache(cache)
+            return cached
         except Exception:
-            self._neural_ok = False  # offline or blocked: use espeak for the rest of the session
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
             return False
-        if self._stopped:
-            return True
-        return self._play(out)
 
     def _play(self, path: str) -> bool:
         player = _player()

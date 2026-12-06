@@ -58,8 +58,10 @@ def download_model(progress=None, cfg=None) -> None:
 class Listener:
     """Background thread that turns microphone audio into text."""
 
-    def __init__(self, cfg: dict, on_text, on_partial=None, on_error=None, gate=None):
+    def __init__(self, cfg: dict, on_text, on_partial=None, on_error=None, gate=None, pick=None):
         self.cfg = cfg
+        self.pick = pick                # choose among recognition alternatives
+        self.flush_requested = False    # drop buffered audio (e.g. the tail of Zukko's own voice)
         self.on_text = on_text
         self.on_partial = on_partial or (lambda t: None)
         self.on_error = on_error or (lambda e: None)
@@ -76,6 +78,9 @@ class Listener:
     def stop(self) -> None:
         self._stop.set()
 
+    def flush(self) -> None:
+        self.flush_requested = True
+
     def _run(self) -> None:
         try:
             import sounddevice as sd
@@ -83,23 +88,40 @@ class Listener:
             vosk.SetLogLevel(-1)
             model = vosk.Model(str(config.model_dir(self.cfg)))
             rec = vosk.KaldiRecognizer(model, SAMPLE_RATE)
+            if self.pick:
+                try:
+                    rec.SetMaxAlternatives(4)   # several guesses; Zukko keeps the one that makes sense
+                except Exception:
+                    pass
         except Exception as e:  # missing libs, broken model...
             self.on_error("Speech recognition failed / Nutqni tanish ishga tushmadi: %s" % e)
             return
 
         audio = queue.Queue(maxsize=50)
 
+        agc = {"gain": 1.0}
+
         def callback(indata, frames, time, status):
+            data = bytes(indata)
             try:
                 import array as _array
-                samples = _array.array("h", bytes(indata))
+                samples = _array.array("h", data)
                 peak = max(max(samples), -min(samples)) if samples else 0
                 self.level = min(1.0, peak / 12000.0)
+                # Gentle auto-gain: quiet laptop mics / far speakers get lifted (max x4),
+                # so Vosk hears words instead of mush. Noise (peak < 600) is left alone.
+                if peak > 600:
+                    target = max(1.0, min(4.0, 9000.0 / peak))
+                    agc["gain"] += (target - agc["gain"]) * 0.2
+                g = agc["gain"]
+                if g > 1.05:
+                    samples = _array.array("h", (max(-32768, min(32767, int(v * g))) for v in samples))
+                    data = samples.tobytes()
             except Exception:
                 pass
             if not self.paused and self.gate():
                 try:
-                    audio.put_nowait(bytes(indata))
+                    audio.put_nowait(data)
                 except queue.Full:
                     pass
 
@@ -112,6 +134,9 @@ class Listener:
                         was_paused = True
                         self._stop.wait(0.1)
                         continue
+                    if self.flush_requested:
+                        self.flush_requested = False
+                        was_paused = True
                     if was_paused:  # forget what was heard while we were talking
                         rec.Reset()
                         while not audio.empty():
@@ -122,7 +147,7 @@ class Listener:
                     except queue.Empty:
                         continue
                     if rec.AcceptWaveform(data):
-                        text = json.loads(rec.Result()).get("text", "").strip()
+                        text = _best(json.loads(rec.Result()), self.pick)
                         self.on_partial("")
                         if text:
                             self.on_text(text)
@@ -130,6 +155,19 @@ class Listener:
                         self.on_partial(json.loads(rec.PartialResult()).get("partial", ""))
         except Exception as e:
             self.on_error("Microphone not found / Mikrofon topilmadi: %s" % e)
+
+
+def _best(result: dict, pick=None) -> str:
+    """Vosk result -> text. With alternatives, let `pick` choose the one that makes sense."""
+    alts = [a.get("text", "").strip() for a in result.get("alternatives", []) if a.get("text", "").strip()]
+    if not alts:
+        return result.get("text", "").strip()
+    if pick:
+        try:
+            return pick(alts) or alts[0]
+        except Exception:
+            return alts[0]
+    return alts[0]
 
 
 def remove_model(cfg=None) -> None:

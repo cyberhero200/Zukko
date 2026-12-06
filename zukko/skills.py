@@ -127,6 +127,17 @@ def find_files(query: str, roots=None, limit_seconds: float = 6.0, max_results: 
     return [f[2] for f in found[:max_results]]
 
 
+def _find_start_menu(name: str):
+    low = (name or "").lower()
+    for root in (os.path.join(os.environ.get("ProgramData", ""), r"Microsoft\Windows\Start Menu\Programs"),
+                 os.path.join(os.environ.get("APPDATA", ""), r"Microsoft\Windows\Start Menu\Programs")):
+        for d, _sub, files in os.walk(root):
+            for f in files:
+                if f.lower().startswith(low) and f.lower().endswith(".lnk"):
+                    return os.path.join(d, f)
+    return None
+
+
 def notify_os(title: str, body: str) -> None:
     """A system notification (macOS / Linux). Never raises."""
     body = (body or "")[:180]
@@ -154,6 +165,148 @@ class Skills:
         self.notify = notify or (lambda text: None)
         self.ai = None          # set by Brain (for summaries and screen analysis)
         self.last_files = []    # short-term memory: "open the second one"
+
+    # --- Agent tools: web research, files, clipboard, apps, reminders, math ----------------
+    def web_search(self, query: str) -> str:
+        from . import web
+        if not query:
+            return t("search_ask")
+        try:
+            results = web.search(query)
+        except Exception as e:
+            return t("web_fail", e=str(e)[:80])
+        if not results:
+            return t("web_none", q=query)
+        return "\n".join("%d. %s — %s (%s)" % (i + 1, r["title"], r["snippet"][:180], r["url"]) for i, r in enumerate(results))
+
+    def read_webpage(self, url: str) -> str:
+        from . import web
+        try:
+            return web.read(url)
+        except Exception as e:
+            return t("web_fail", e=str(e)[:80])
+
+    def save_text(self, filename: str, content: str) -> str:
+        """Write a text/markdown file into Documents/Zukko (never anywhere else, never overwrites)."""
+        base = Path(folder_path("documents") or config.DATA_DIR) / "Zukko"
+        base.mkdir(parents=True, exist_ok=True)
+        name = re.sub(r"[^\w\- .]", "", os.path.basename(filename or "zukko")).strip(" .") or "zukko"
+        if not os.path.splitext(name)[1]:
+            name += ".md"
+        if os.path.splitext(name)[1].lower() not in (".md", ".txt", ".csv", ".html", ".json"):
+            name += ".txt"
+        target = base / name
+        n = 2
+        while target.exists():
+            stem, ext = os.path.splitext(name)
+            target = base / ("%s (%d)%s" % (stem, n, ext))
+            n += 1
+        target.write_text(content or "", encoding="utf-8")
+        self.last_files = [str(target)]
+        return t("saved_file", path=str(target))
+
+    def copy_text(self, text: str) -> str:
+        data = (text or "").encode("utf-8")
+        try:
+            if OS == "Darwin":
+                subprocess.run(["pbcopy"], input=data, check=True)
+            elif OS == "Windows":
+                subprocess.run(["clip"], input=(text or "").encode("utf-16le"), check=True, creationflags=0x08000000)
+            elif shutil.which("xclip"):
+                subprocess.run(["xclip", "-selection", "clipboard"], input=data, check=True)
+            elif shutil.which("wl-copy"):
+                subprocess.run(["wl-copy"], input=data, check=True)
+            else:
+                return t("clip_fail")
+        except Exception:
+            return t("clip_fail")
+        return t("copied")
+
+    @staticmethod
+    def app_exists(name: str) -> bool:
+        """Cheap check that an app with this name is installed (no shell)."""
+        name = (name or "").strip()
+        if not name or any(c in name for c in ";&|`$<>/\\"):
+            return False
+        low = name.lower()
+        if OS == "Darwin":
+            for root in ("/Applications", "/System/Applications", os.path.expanduser("~/Applications")):
+                try:
+                    if any(f.lower() == low + ".app" for f in os.listdir(root)):
+                        return True
+                except OSError:
+                    pass
+            return False
+        if OS == "Windows":
+            if shutil.which(low):
+                return True
+            for root in (os.path.join(os.environ.get("ProgramData", ""), r"Microsoft\Windows\Start Menu\Programs"),
+                         os.path.join(os.environ.get("APPDATA", ""), r"Microsoft\Windows\Start Menu\Programs")):
+                for _dir, _sub, files in os.walk(root):
+                    if any(f.lower().startswith(low) and f.lower().endswith(".lnk") for f in files):
+                        return True
+            return False
+        return bool(shutil.which(low) or shutil.which(low.replace(" ", "-")))
+
+    def open_any_app(self, name: str) -> str:
+        name = (name or "").strip()
+        if not name or any(c in name for c in ";&|`$<>"):
+            return t("app_missing", app=name or "?")
+        ok = False
+        if OS == "Darwin":
+            ok = subprocess.call(["open", "-a", name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) == 0
+        elif OS == "Windows":
+            lnk = _find_start_menu(name)
+            if lnk:
+                try:
+                    os.startfile(lnk)  # type: ignore[attr-defined]
+                    ok = True
+                except OSError:
+                    ok = False
+            else:
+                ok = _run('start "" "%s"' % name, shell=True)
+        else:
+            exe = shutil.which(name.lower()) or shutil.which(name.lower().replace(" ", "-"))
+            ok = bool(exe) and _run([exe])
+        return t("opening", what=name) if ok else t("app_missing", app=name)
+
+    def remind_at(self, at: str, text: str) -> str:
+        m = re.match(r"^\s*(\d{1,2})[:.](\d{2})\s*$", at or "")
+        if not m:
+            return t("remind_bad")
+        now = _dt.datetime.now()
+        target = now.replace(hour=int(m.group(1)) % 24, minute=int(m.group(2)), second=0, microsecond=0)
+        if target <= now:
+            target += _dt.timedelta(days=1)
+        delay = (target - now).total_seconds()
+        msg = t("remind_now", text=text or t("timer_done"))
+        th = threading.Timer(delay, lambda: self.notify(msg))
+        th.daemon = True
+        th.start()
+        return t("remind_set", time=target.strftime("%H:%M"), text=text or "")
+
+    def calc_expr(self, expression: str) -> str:
+        import ast
+        import math as _m
+        allowed = {"sqrt": _m.sqrt, "sin": _m.sin, "cos": _m.cos, "tan": _m.tan, "log": _m.log, "log10": _m.log10,
+                   "pi": _m.pi, "e": _m.e, "abs": abs, "round": round}
+        ops = (ast.Expression, ast.BinOp, ast.UnaryOp, ast.Constant, ast.Add, ast.Sub, ast.Mult, ast.Div,
+               ast.Pow, ast.Mod, ast.FloorDiv, ast.USub, ast.UAdd, ast.Call, ast.Name, ast.Load)
+        expr = (expression or "").replace("^", "**").replace("×", "*").replace("÷", "/").replace(",", ".")
+        try:
+            tree = ast.parse(expr, mode="eval")
+            for node in ast.walk(tree):
+                if not isinstance(node, ops) or (isinstance(node, ast.Name) and node.id not in allowed):
+                    raise ValueError("not allowed")
+                if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Pow):
+                    if not isinstance(node.right, ast.Constant) or abs(node.right.value) > 100:
+                        raise ValueError("exponent too large")
+            value = eval(compile(tree, "<calc>", "eval"), {"__builtins__": {}}, allowed)
+        except Exception:
+            return t("calc_bad")
+        if isinstance(value, float):
+            value = int(value) if value.is_integer() else round(value, 6)
+        return t("calc", r=value)
 
     # --- System status ------------------------------------------------------------
     def system_status(self) -> str:

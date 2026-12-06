@@ -40,6 +40,9 @@ DEFAULTS = {
     "ui_mode": "orb",        # "orb" (floating glass orb) or "window" (classic chat window)
     "orb_position": "top",   # "top" (under the notch) or "bottom"
     "animations": True,
+    "air_mouse": True,         # Vision mode: index finger moves the cursor, pinch clicks
+    "captions": True,          # big outlined subtitles of what you say, under the orb
+    "caption_style": "auto",   # auto (follows dark/light mode) | dark | light
     "hud": platform.system() != "Linux",  # JARVIS-style HUD in the screen corners (needs transparency)      # turn off for very old PCs / reduced motion
     "auto_update": True,     # check GitHub for a new version on start (asks before installing)
     "skip_version": "",      # a version the user chose to skip

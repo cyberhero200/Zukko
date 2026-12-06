@@ -33,6 +33,7 @@ MARKER = "ZukkoOrbWindow"
 ORB = 62           # orb diameter
 CAP_W, CAP_H = 240, 58
 CARD_W = 360
+CAPTION_W = 460    # caption wrap width
 PAD = 14
 GAP = 18
 BARS = 11
@@ -50,6 +51,38 @@ def _hex(c):
 def _mix(a, b, k):
     ra, rb = _hex(a), _hex(b)
     return "#%02x%02x%02x" % tuple(int(ra[i] + (rb[i] - ra[i]) * k) for i in range(3))
+
+
+_APPEARANCE = {"at": 0.0, "dark": True}
+
+
+def system_dark() -> bool:
+    """Is the OS in dark mode? (checked at most every 30 s; cheap, no screen capture)."""
+    now = time.time()
+    if now - _APPEARANCE["at"] < 30:
+        return _APPEARANCE["dark"]
+    dark = True
+    try:
+        if OS == "Darwin":
+            import subprocess
+            out = subprocess.run(["defaults", "read", "-g", "AppleInterfaceStyle"], capture_output=True,
+                                 text=True, timeout=1).stdout
+            dark = "dark" in out.lower()
+        elif OS == "Windows":
+            import winreg
+            key = winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                                 r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize")
+            dark = winreg.QueryValueEx(key, "AppsUseLightTheme")[0] == 0
+    except Exception:
+        pass
+    _APPEARANCE.update(at=now, dark=dark)
+    return dark
+
+
+def caption_colors(style: str = "auto"):
+    """(fill, stroke): white text with a black outline on dark, black with white on light."""
+    dark = system_dark() if style == "auto" else style == "dark"
+    return ("#FFFFFF", "#000000") if dark else ("#000000", "#FFFFFF")
 
 
 class Orb:
@@ -83,6 +116,7 @@ class Orb:
         self.font = F("body")
         self.font_small = F("small")
         self.font_bold = F("body", "bold")
+        self.font_caption = tkfont.Font(root=self.win, font=F("title", "bold"))
 
         self.native = None  # macOS frosted glass
         if OS == "Darwin" and self.transparent and self.cfg.get("native_glass", False) and not self.cfg.get("_safe_mode"):
@@ -99,6 +133,8 @@ class Orb:
         self.card = None
         self.card_until = 0
         self.partial = ""
+        self.caption = ""          # what the user said, shown big under the orb
+        self.caption_until = 0.0
         self.hover = False
         self.entry_box = None
         self._drag = None
@@ -123,6 +159,7 @@ class Orb:
         if not text:
             return
         if who == "user":
+            self._set_caption(text, 4.5)
             self.card = {"user": text, "bot": ""}
         else:
             self.card = self.card or {"user": "", "bot": ""}
@@ -133,8 +170,43 @@ class Orb:
     def on_partial(self, text: str):
         if text != self.partial:
             self.partial = text
-            if self.state == "listening":
-                self._layout(force=True)
+            if text and self.state == "listening":
+                self._set_caption(text, 2.5)
+
+    def _set_caption(self, text: str, seconds: float):
+        if not self.cfg.get("captions", True):
+            return
+        self.caption = " ".join(text.split())
+        self.caption_until = time.time() + seconds
+        self._layout(force=True)
+
+    def _caption_lines(self):
+        """Wrap the caption to at most 2 lines of ~CAPTION_W px; keep the newest words."""
+        words, lines, line = self.caption.split(), [], ""
+        for w in words:
+            test = (line + " " + w).strip()
+            if self.font_caption.measure(test) > CAPTION_W and line:
+                lines.append(line)
+                line = w
+            else:
+                line = test
+        if line:
+            lines.append(line)
+        lines = lines[-2:]
+        if len(lines) == 2 and len(words) > len((lines[0] + " " + lines[1]).split()):
+            lines[0] = "… " + lines[0]
+        return lines
+
+    def _draw_caption(self, cx, y, lines):
+        """Bold text with a solid outline so it reads on any wallpaper."""
+        fill, stroke = caption_colors(self.cfg.get("caption_style", "auto"))
+        cv = self.canvas
+        lh = self.font_caption.metrics("linespace")
+        for i, line in enumerate(lines):
+            ly = y + i * lh + lh / 2
+            for dx, dy in ((-2, 0), (2, 0), (0, -2), (0, 2), (-1.5, -1.5), (1.5, -1.5), (-1.5, 1.5), (1.5, 1.5)):
+                cv.create_text(cx + dx, ly + dy, text=line, fill=stroke, font=self.font_caption, tags="caption")
+            cv.create_text(cx, ly, text=line, fill=fill, font=self.font_caption, tags="caption")
 
     def show(self):
         self.win.deiconify()
@@ -185,9 +257,12 @@ class Orb:
         wide = state in ("listening", "speaking")
         head_w = CAP_W if wide else ORB
         head_h = CAP_H if wide else ORB
-        partial_h = 26 if state == "listening" and self.partial else 0
+        lines = self._caption_lines() if self.caption and time.time() < self.caption_until else []
+        lh = self.font_caption.metrics("linespace")
+        partial_h = (len(lines) * lh + 12) if lines else 0
+        cap_w = max([self.font_caption.measure(l) for l in lines] or [0]) + 8
         card_h = self._card_height() if card_open else 0
-        W = max(head_w, CARD_W if card_open else 0) + PAD * 2
+        W = max(head_w, CARD_W if card_open else 0, cap_w) + PAD * 2
         H = head_h + PAD * 2 + partial_h + (card_h + GAP if card_open else 0)
         top = self._position() == "top"
         sw, sh = self.win.winfo_screenwidth(), self.win.winfo_screenheight()
@@ -201,9 +276,9 @@ class Orb:
         self.head = (cx, head_cy, head_w, head_h)
         shapes = [(cx - head_w // 2, head_cy - head_h // 2, head_w, head_h, head_h // 2)]
         self._draw_head(cx, head_cy, head_w, head_h, wide)
-        if partial_h:
-            py = head_cy + head_h // 2 + 14 if top else head_cy - head_h // 2 - 14
-            cv.create_text(cx, py, text="“%s”" % self.partial[-46:], fill=C["text"], font=self.font_small)
+        if lines:
+            py = head_cy + head_h // 2 + 8 if top else head_cy - head_h // 2 - partial_h + 4
+            self._draw_caption(cx, py, lines)
         if card_open:
             card_y = PAD + head_h + partial_h + GAP if top else PAD
             self._draw_card(cx, card_y, card_h, typed)
@@ -332,6 +407,9 @@ class Orb:
         m.add_command(label=t("orb_open"), command=self.app.show_window)
         m.add_command(label=t("orb_type"), command=self.open_card)
         m.add_command(label=t("orb_settings"), command=self.app.open_settings)
+        if hasattr(self.app, "toggle_vision"):
+            on = getattr(self.app, "vision", None) is not None
+            m.add_command(label=("✓ " if on else "") + t("orb_vision"), command=lambda: self.app.toggle_vision(not on))
         m.add_separator()
         pos = self._position()
         m.add_command(label=("✓ " if pos == "top" else "   ") + t("orb_top"), command=lambda: self._set_pos("top"))
@@ -367,6 +445,9 @@ class Orb:
         now = time.time()
         if self.card and now > self.card_until and not self.hover and not (self.entry_box and self.entry_box.get()):
             self.card = None
+            self._layout(force=True)
+        if self.caption and now > self.caption_until:
+            self.caption = ""
             self._layout(force=True)
         self._layout()
         cv = self.canvas

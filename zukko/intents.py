@@ -195,6 +195,10 @@ def _parse_uz(t: str):
     mem = _parse_memory(t)
     if mem:
         return mem
+    if _has(r"\b(korish|kamera|vision|jarvis|yuz va qol|imo ishora)\w* (rejim|mode)\w*|\b(vision|kamera) (mode|rejimi)", t) \
+            or _has(r"\b(kamerani|kamera) (yoq|och|ishga tushir)\w*", t):
+        off = _has(r"\b(ochir|yop|toxtat|off|disable|turn off)\w*", t)
+        return Intent("vision", {"on": not off})
     if _has(r"\b(sozlamalar|sozlamalarni|nastroyk|settings|parametr)\w*", t) and _has(r"\b(och|ochib|open|kor)\w*", t) and not _has(r"\bkompyuter|tizim", t):
         return Intent("open_settings")
     if _has(r"\b(musiqa|qoshiq|muzika)\w* (qoy|qoyib|eshittir|yoq)\w*", t) and not _has(r"\byoutube|yutub", t):
@@ -575,10 +579,40 @@ def _phrase_guess(t: str):
     return _PHRASES[match[0]] if match else None
 
 
+_MATH = re.compile(r"^[\d\s.,+\-*/^()%]+$|^.*\b(sqrt|sin|cos|tan|log)\s*\(")
+
+
+def _parse_raw(raw: str):
+    """Things that need the punctuation normalize() drops: clock times, math, research."""
+    low = raw.strip().lower().replace("ʻ", "'").replace("’", "'").replace("‘", "'").replace("ʼ", "'")
+    # "soat 17:30 da ... eslat", "17.30 da suv ichishni eslat", "remind me at 9:15 to call mom"
+    m = re.search(r"(\d{1,2})[:.](\d{2})", low)
+    if m and re.search(r"eslat|remind|ogohlantir|напомни", low):
+        text = low[:m.start()] + " " + low[m.end():]
+        text = re.sub(r"\b(soat|da|ga|at|remind me|remind|to|menga|eslatib qo'?y|eslat\w*|iltimos|please|напомни)\b", " ", text)
+        return Intent("remind_at", {"at": "%s:%s" % (m.group(1), m.group(2)), "text": " ".join(text.split())})
+    # "hisobla (12.5*4)^2/3", "calculate sqrt(81)+2", "(3+4)*5"
+    expr = re.sub(r"^(hisobla\w*|calculate|compute|solve|nechchi|qancha)\s*:?\s*", "", low)
+    expr = re.sub(r"\s*(ni hisobla\w*|=\s*\??|nechchi|qancha)\s*$", "", expr)
+    if any(op in expr for op in "*/^(") and _MATH.match(expr) and re.search(r"\d", expr):
+        return Intent("calc_expr", {"expression": expr})
+    # "internetdan qidir: ...", "internetdan ... haqida ma'lumot top", "research ..."
+    m = re.match(r"^(internetdan|internetda|webdan|research|look up|google qil)\s+(.+)$", low)
+    if m:
+        q = re.sub(r"\b(qidir\w*|top\w*|haqida|ma'lumot\w*|malumot\w*|izla\w*)\b", " ", m.group(2))
+        q = " ".join(q.split())
+        if q:
+            return Intent("web_search", {"query": q})
+    return None
+
+
 def parse(raw: str) -> Intent:
     t = normalize(raw)
     if not t:
         return Intent("empty")
+    special = _parse_raw(raw)
+    if special:
+        return special
     first = _parse_uz(t) or _parse_en(t)
     if first and first.name == "delegate":
         clean = re.sub(r"(?i)^\s*(ask|tell|have)?\s*[\w ]*?(chat ?gpt|claude|gemini|ollama|klod|jemini)[\w'ʻ’`]*\s*"

@@ -78,7 +78,7 @@ class Dashboard(tk.Frame):
         perm.pack(fill="x", pady=(0, 8))
         self.toggles = {}
         perms = self.cfg.setdefault("permissions", {})
-        for key in ("files", "screen", "system", "dry_run"):
+        for key in ("files", "screen", "system", "internet", "dry_run"):
             r = tk.Frame(perm.inner, bg=C["panel"])
             r.pack(fill="x", pady=2)
             tk.Label(r, text=t("os_perm_" + key), font=F("small"), fg=C["text"], bg=C["panel"]).pack(side="left")

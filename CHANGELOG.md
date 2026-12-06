@@ -1,5 +1,17 @@
 # O'zgarishlar · Changelog
 
+## 1.0.0 — 2026-12-06 · Aqlli agent
+
+- 🧠 **Vazifani qadam-baqadam bajaradi (local AI kabi):** o'ylaydi → bitta asbob tanlaydi → natijani o'qiydi → keyingi qadam → yakuniy javob (≤8 qadam). Har qanday AI bilan ishlaydi: kompyuterdagi Ollama, ChatGPT, Claude, Gemini. Xavfli qadamlar "Ha" so'raydi, STOP to'xtatadi, har qadam audit jurnaliga yoziladi. Model ishlamasa — oddiy rejimga qaytadi
+- 🌐 **Internetdan izlash:** "Internetdan Toshkent aholisi haqida ma'lumot top" — qidiradi, 1-2 sahifani o'qiydi, manbalari bilan javob beradi. Panelda "Internetdan qidirish" ruxsati
+- 🧰 **Yangi asboblar:** matnni faylga saqlash (Documents/Zukko, hech qachon ustidan yozmaydi), nusxa olish, istalgan o'rnatilgan dasturni ochish ("Spotify'ni och"), "Soat 17:30 da suv ichishni eslat", murakkab hisob ("hisobla (12.5*4)^2/3", sqrt, sin, log)
+- 💻 **Bir bosishda kompyuterdagi AI:** Sozlamalar → AI → "Bir bosishda o'rnatish": Ollama'ni topadi, ishga tushiradi, RAM'ga mos kichik modelni yuklaydi (1–2 GB). Zukko'ning o'zi yengilligicha qoladi — model alohida, ixtiyoriy
+- 🔇 **O'z gapini buyruq deb o'ylamaydi:** gapirib bo'lgandan keyin ham mikrofonda qolgan "dumi" tashlanadi, o'z gaplari noaniq (buzilgan) eshitilsa ham taniladi
+- 👂 **Yaxshiroq eshitadi:** Vosk bir nechta variant beradi — Zukko ma'noli (bajarsa bo'ladigan) variantni tanlaydi; past ovozli mikrofonlar uchun avtomatik kuchaytirish
+- 🖐 **Ko'rish rejimi (Zukko Vision):** "Ko'rish rejimini yoq" yoki orb menyusi → kamera oynasi JARVIS uslubida: yuz to'ri (478 nuqta) va qo'l skeleti. Ishoralar: ✌ ikki barmoq — tinglaydi, ✋ kaft — to'xtatadi, bosh barmoq yuqoriga/pastga — ha/yo'q, ☝ ko'rsatkich barmoq — sichqoncha, chimdish — bosish; qaytib kelsangiz salomlashadi. Hammasi kompyuterda (MediaPipe), hech narsa yozilmaydi/yuborilmaydi, yoqilmaguncha xotira sarflamaydi. Yuzni *aniqlaydi*, kimligingizni *tanimaydi*. Windows 7 versiyasida yo'q
+- ⚡ **Javob tezroq eshitiladi:** ovoz endi gap-gap qilib tayyorlanadi — birinchi gap tayyor bo'lishi bilan o'qiy boshlaydi (avval butun javob tayyor bo'lishini kutardi). Ilgari aytilgan gaplar keshdan darhol o'qiladi; tabiiy ovoz 3.5 soniyada kelmasa, oflayn ovoz darhol gapiradi
+- 💬 **Subtitrlar:** aytganingiz Zukko logosi tagida katta, qalin, konturli harflarda ko'rinadi — qorong'i rejimda oq matn qora chiziq bilan, yorug' rejimda qora matn oq chiziq bilan (Sozlamalar → Umumiy'da o'zgartiriladi)
+
 ## 0.9.2 — 2026-12-05
 
 - 🔤 **Shriftlar qayta qilindi:** avval hamma joyda Windows shrifti (Segoe UI) yozilgan edi — Mac'da u yo'q, shuning uchun tasodifiy xunuk shrift chiqardi. Endi har tizimning o'z shrifti: Mac'da **SF Pro** (Apple'ning tizim shrifti) va SF Mono, Windows'da Segoe UI va Consolas, Linux'da Inter/Noto Sans

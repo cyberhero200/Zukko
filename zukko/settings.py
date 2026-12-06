@@ -40,7 +40,7 @@ class Settings:
         w = self.win = tk.Toplevel(app.root)
         w.title(t("set_title"))
         w.configure(bg=C["bg"])
-        w.geometry("580x680")
+        w.geometry("600x780")
         w.minsize(480, 520)
         from .gui import _float_window
         _float_window(w, app.root)
@@ -135,6 +135,9 @@ class Settings:
         self._choice(t("set_look"), ("ui_mode",), [("orb", t("set_look_orb")), ("window", t("set_look_window"))])
         self._choice(t("set_orb_pos"), ("orb_position",), [("top", t("set_top")), ("bottom", t("set_bottom"))])
         self._toggle(t("set_hud"), "hud")
+        self._toggle(t("set_captions"), "captions")
+        self._choice(t("set_caption_style"), ("caption_style",),
+                     [("auto", t("set_cap_auto")), ("dark", t("set_cap_dark")), ("light", t("set_cap_light"))])
         self._toggle(t("set_anim"), "animations")
         self._toggle(t("set_updates"), "auto_update")
         self._label(t("set_city"))
@@ -213,7 +216,8 @@ class Settings:
     def _tab_ai(self):
         names = [("none", t("set_none"))] + [(k, PROVIDERS[k][0] if k != "custom" else t("set_other")) for k in PROVIDERS]
         self._choice(t("set_brain"), ("ai", "brain"), names, hint=t("set_ai_hint"))
-        canvas = tk.Canvas(self.body, bg=C["bg"], highlightthickness=0, height=330)
+        self._local_ai_card()
+        canvas = tk.Canvas(self.body, bg=C["bg"], highlightthickness=0, height=250)
         frame = tk.Frame(canvas, bg=C["bg"])
         sb = tk.Scrollbar(self.body, command=canvas.yview)
         canvas.configure(yscrollcommand=sb.set)
@@ -245,6 +249,55 @@ class Settings:
                 if secret:
                     FlatButton(grid, t("set_show"), lambda en=e.entry: en.configure(show="" if en.cget("show") else "•"),
                                kind="ghost", font=F("small"), padx=6, pady=0).grid(row=i, column=2)
+
+    def _local_ai_card(self):
+        """One click: find Ollama, start it, download a small model, switch Zukko to it."""
+        box = tk.Frame(self.body, bg=C["panel"], padx=12, pady=10)
+        box.pack(fill="x", pady=(12, 0))
+        tk.Label(box, text=t("ollama_title"), font=F("body", "bold"), fg=C["text"], bg=C["panel"]).pack(anchor="w")
+        tk.Label(box, text=t("ollama_desc"), font=self.small, fg=C["muted"], bg=C["panel"], wraplength=480,
+                 justify="left").pack(anchor="w", pady=(2, 8))
+        row = tk.Frame(box, bg=C["panel"])
+        row.pack(fill="x")
+        status = tk.Label(row, text="", font=self.small, fg=C["accent"], bg=C["panel"], wraplength=300, justify="left")
+        btn = FlatButton(row, t("ollama_setup"), lambda: self._setup_local_ai(status), kind="primary",
+                         font=F("small", "bold"), padx=12, pady=5)
+        btn.pack(side="left")
+        status.pack(side="left", padx=10)
+        if self.draft.get("ai", {}).get("brain") == "ollama":
+            status.configure(text="✓ " + str(self._get(("ai", "providers", "ollama", "model")) or "Ollama"))
+
+    def _setup_local_ai(self, status):
+        from . import local_ai
+
+        def say(key, **kw):
+            try:
+                self.win.after(0, lambda: status.winfo_exists() and status.configure(text=t(key, **kw)))
+            except (tk.TclError, RuntimeError):
+                pass
+
+        def work():
+            try:
+                model = local_ai.setup(say)
+            except LookupError:
+                webbrowser.open(local_ai.DOWNLOAD)
+                say("ollama_missing")
+                return
+            except Exception as e:
+                say("ollama_failed", e=str(e)[:80])
+                return
+
+            def done():
+                self._put(("ai", "brain"), "ollama")
+                self._put(("ai", "providers", "ollama", "model"), model)
+                self._put(("ai", "providers", "ollama", "url"), local_ai.URL)
+                self.render()  # the card now shows "✓ <model>"; Save keeps it
+            try:
+                self.win.after(0, done)
+            except (tk.TclError, RuntimeError):
+                pass
+
+        threading.Thread(target=work, daemon=True).start()
 
     # --- save ---------------------------------------------------------------------------
     def save(self):

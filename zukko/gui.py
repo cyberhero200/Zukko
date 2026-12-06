@@ -166,6 +166,13 @@ class App:
                         self.show_window()
                 elif kind == "check_update":
                     self.check_updates(manual=True)
+                elif kind == "vision":
+                    self.toggle_vision(text == "on")
+                elif kind == "vision_ready":
+                    if text:
+                        self.toggle_vision(True)
+                    else:
+                        self.assistant._notify_async(t("vis_unavailable"))
                 elif kind == "update_found":
                     self._show_update(self._pending_update)
                 elif kind == "exit":
@@ -182,6 +189,7 @@ class App:
         if self.cfg.get("ui_mode", "orb") == "orb":
             self.start_orb()
         self.hud = None
+        self.vision = None
         if self.cfg.get("hud", True):
             self.start_hud()
         if not self.assistant.speaker.available:
@@ -254,6 +262,34 @@ class App:
         if getattr(self, "hud", None):
             self.hud.destroy()
             self.hud = None
+
+    def toggle_vision(self, on=None):
+        """Zukko Vision: camera mode with face + hand gestures (loaded only when switched on)."""
+        from . import vision
+        if on is None:
+            on = self.vision is None
+        if not on:
+            if self.vision:
+                self.vision.close()
+            return
+        if self.vision:
+            self.vision.win.lift()
+            return
+        if not vision.deps_ok():
+            self.assistant._notify_async(t("vis_unavailable"))
+            return
+
+        def prepare():
+            try:
+                ok = vision.ensure_models(lambda name: self.events.put(("status", t("vis_loading"))))
+            except Exception:
+                ok = False
+            self.events.put(("vision_ready", "1" if ok else ""))
+        if vision.model_path("hand_landmarker.task") and vision.model_path("face_landmarker.task"):
+            self.vision = vision.VisionWindow(self)
+            self.assistant._notify_async(t("vis_on"))
+        else:
+            threading.Thread(target=prepare, daemon=True).start()
 
     def emergency_stop(self):
         self.assistant.stop_all()
@@ -471,6 +507,8 @@ class App:
     def close(self):
         if getattr(self, "hotkeys", None):
             self.hotkeys.stop()
+        if getattr(self, "vision", None):
+            self.vision.close()
         self.stop_hud()
         if self.orb:
             try:

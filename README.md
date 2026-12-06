@@ -135,9 +135,17 @@ Modelni boshqa kompyuterda <a href="https://alphacephei.com/vosk/models/vosk-mod
 | *Yuklamalardagi eng katta 3 ta fayl* · *Ikkinchisini och* | Fayllarni topadi (hech narsani o'zgartirmaydi) |
 | *Referat faylini o'qib ber* | Hujjatni o'qib, qisqacha mazmunini aytadi |
 | *Tizim holati* · *Ekranda nima bor?* | Kompyuter holati · ekranni AI bilan tushuntiradi (faqat so'raganda) |
+| *Internetdan Toshkent aholisi haqida ma'lumot top* | Qidiradi, sahifalarni o'qiydi, manbasi bilan javob beradi |
+| *Soat 17:30 da suv ichishni eslat* | Aytilgan vaqtda eslatadi |
+| *Hisobla (12.5*4)^2/3* · *sqrt(81)+2* | Murakkab hisob |
+| *Spotify'ni och* · *Word'ni och* | Istalgan o'rnatilgan dasturni ochadi |
+| *Ingliz tilini o'rganish uchun 7 kunlik reja tuz va saqla* | AI agent: rejani yozadi va Documents/Zukko'ga saqlaydi |
+| *Ko'rish rejimini yoq* | Kamera: yuz va qo'l ishoralari bilan boshqarish (✌ tinglash, ✋ to'xtatish, ☝ sichqoncha) |
 | *To'xta* | Gapni va bajarilayotgan ishni darhol to'xtatadi |
 | *Sozlamalarni och* | Sozlamalar oynasi |
 | *Uxla* · *Xayr* | Tinglashni to'xtatadi · dasturni yopadi |
+
+🧠 **Aqlli agent (ixtiyoriy):** AI ulansa (Sozlamalar → AI → *Bir bosishda o'rnatish* — kompyuterdagi bepul Ollama, yoki ChatGPT/Claude/Gemini kaliti), Zukko tanimagan vazifani qadam-baqadam o'zi bajaradi: qidiradi, o'qiydi, hisoblaydi, faylga yozadi. Xavfli qadamdan oldin so'raydi.
 
 ⌨️ **● Gapiring** tugmasi yoki `Ctrl + Space` — "Zukko" demasdan buyruq berish. Yozib ham buyruq berish mumkin.
 
