@@ -127,6 +127,8 @@ _ALIASES = [
     (r"\b(zablokiruy|blokirovka)\b", "qulfla"),
     (r"\b(anekdot rasskazhi|kulgili narsa ayt|hazillash|kuldir meni)\b", "latifa ayt"),
     (r"\b(sen nimasan|kim bolasan)\b", "sen kimsan"),
+    (r"\b(pesnyu|pesnya|pesni|treck)\b", "qoshiq"),
+    (r"\b(skachay|skachat|zagruzi)\b", "yuklab ol"),
     (r"\bnechchi boldi\b", "soat necha"),
 ]
 
@@ -206,6 +208,11 @@ def clean_query(q: str) -> str:
 
 def _parse_more(t: str):
     """Everyday commands added in 1.1 (Uzbek + English in one place)."""
+    if _has(r"\b(yuklab ol|yuklab ber|yukla|skachat|skachay|download)\w*", t) and \
+            _has(r"\b(qoshiq|musiqa|muzika|klip|video|youtube|yutub|mp3|pesn|song|music|track|film|kino)\w*", t):
+        q = _remove([r"\b(yuklab ol|yuklab ber|yukla|skachat|skachay|download)\w*", r"\b(youtube|yutub)\w*",
+                     r"\b(kirib|kir|ga|dan|da|va|keyin|iltimos|menga|mp3)\b"], t)
+        return Intent("download_media", {"query": clean_query(q)})
     # money
     m = re.search(_CUR, t)
     if m and _has(r"\b(kurs|necha|qancha|som|rate|how much|convert|to sum|in sum)\w*", t):
@@ -453,8 +460,11 @@ def _parse_uz(t: str):
 
     # --- YouTube play -----------------------------------------------------
     if _has(r"\b(youtube|yutub|yutyub)\w*", t) and _has(r"\b(qoy|qoyib|top|qidir|ijro|eshittir|korsat|izla)\w*", t):
-        q = _remove([r"\b(youtube|yutub|yutyub)\w*", r"\b(qoy|qoyib|qoyib ber|top|topib|qidir|ijro et|ijro|eshittir|korsat|izla|ber|ochib)\w*"], t)
-        return Intent("youtube", {"query": q})
+        play = _has(r"\b(qoy|qoyib|ijro|eshittir)\w*", t) and not _has(r"\b(qidir|izla|top)\w*", t)
+        q = _remove([r"\b(youtube|yutub|yutyub)\w*", r"\b(qoy|qoyib|qoyib ber|top|topib|qidir|ijro et|ijro|eshittir|korsat|izla|ber|ochib)\w*",
+                     r"\b(kirib|kir|ga|dan|da|va|keyin|iltimos|menga)\b"], t)
+        q = clean_query(q)
+        return Intent("youtube", {"query": q, "play": play} if play else {"query": q})
 
     # --- Open site / app ----------------------------------------------------
     if _has(_OPEN, t):

@@ -58,10 +58,12 @@ def download_model(progress=None, cfg=None) -> None:
 class Listener:
     """Background thread that turns microphone audio into text."""
 
-    def __init__(self, cfg: dict, on_text, on_partial=None, on_error=None, gate=None, pick=None, on_wake=None, choose=None):
+    def __init__(self, cfg: dict, on_text, on_partial=None, on_error=None, gate=None, pick=None, on_wake=None, choose=None,
+                 on_rejected=None):
         self.cfg = cfg
         self.on_wake = on_wake          # called the instant the wake word is heard (keyword spotter)
         self.choose = choose            # bilingual: choose(main_text, other_text, other_confidence)
+        self.on_rejected = on_rejected  # a phrase in someone else's voice was ignored
         self.last_audio = b""           # raw 16 kHz audio of the last phrase (for optional cloud refine)
         self.pick = pick                # choose among recognition alternatives
         self.flush_requested = False    # drop buffered audio (e.g. the tail of Zukko's own voice)
@@ -92,6 +94,19 @@ class Listener:
 
     def _is_wake(self, text: str) -> bool:
         return any(w in self._wake_words() for w in (text or "").split())
+
+    def _owner_check(self, vosk, rec) -> bool:
+        """Attach the speaker-fingerprint model when "only my voice" is on and enrolled."""
+        if not (self.cfg.get("owner_only") and self.cfg.get("owner_voice")):
+            return False
+        from . import speaker_id
+        if not speaker_id.ready():
+            return False
+        try:
+            rec.SetSpkModel(vosk.SpkModel(str(speaker_id.spk_dir())))
+            return True
+        except Exception:
+            return False
 
     def _make_other(self, vosk):
         """Second-language recognizer (English for Uzbek users, Uzbek for English users), if downloaded."""
@@ -126,7 +141,10 @@ class Listener:
             rec = vosk.KaldiRecognizer(model, SAMPLE_RATE)
             kws = self._make_spotter(vosk, model)
             other = self._make_other(vosk)
-            if self.pick:
+            owner = self._owner_check(vosk, rec)
+            # Vosk only reports the voice print in single-best results, so alternatives are used
+            # only when "only my voice" is off.
+            if self.pick and not owner:
                 try:
                     rec.SetMaxAlternatives(4)   # several guesses; Zukko keeps the one that makes sense
                 except Exception:
@@ -229,7 +247,20 @@ class Listener:
                     if other is not None:
                         other.AcceptWaveform(data)
                     if rec.AcceptWaveform(data):
-                        text = _best(json.loads(rec.Result()), self.pick)
+                        result = json.loads(rec.Result())
+                        text = _best(result, self.pick)
+                        if owner and text:   # only the owner's voice
+                            from .speaker_id import matches
+                            ok, sim = matches(self.cfg.get("owner_voice"), result.get("spk"),
+                                              result.get("spk_frames", 0), self.cfg.get("owner_level", "normal"))
+                            if not ok:
+                                if other is not None:
+                                    other.Reset()
+                                utter = []
+                                self.on_partial("")
+                                if self.on_rejected:
+                                    self.on_rejected(text, sim)
+                                continue
                         if other is not None:     # bilingual: did the user just speak the other language?
                             res = json.loads(other.FinalResult())
                             words = res.get("result") or []

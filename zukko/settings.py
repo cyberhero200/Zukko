@@ -248,6 +248,7 @@ class Settings:
         if self.draft.get("stt_cloud") is None:
             self.draft["stt_cloud"] = False
         self._toggle(t("set_stt_cloud"), "stt_cloud", hint=t("set_stt_cloud_hint"))
+        self._owner_card()
         self._group(t("set_g_speak"))
         self._toggle(t("set_speak"), "speak")
         self._choice(t("set_engine"), ("voice_engine",), [("auto", t("set_engine_auto")), ("own", t("set_engine_own")),
@@ -263,6 +264,80 @@ class Settings:
         FlatButton(self.body, t("set_test_voice"), self._test_voice, kind="secondary",
                    font=F("small", "bold")).pack(anchor="w", pady=(14, 4))
         self._own_voice_card()
+
+    def _owner_card(self):
+        """Only the owner's voice: enroll 5 short phrases, then others/TV/noise are ignored."""
+        from .i18n import lang
+        card = self._group(t("set_g_owner"))
+        if self.draft.get("owner_only") is None:
+            self.draft["owner_only"] = False
+        self._toggle(t("set_owner_only"), "owner_only", hint=t("set_owner_hint"))
+        self._choice(t("set_owner_level"), ("owner_level",),
+                     [("soft", t("set_owner_soft")), ("normal", t("set_owner_normal")), ("strict", t("set_owner_strict"))])
+        phrase = tk.Label(card, text="", font=F("body", "bold"), fg=C["text"], bg=C["bot"], padx=12, pady=10,
+                          wraplength=500, justify="left", anchor="w")
+        row = tk.Frame(card, bg=C["panel"])
+        row.pack(fill="x", pady=(10, 2))
+        status = tk.Label(row, text=("✓ " + t("owner_enrolled")) if self.draft.get("owner_voice") else "",
+                          font=self.small, fg=C["accent"], bg=C["panel"], wraplength=320, justify="left")
+        FlatButton(row, t("owner_enroll"), lambda: self._enroll_owner(status, phrase), kind="primary",
+                   font=F("small", "bold"), padx=12, pady=6).pack(side="left")
+        status.pack(side="left", padx=10)
+
+    def _enroll_owner(self, status, phrase_label):
+        from . import speaker_id
+        from .i18n import lang
+        phrases = speaker_id.PHRASES_UZ if lang() == "uz" else speaker_id.PHRASES_EN
+
+        def ui(fn):
+            try:
+                self.win.after(0, fn)
+            except (tk.TclError, RuntimeError):
+                pass
+
+        def say(text, color=None):
+            ui(lambda: status.winfo_exists() and status.configure(text=text, fg=color or C["accent"]))
+
+        def show_phrase(text):
+            def apply():
+                if phrase_label.winfo_exists():
+                    phrase_label.configure(text=text)
+                    if text:
+                        phrase_label.pack(fill="x", pady=(8, 0), before=status.master)
+                    else:
+                        phrase_label.pack_forget()
+            ui(apply)
+
+        def work():
+            listener = getattr(self.app.assistant, "listener", None)
+            try:
+                if not speaker_id.ready():
+                    speaker_id.download(lambda p: say(t("owner_dl", p=p)))
+                if listener:
+                    listener.paused = True
+                vectors = []
+                for i, text in enumerate(phrases):
+                    show_phrase("%d/%d   “%s”" % (i + 1, len(phrases), text))
+                    pcm = speaker_id.record_pcm(4.0, lambda left: say(t("owner_rec", s=int(left) + 1)))
+                    vectors.append(speaker_id.vector(pcm, self.draft))
+                voice = speaker_id.average(vectors)
+                if not voice:
+                    raise RuntimeError(t("owner_no_voice"))
+            except Exception as e:
+                show_phrase("")
+                say(t("own_failed", e=str(e)[:100]), C["gold"])
+                return
+            finally:
+                if listener:
+                    listener.paused = False
+            show_phrase("")
+
+            def done():
+                self._put(("owner_voice",), voice)
+                self._put(("owner_only",), True)
+                self.render()
+            ui(done)
+        threading.Thread(target=work, daemon=True).start()
 
     def _own_voice_card(self):
         """Speak in the user's own voice (ElevenLabs cloning), set up from here."""

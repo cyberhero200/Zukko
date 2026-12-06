@@ -1,5 +1,14 @@
 # O'zgarishlar · Changelog
 
+## 1.4.0 — 2026-12-06 · Istalgan dastur, bir nechta buyruq, faqat egasining ovozi
+
+- 📱 **Istalgan o'rnatilgan dasturni ochadi:** "Spotifyni och", "vatsapni och", "xromni och", "vordni ishga tushir", "otkroy zoom" — kompyuterdagi dasturlar ro'yxatidan o'xshashlik bo'yicha topadi (o'zbekcha/ruscha talaffuz ham). Avval "Spotifyni och" topilmay qolardi, "Zoomni och" esa ovozni o'chirardi — tuzatildi
+- 🔗 **Bir gapda bir nechta buyruq (AI'siz):** "Spotifyni och va keyingi qo'shiqni qo'y", "ovozni 30 foizga qo'y, keyin YouTube'ni och"
+- ▶️ **"YouTube'da ... qo'y" endi darhol qo'yadi** (birinchi videoni ochadi), ro'yxat emas. "Qidir/top" desangiz — ro'yxat
+- ⬇️ "Qo'shiqni yuklab ol" — YouTube qoidalari va mualliflik huquqi sababli yuklamaydi, o'rniga "ha" desangiz o'sha zahoti qo'yib beradi
+- 🎙 **Faqat mening ovozim:** Sozlamalar → Ovoz → "Ovozimni tanit" (5 ta qisqa gap). Shundan so'ng boshqa odamlar, televizor yoki videodagi gaplar e'tiborsiz qoldiriladi. Ovoz izi faqat shu kompyuterda (Vosk x-vector, ~13 MB model). Qat'iylik: yumshoq / o'rtacha / qattiq
+- 🗣 Ruscha so'zlar: "pesnyu", "skachay", "otkroy", "zapusti"
+
 ## 1.3.0 — 2026-12-06 · "Zukko" — Siri kabi
 
 - 👂 **"Zukko" desangiz darhol tinglaydi:** alohida kichik "kalit so'z eshitgichi" faqat "Zukko" so'zini kutadi — so'z aytilishi bilan signal chalinadi va orb tinglash holatiga o'tadi (gapni tugatishingizni kutmaydi). Har qanday rejimda ishlaydi, Zukko gapirayotganda ham uni to'xtatib tinglaydi. "Zukko, soat necha" bir nafasda aytilsa ham boshi kesilmaydi. O'z gapidagi "Zukko"ga uyg'onmaydi

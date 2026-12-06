@@ -41,7 +41,7 @@ def test_words():
     ("telegramni och", "open_app", {"app": "telegram"}),
     ("kalkulyatorni ochib ber", "open_app", {"app": "calculator"}),
     ("kun.uz ni och", "open_url", {"url": "https://kun.uz"}),
-    ("YouTube'da Sherali Jo'rayev qo'shiqlarini qo'y", "youtube", {"query": "sherali jorayev qoshiqlarini"}),
+    ("YouTube'da Sherali Jo'rayev qo'shiqlarini qo'y", "youtube", {"query": "sherali jorayev qoshiqlarini", "play": True}),
     ("Navoiy haqida qidir", "search", {"query": "navoiy"}),
     ("jarvis deb qidir", "search", {"query": "jarvis"}),
     ("pitsa retseptini qidirib ber", "search", {"query": "pitsa retseptini"}),

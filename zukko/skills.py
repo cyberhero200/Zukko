@@ -128,6 +128,19 @@ def find_files(query: str, roots=None, limit_seconds: float = 6.0, max_results: 
     return [f[2] for f in found[:max_results]]
 
 
+def _first_video(query: str):
+    """Id of the first YouTube result (so "qo'y" really plays it, not just shows a list)."""
+    try:
+        url = "https://www.youtube.com/results?search_query=" + urllib.parse.quote(query)
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0", "Accept-Language": "uz,en;q=0.8"})
+        with urlopen(req, timeout=6) as r:
+            html = r.read(800000).decode("utf-8", "ignore")
+        m = re.search(r'"videoRenderer":\{"videoId":"([\w-]{11})"', html) or re.search(r'"videoId":"([\w-]{11})"', html)
+        return m.group(1) if m else None
+    except Exception:
+        return None
+
+
 def _find_start_menu(name: str):
     low = (name or "").lower()
     for root in (os.path.join(os.environ.get("ProgramData", ""), r"Microsoft\Windows\Start Menu\Programs"),
@@ -470,9 +483,14 @@ class Skills(MoreSkills):
         webbrowser.open("https://www.google.com/search?q=" + urllib.parse.quote(query))
         return t("searching", q=query)
 
-    def youtube(self, query: str) -> str:
+    def youtube(self, query: str, play: bool = False) -> str:
         if not query:
             return self.open_url("https://www.youtube.com")
+        if play:
+            vid = _first_video(query)
+            if vid:
+                webbrowser.open("https://www.youtube.com/watch?v=%s&autoplay=1" % vid)
+                return t("yt_playing", q=query)
         webbrowser.open("https://www.youtube.com/results?search_query=" + urllib.parse.quote(query))
         return t("youtube", q=query)
 

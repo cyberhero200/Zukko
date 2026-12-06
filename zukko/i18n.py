@@ -829,3 +829,45 @@ EN.update({
     "set_stt_cloud": "Accurate recognition (ElevenLabs Scribe, online)",
     "set_stt_cloud_hint": "The phrase after \"Zukko\" is re-checked online — mixed Uzbek/English and names (Jarvis, iPhone) come out far more accurate. Uses the ElevenLabs key from \"My voice\"; falls back to offline if it fails.",
 })
+
+# --- 1.4 apps, YouTube, downloads -------------------------------------------------------------
+UZ.update({
+    "yt_playing": "YouTube'da qo'yyapman: {q}.",
+    "dl_refuse": "Qo'shiqlarni YouTube'dan yuklab olish YouTube qoidalariga zid va mualliflik huquqini buzadi, shuning uchun buni qilmayman. Lekin \"{q}\"ni hozir YouTube'da qo'yib beraman — qo'yaymi? (ha / yo'q)",
+    "dl_refuse_empty": "Qaysi qo'shiqni eshitmoqchisiz? Masalan: \"Yulduz Usmonova qo'shig'ini qo'y\".",
+    "app_failed": "{name} ochilmadi.",
+    "done": "Bajarildi.",
+})
+EN.update({
+    "yt_playing": "Playing on YouTube: {q}.",
+    "dl_refuse": "Downloading songs from YouTube breaks YouTube's rules and copyright, so I won't do that. But I can play \"{q}\" on YouTube right now — shall I? (yes / no)",
+    "dl_refuse_empty": "Which song do you want to hear? For example: \"play Coldplay on YouTube\".",
+    "app_failed": "Couldn't open {name}.",
+    "done": "Done.",
+})
+UZ.update({
+    "set_g_owner": "Faqat mening ovozim",
+    "set_owner_only": "Faqat mening ovozimni eshitsin",
+    "set_owner_hint": "Boshqa odamlar, televizor yoki videodagi gaplar e'tiborsiz qoldiriladi. Ovoz izi shu kompyuterda saqlanadi, hech qayerga yuborilmaydi.",
+    "set_owner_level": "Qat'iylik",
+    "set_owner_soft": "Yumshoq", "set_owner_normal": "O'rtacha", "set_owner_strict": "Qattiq",
+    "owner_enroll": "Ovozimni tanit (5 ta gap)",
+    "owner_enrolled": "Ovozingiz tanildi. Saqlashni bosing.",
+    "owner_dl": "Ovoz tanish modeli yuklanmoqda: {p}%",
+    "owner_rec": "Ovoz chiqarib o'qing… {s}",
+    "owner_no_voice": "ovoz eshitilmadi",
+    "owner_ignored": "Boshqa ovoz — e'tiborsiz qoldirildi (o'xshashlik {p}%)",
+})
+EN.update({
+    "set_g_owner": "Only my voice",
+    "set_owner_only": "Only listen to my voice",
+    "set_owner_hint": "Other people, the TV or a video are ignored. The voice print stays on this computer and is never sent anywhere.",
+    "set_owner_level": "Strictness",
+    "set_owner_soft": "Soft", "set_owner_normal": "Normal", "set_owner_strict": "Strict",
+    "owner_enroll": "Learn my voice (5 phrases)",
+    "owner_enrolled": "Your voice is learned. Press Save.",
+    "owner_dl": "Downloading the voice model: {p}%",
+    "owner_rec": "Read it aloud… {s}",
+    "owner_no_voice": "no voice heard",
+    "owner_ignored": "Another voice — ignored (similarity {p}%)",
+})

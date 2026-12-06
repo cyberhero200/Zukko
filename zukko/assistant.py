@@ -52,6 +52,7 @@ class Assistant:
         self.listener = Listener(self.cfg, self.on_heard, gate=self._gate, pick=self.pick_alternative,
                                  on_partial=self._on_partial, on_wake=self.on_wake_word,
                                  choose=self.choose_language,
+                                 on_rejected=lambda text, sim: self.emit("status", t("owner_ignored", p=int(sim * 100))),
                                  on_error=lambda e: self.emit("status", e))
         self.listener.start()
         return True

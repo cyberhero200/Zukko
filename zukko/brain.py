@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import re
+import time
+
 from dataclasses import dataclass
 
 from . import NAME, intents
@@ -51,12 +54,18 @@ class Brain:
                     return self._agent_result(self._agent().run(pending[1], approved_step=pending[2]))
                 if isinstance(pending, tuple) and pending[0] == "plan":
                     return self._run_plan(pending[1], pending[2], approved=True)
+                if isinstance(pending, tuple) and pending[0] == "intent":
+                    return self._run(pending[1])
                 return self._tool(pending.name, lambda: getattr(self.skills, pending.name)(), confirmed=True)
             return Reply(t("cancelled"))
 
+        multi = self._multi(text)
+        if multi:
+            return multi
         it = intents.parse(text)
-        if it.name == "open_unknown" and self.skills.app_exists(it.args.get("name", "")):
-            return self._run(it)  # an installed app: open it right away, no AI needed
+        opened = self._open_installed(text, it)
+        if opened:
+            return opened
         wants_agent = it.name in ("unknown", "open_unknown", "web_search")
         if wants_agent and self.ai.enabled and self.cfg.get("ai", {}).get("agent", True):
             try:
@@ -76,6 +85,57 @@ class Brain:
             elif routed and routed[0] == "answer":
                 return Reply(routed[1])
         return self._run(it)
+
+    # --- any installed app, several steps in one sentence -------------------------------------
+    _OPEN_SAFE = {"open_url", "open_app", "open_folder", "vision", "open_settings", "youtube", "search",
+                  "wikipedia", "maps", "translate", "delegate"}
+
+    def _open_installed(self, text, it):
+        """'Spotifyni och', 'vatsapni och', 'otkroy zoom' → the real installed app (fuzzy)."""
+        from . import apps
+        if it.name in self._OPEN_SAFE:
+            return None
+        name = apps.open_target(text) or (it.args.get("name") if it.name == "open_unknown" else None)
+        if not name:
+            return None
+        hit = apps.resolve(name)
+        if not hit:
+            return None
+        display, target = hit
+        self.memory.used("app:" + display)
+        return self._tool("open_any_app", lambda: t("opening", what=display.title()) if apps.launch(target)
+                          else t("app_failed", name=display))
+
+    _SPLIT = re.compile(r"\s*(?:,|\bva\s+keyin\b|\bkeyin\b|\bso'?ng\b|\bundan keyin\b|\bva\b|\bthen\b|\band then\b|\band\b)\s+")
+
+    def _multi(self, text):
+        """'Spotifyni och va keyingi qo'shiqni qo'y' → two commands, run in order (no AI needed)."""
+        from . import apps
+        from .text import normalize
+        norm = normalize(text)
+        if not re.search(r"\b(va|keyin|song|then|and)\b|,", norm):
+            return None
+        parts = [p for p in self._SPLIT.split(norm) if p.strip()]
+        if len(parts) < 2 or len(parts) > 4:
+            return None
+        steps = []
+        for p in parts:
+            it = intents.parse(p)
+            if it.name in ("unknown", "empty", "smalltalk") and not apps.open_target(p):
+                return None           # one part is not a command (e.g. "olma va nok"): not a sequence
+            if it.name == "open_unknown" and not apps.resolve(it.args.get("name", "")):
+                return None
+            steps.append(p)
+        replies = []
+        for i, p in enumerate(steps):
+            if self.cancelled:
+                break
+            r = self.handle(p)
+            if r.text:
+                replies.append(r.text)
+            if i < len(steps) - 1 and re.search(r"\b(och|ochib|ishga tushir|open|launch)\b", p):
+                time.sleep(1.5)     # let the app start before the next step talks to it
+        return Reply(" ".join(replies) or t("done"))
 
     # --- the agent: step-by-step tool use like a local AI -------------------------------------
     def _agent(self):
@@ -262,7 +322,15 @@ class Brain:
         if n == "weather":
             return self._tool("weather", lambda: s.weather(a.get("city")))
         if n == "youtube":
-            return self._tool("youtube", lambda: s.youtube(a.get("query", "")))
+            return self._tool("youtube", lambda: s.youtube(a.get("query", ""), bool(a.get("play"))))
+        if n == "download_media":
+            # Downloading songs/videos from YouTube breaks YouTube's rules and usually copyright,
+            # so Zukko offers the legal way instead: play it now (one "ha").
+            q = a.get("query") or ""
+            if not q:
+                return Reply(t("dl_refuse_empty"))
+            self.pending = ("intent", intents.Intent("youtube", {"query": q, "play": True}))
+            return Reply(t("dl_refuse", q=q))
         if n == "search":
             return self._tool("search", lambda: s.search(a.get("query", "")))
         if n == "open_url":

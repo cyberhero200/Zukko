@@ -45,6 +45,9 @@ DEFAULTS = {
     "wake_chime": True,        # short sound when it starts listening
     "bilingual": True,         # also understand English (second small model, ~40 MB)
     "stt_cloud": False,        # ElevenLabs Scribe re-checks commands (needs the ElevenLabs key)
+    "owner_only": False,       # ignore voices that aren't the enrolled owner's
+    "owner_level": "normal",   # soft | normal | strict
+    "owner_voice": None,       # 128-number voice print (stays local)
     "captions": True,          # big outlined subtitles of what you say, under the orb
     "caption_style": "auto",   # auto (follows dark/light mode) | dark | light
     "hud": platform.system() != "Linux",  # JARVIS-style HUD in the screen corners (needs transparency)      # turn off for very old PCs / reduced motion
