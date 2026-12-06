@@ -58,8 +58,11 @@ def download_model(progress=None, cfg=None) -> None:
 class Listener:
     """Background thread that turns microphone audio into text."""
 
-    def __init__(self, cfg: dict, on_text, on_partial=None, on_error=None, gate=None, pick=None):
+    def __init__(self, cfg: dict, on_text, on_partial=None, on_error=None, gate=None, pick=None, on_wake=None, choose=None):
         self.cfg = cfg
+        self.on_wake = on_wake          # called the instant the wake word is heard (keyword spotter)
+        self.choose = choose            # bilingual: choose(main_text, other_text, other_confidence)
+        self.last_audio = b""           # raw 16 kHz audio of the last phrase (for optional cloud refine)
         self.pick = pick                # choose among recognition alternatives
         self.flush_requested = False    # drop buffered audio (e.g. the tail of Zukko's own voice)
         self.on_text = on_text
@@ -81,6 +84,39 @@ class Listener:
     def flush(self) -> None:
         self.flush_requested = True
 
+    def _wake_words(self):
+        from .text import normalize
+        words = {normalize(w) for w in self.cfg.get("wake_words", []) + [self.cfg.get("name", "zukko")] if w}
+        words |= {"zukko", "zuko", "zukka", "suko", "sukko"}
+        return {w for w in words if w and " " not in w}
+
+    def _is_wake(self, text: str) -> bool:
+        return any(w in self._wake_words() for w in (text or "").split())
+
+    def _make_other(self, vosk):
+        """Second-language recognizer (English for Uzbek users, Uzbek for English users), if downloaded."""
+        if not self.cfg.get("bilingual", True) or not self.choose:
+            return None
+        other_cfg = {"language": "en" if self.cfg.get("language", "uz") == "uz" else "uz"}
+        if not model_ready(other_cfg):
+            return None
+        try:
+            rec = vosk.KaldiRecognizer(vosk.Model(str(config.model_dir(other_cfg))), SAMPLE_RATE)
+            rec.SetWords(True)
+            return rec
+        except Exception:
+            return None
+
+    def _make_spotter(self, vosk, model):
+        """A second, tiny recognizer limited to the wake words: fast and accurate keyword spotting."""
+        if not self.on_wake or not self.cfg.get("wake_word", True):
+            return None
+        try:
+            grammar = json.dumps(sorted(self._wake_words()) + ["[unk]"])
+            return vosk.KaldiRecognizer(model, SAMPLE_RATE, grammar)
+        except Exception:
+            return None
+
     def _run(self) -> None:
         try:
             import sounddevice as sd
@@ -88,6 +124,8 @@ class Listener:
             vosk.SetLogLevel(-1)
             model = vosk.Model(str(config.model_dir(self.cfg)))
             rec = vosk.KaldiRecognizer(model, SAMPLE_RATE)
+            kws = self._make_spotter(vosk, model)
+            other = self._make_other(vosk)
             if self.pick:
                 try:
                     rec.SetMaxAlternatives(4)   # several guesses; Zukko keeps the one that makes sense
@@ -119,7 +157,7 @@ class Listener:
                     data = samples.tobytes()
             except Exception:
                 pass
-            if not self.paused and self.gate():
+            if not self.paused and (self.gate() or kws is not None):
                 try:
                     audio.put_nowait(data)
                 except queue.Full:
@@ -129,8 +167,12 @@ class Listener:
             with sd.RawInputStream(samplerate=SAMPLE_RATE, blocksize=1600, dtype="int16",
                                    channels=1, callback=callback):
                 was_paused = False
+                ring = []            # last ~1.5 s, so "Zukko, soat necha" said in one breath is not cut
+                utter = []           # audio of the current phrase
+                open_gate = False
+                hits, cool_until = 0, 0.0
                 while not self._stop.is_set():
-                    if self.paused or not self.gate():
+                    if self.paused or (kws is None and not self.gate()):
                         was_paused = True
                         self._stop.wait(0.1)
                         continue
@@ -139,15 +181,66 @@ class Listener:
                         was_paused = True
                     if was_paused:  # forget what was heard while we were talking
                         rec.Reset()
+                        if kws is not None:
+                            kws.Reset()
+                        if other is not None:
+                            other.Reset()
                         while not audio.empty():
                             audio.get_nowait()
+                        ring, utter, hits = [], [], 0
                         was_paused = False
                     try:
                         data = audio.get(timeout=0.3)
                     except queue.Empty:
                         continue
+                    ring = (ring + [data])[-15:]
+                    # 1) keyword spotter: hears "Zukko" instantly, in every mode (like "Hey Siri")
+                    if kws is not None:
+                        if kws.AcceptWaveform(data):
+                            heard = json.loads(kws.Result()).get("text", "")
+                            hits = 2 if self._is_wake(heard) else 0
+                        else:
+                            hits = hits + 1 if self._is_wake(json.loads(kws.PartialResult()).get("partial", "")) else 0
+                        if hits >= 2 and _clock() > cool_until:
+                            hits, cool_until = 0, _clock() + 1.5   # one wake per word
+                            kws.Reset()
+                            try:
+                                self.on_wake()
+                            except Exception:
+                                pass
+                    # 2) full recognizer: only while the gate is open
+                    if not self.gate():
+                        if open_gate:
+                            rec.Reset()
+                            if other is not None:
+                                other.Reset()
+                            utter = []
+                        open_gate = False
+                        continue
+                    if not open_gate:
+                        open_gate = True
+                        chunks = ring[:-1]
+                        for chunk in chunks:      # replay the wake word and what came right after it
+                            rec.AcceptWaveform(chunk)
+                            if other is not None:
+                                other.AcceptWaveform(chunk)
+                        utter = list(chunks)
+                    utter.append(data)
+                    if other is not None:
+                        other.AcceptWaveform(data)
                     if rec.AcceptWaveform(data):
                         text = _best(json.loads(rec.Result()), self.pick)
+                        if other is not None:     # bilingual: did the user just speak the other language?
+                            res = json.loads(other.FinalResult())
+                            words = res.get("result") or []
+                            conf = sum(w.get("conf", 0) for w in words) / len(words) if words else 0.0
+                            if self.choose and res.get("text"):
+                                try:
+                                    text = self.choose(text, res["text"], conf) or text
+                                except Exception:
+                                    pass
+                        self.last_audio = b"".join(utter)
+                        utter = []
                         self.on_partial("")
                         if text:
                             self.on_text(text)
@@ -155,6 +248,11 @@ class Listener:
                         self.on_partial(json.loads(rec.PartialResult()).get("partial", ""))
         except Exception as e:
             self.on_error("Microphone not found / Mikrofon topilmadi: %s" % e)
+
+
+def _clock() -> float:
+    import time as _t
+    return _t.time()
 
 
 def _best(result: dict, pick=None) -> str:

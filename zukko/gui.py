@@ -168,6 +168,13 @@ class App:
                     self.check_updates(manual=True)
                 elif kind == "vision":
                     self.toggle_vision(text == "on")
+                elif kind == "wake":
+                    if self.orb:
+                        self.orb._layout(force=True)
+                elif kind == "restart_voice":
+                    if self.assistant.listener and not self.assistant.speaking:
+                        self.assistant.stop_listening()
+                        self.root.after(600, self._start_voice)
                 elif kind == "vision_ready":
                     if text:
                         self.toggle_vision(True)
@@ -483,6 +490,27 @@ class App:
     def _start_voice(self):
         if self.assistant.start_listening():
             self.status.configure(text=self.assistant.idle_status())
+            self._fetch_second_language()
+
+    def _fetch_second_language(self):
+        """Bilingual hearing: quietly download the other language's small model (~40-50 MB) once."""
+        if not self.cfg.get("bilingual", True) or getattr(self, "_fetching_other", False):
+            return
+        other = {"language": "en" if self.cfg.get("language", "uz") == "uz" else "uz"}
+        if model_ready(other):
+            return
+        self._fetching_other = True
+
+        def work():
+            try:
+                download_model(None, other)
+            except Exception:
+                return
+            finally:
+                self._fetching_other = False
+            if model_ready(other):
+                self.events.put(("restart_voice", ""))
+        threading.Thread(target=work, daemon=True).start()
 
     # --- Controls ---------------------------------------------------------------
     def on_send(self):

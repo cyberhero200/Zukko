@@ -21,11 +21,11 @@ def test_recorder_builds_spec():
 def test_shortcut_only_mode_drops_speech_unless_awake():
     import time
     from zukko.assistant import Assistant
-    cfg = {"name": "Zukko", "listen_mode": "hotkey", "wake_words": ["zukko"], "speak": False}
+    cfg = {"name": "Zukko", "listen_mode": "hotkey", "wake_words": ["zukko"], "speak": False, "wake_word": False}
     handled = []
     a = Assistant(cfg, lambda k, t: None)
     a.handle = handled.append
-    a.on_heard("zukko soat necha")     # not awake: ignored even with the wake word
+    a.on_heard("zukko soat necha")     # wake word switched off: ignored
     assert handled == [] and not a._gate()
     a.awake_until = time.time() + 5     # shortcut pressed
     assert a._gate()
@@ -60,3 +60,32 @@ def test_barge_in_wake_word_interrupts_but_echo_does_not():
     assert stopped and handled == ["youtubeni och"]
     a.on_heard("toxta")                          # stop word cancels
     assert a.awake_until == 0
+
+
+def test_wake_word_works_in_every_mode_like_siri():
+    from zukko.assistant import Assistant
+    cfg = {"name": "Zukko", "listen_mode": "hotkey", "wake_words": ["zukko"], "speak": False}
+    handled, events = [], []
+    a = Assistant(cfg, lambda k, t: events.append(k))
+    a.handle = handled.append
+    a.on_heard("zukko soat necha")
+    assert handled == ["soat necha"]
+    a.on_wake_word()                   # keyword spotter fired
+    assert a._gate() and "wake" in events
+
+
+def test_own_name_while_speaking_does_not_wake():
+    from zukko.assistant import Assistant
+    events = []
+    a = Assistant({"name": "Zukko", "speak": False}, lambda k, t: events.append(k))
+    a.speaking = True
+    a.current_utterance = "men zukko sizga yordam beraman"
+    a.on_wake_word()
+    assert "wake" not in events
+
+
+def test_keyword_spotter_words():
+    from zukko.listener import Listener
+    lst = Listener({"name": "Zukko", "wake_words": ["zukko"]}, lambda t: None)
+    assert lst._is_wake("[unk] zukko") and lst._is_wake("zuko")
+    assert not lst._is_wake("[unk] salom")

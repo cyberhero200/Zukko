@@ -196,6 +196,14 @@ def _num(t: str):
     return parse_number(t)
 
 
+def clean_query(q: str) -> str:
+    """'jarvis deb' -> 'jarvis', 'navoiy haqida' -> 'navoiy', 'amir temur degan narsani' -> 'amir temur'."""
+    q = re.sub(r"\b(deb|degan|deganini|degani|haqida|haqidagi|tog'risida|togrisida|to'g'risida|narsani|narsa|"
+               r"malumot|ma'lumot|malumotni|malumotlar|iltimos|menga|bir)\b", " ", q)
+    q = re.sub(r"\s+ni$", "", q.strip())
+    return " ".join(q.split())
+
+
 def _parse_more(t: str):
     """Everyday commands added in 1.1 (Uzbek + English in one place)."""
     # money
@@ -464,7 +472,7 @@ def _parse_uz(t: str):
     # --- Search -----------------------------------------------------------
     if _has(_SEARCH, t) or _has(r"\b(googleda|gugldan|googledan|internetdan)\b", t):
         q = _remove([_SEARCH, r"\b(googleda|googledan|gugldan|internetdan|internetda|google|ber|menga)\b"], t)
-        q = re.sub(r"\s+ni$", "", q).strip()
+        q = clean_query(q)
         return Intent("search", {"query": q})
 
     # Bare site/app name: "YouTube" -> open it.
@@ -677,10 +685,38 @@ def _correct(t: str) -> str:
     return " ".join(out)
 
 
+def _catalog_phrases():
+    """Every example on Settings → Commands is also a pattern Zukko can guess from."""
+    try:
+        from .commands_catalog import CATALOG
+    except Exception:
+        return
+    for _cat, uz, en, *_ in CATALOG:
+        for p in (uz, en):
+            n = re.sub(r"[?!.,:]", "", normalize(p)).strip()
+            if n and not re.search(r"\d", n):
+                _PHRASES.setdefault(n, n)
+
+
 def _phrase_guess(t: str):
+    """Whole-phrase guess for garbled speech: 'soat nech bo'ldi' -> 'soat necha'."""
     import difflib
+    if not getattr(_phrase_guess, "_ready", False):
+        _catalog_phrases()
+        _phrase_guess._ready = True
     match = difflib.get_close_matches(t, list(_PHRASES), n=1, cutoff=0.72)
-    return _PHRASES[match[0]] if match else None
+    if match:
+        return _PHRASES[match[0]]
+    # all words of a known phrase are (roughly) inside a longer sentence
+    words = t.split()
+    best, best_len = None, 1
+    for phrase in _PHRASES:
+        pw = phrase.split()
+        if len(pw) <= best_len or len(pw) > len(words):
+            continue
+        if all(difflib.get_close_matches(w, words, n=1, cutoff=0.8) for w in pw):
+            best, best_len = phrase, len(pw)
+    return _PHRASES[best] if best else None
 
 
 _MATH = re.compile(r"^[\d\s.,+\-*/^()%]+$|^.*\b(sqrt|sin|cos|tan|log)\s*\(")
@@ -703,8 +739,7 @@ def _parse_raw(raw: str):
     # "internetdan qidir: ...", "internetdan ... haqida ma'lumot top", "research ..."
     m = re.match(r"^(internetdan|internetda|webdan|research|look up|google qil)\s+(.+)$", low)
     if m:
-        q = re.sub(r"\b(qidir\w*|top\w*|haqida|ma'lumot\w*|malumot\w*|izla\w*)\b", " ", m.group(2))
-        q = " ".join(q.split())
+        q = clean_query(re.sub(r"\b(qidir\w*|top\w*|izla\w*)\b", " ", m.group(2)))
         if q:
             return Intent("web_search", {"query": q})
     return None

@@ -809,3 +809,23 @@ EN.update({
     "own_bad_key": "That key didn't work — check it and try again.",
     "own_failed": "Didn't work: {e}",
 })
+UZ.update({
+    "set_wake_word": "\"Zukko\" desam tinglay boshlasin (Siri kabi)",
+    "set_wake_word_hint": "Har qanday rejimda ishlaydi. Faqat shu so'z kompyuterda tekshiriladi, boshqa gaplar yozib olinmaydi.",
+    "set_chime": "Tinglay boshlaganda ovozli signal",
+    "set_g_understand": "Tushunish",
+    "set_bilingual": "Inglizcha gaplarni ham tushunish",
+    "set_bilingual_hint": "Ikkinchi kichik model (~40 MB) fonda o'zi yuklanadi; inglizcha aytilgan buyruqlar inglizcha tushuniladi.",
+    "set_stt_cloud": "Aniq tanish (ElevenLabs Scribe, internet)",
+    "set_stt_cloud_hint": "\"Zukko\"dan keyingi gap internetda qayta tekshiriladi — o'zbek-ingliz aralash gaplar va nomlar (Jarvis, iPhone) ancha to'g'ri tushuniladi. \"Mening ovozim\"dagi ElevenLabs kaliti ishlatiladi; ishlamasa oflayn tanishga qaytadi.",
+})
+EN.update({
+    "set_wake_word": "Start listening when I say \"Zukko\" (like Siri)",
+    "set_wake_word_hint": "Works in every mode. Only this word is checked on your computer; nothing else is recorded.",
+    "set_chime": "Play a sound when it starts listening",
+    "set_g_understand": "Understanding",
+    "set_bilingual": "Also understand English",
+    "set_bilingual_hint": "A second small model (~40 MB) downloads in the background; English commands are understood in English.",
+    "set_stt_cloud": "Accurate recognition (ElevenLabs Scribe, online)",
+    "set_stt_cloud_hint": "The phrase after \"Zukko\" is re-checked online — mixed Uzbek/English and names (Jarvis, iPhone) come out far more accurate. Uses the ElevenLabs key from \"My voice\"; falls back to offline if it fails.",
+})

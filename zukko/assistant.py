@@ -39,6 +39,7 @@ class Assistant:
         self.last_utterance = ""  # what Zukko said last (to ignore its own echo)
         self.echo_until = 0.0     # a short window after speaking when the mic still hears the tail
         self._busy = threading.Lock()
+        self.woke_at = 0.0        # when the keyword spotter last heard "Zukko"
 
     # --- Voice --------------------------------------------------------------
     @property
@@ -49,7 +50,8 @@ class Assistant:
         if self.listener or not self.voice_possible:
             return False
         self.listener = Listener(self.cfg, self.on_heard, gate=self._gate, pick=self.pick_alternative,
-                                 on_partial=self._on_partial,
+                                 on_partial=self._on_partial, on_wake=self.on_wake_word,
+                                 choose=self.choose_language,
                                  on_error=lambda e: self.emit("status", e))
         self.listener.start()
         return True
@@ -150,20 +152,69 @@ class Assistant:
             else:
                 self.wake()
             return
-        if self.cfg.get("listen_mode", "wake") == "hotkey":
-            if awake:
-                self.handle(text)
-            return
         idx = self._find_wake(words)
-        if idx >= 0:
-            command = " ".join(words[:idx] + words[idx + 1:])
-            if not command:
-                self.awake_until = time.time() + AWAKE_SECONDS
+        if idx >= 0 and not awake and not self.cfg.get("wake_word", True):
+            return                      # wake word switched off: only the shortcut opens the mic
+        if idx < 0 and not awake:
+            return                      # not for Zukko
+        command = " ".join(words[:idx] + words[idx + 1:]) if idx >= 0 else text
+        if not command.strip():
+            self.awake_until = time.time() + AWAKE_SECONDS
+            if time.time() - self.woke_at > 3:   # the spotter missed it: answer in words instead of the chime
                 self._answer(Reply(t("wake")), show_user=None)
-                return
+            return
+        self._dispatch_spoken(command)
+
+    def choose_language(self, main: str, other: str, conf: float) -> str:
+        """Bilingual hearing: keep the other language's text when it clearly fits better."""
+        from . import intents
+        if not other or conf < 0.8:
+            return main
+
+        def known(text):
+            return intents.parse(text).name not in ("unknown", "open_unknown", "empty")
+
+        main_ok = known(main)
+        if known(other) and not main_ok:
+            return other
+        if conf >= 0.93 and len(other.split()) >= 2 and not main_ok:
+            return other
+        return main
+
+    def on_wake_word(self) -> None:
+        """The keyword spotter heard "Zukko": open the mic for a command right now, like "Hey Siri"."""
+        from .text import normalize as _n
+        said = (self.current_utterance + " " + self.last_utterance).split()
+        if self._in_echo_window() and any(w.startswith("zuk") or w == _n(self.cfg.get("name", "")) for w in said):
+            return                      # Zukko said its own name
+        self.woke_at = time.time()
+        if self.speaking:
+            self.speaker.stop()         # interrupt itself, then listen
+        self.awake_until = time.time() + AWAKE_SECONDS
+        if self.cfg.get("wake_chime", True):
+            self.speaker.chime()
+        self.emit("status", t("st_hearing"))
+        self.emit("wake", "")
+
+    def _dispatch_spoken(self, command: str) -> None:
+        """Optionally re-transcribe the phrase with the cloud (much better Uzbek), then handle it."""
+        audio = self.listener.last_audio if self.listener else b""
+        key = self.cfg.get("eleven_key")
+        if not (self.cfg.get("stt_cloud") and key and len(audio) > 16000):
             self.handle(command)
-        elif awake:
-            self.handle(text)
+            return
+
+        def work():
+            from . import cloud_stt
+            better = cloud_stt.transcribe(key, audio, self.cfg.get("language", "uz"))
+            if better:
+                words = normalize(better).split()
+                idx = self._find_wake(words)
+                if idx >= 0:
+                    words = words[:idx] + words[idx + 1:]
+                better = " ".join(words) if idx >= 0 else better
+            self.handle(better or command)
+        threading.Thread(target=work, daemon=True).start()
 
     # --- Core ---------------------------------------------------------------
     def handle(self, text: str) -> None:

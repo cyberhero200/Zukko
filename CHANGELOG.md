@@ -1,5 +1,13 @@
 # O'zgarishlar · Changelog
 
+## 1.3.0 — 2026-12-06 · "Zukko" — Siri kabi
+
+- 👂 **"Zukko" desangiz darhol tinglaydi:** alohida kichik "kalit so'z eshitgichi" faqat "Zukko" so'zini kutadi — so'z aytilishi bilan signal chalinadi va orb tinglash holatiga o'tadi (gapni tugatishingizni kutmaydi). Har qanday rejimda ishlaydi, Zukko gapirayotganda ham uni to'xtatib tinglaydi. "Zukko, soat necha" bir nafasda aytilsa ham boshi kesilmaydi. O'z gapidagi "Zukko"ga uyg'onmaydi
+- 🇬🇧 **Inglizcha ham tushunadi:** ikkinchi kichik model (~40 MB) fonda o'zi yuklanadi; inglizcha aytilgan buyruq inglizcha tushuniladi ("open YouTube", "what time is it")
+- 🎯 **Aniq tanish (ixtiyoriy):** Sozlamalar → Ovoz → "Aniq tanish" — "Zukko"dan keyingi gap ElevenLabs Scribe'da qayta tekshiriladi: o'zbek-ingliz aralash gaplar va nomlar (Jarvis, iPhone) to'g'ri chiqadi
+- 🔎 "Jarvis deb qidir" endi "jarvis"ni qidiradi ("deb", "haqida", "degan narsani" kabi so'zlar olib tashlanadi)
+- 🧠 Uzun yoki chalkash gaplarda ham ma'noni topadi ("iltimos menga hozir soat necha bo'ldi aytib yubor" → vaqt); Buyruqlar sahifasidagi har bir misol ham tanish naqshi
+
 ## 1.2.1 — 2026-12-06
 
 - 🔐 **"Ruxsat berilgan, lekin ruxsat yo'q" tuzatildi:** macOS ruxsatni ilovaning aniq imzosiga bog'laydi, har yangi versiyada esa imzo o'zgarardi — eski "Zukko" yoqilgan bo'lib qolsa ham yangi versiyaga tegishli emas edi. Endi "Ruxsat berish" tugmasi eskirgan yozuvni o'zi tozalab, joriy Zukko'ni qayta qo'shadi: bitta yoqish kifoya. Ko'rish rejimi ruxsatni qayta ishga tushirmasdan sezadi

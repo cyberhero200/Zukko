@@ -338,6 +338,25 @@ class Speaker:
         finally:
             self._proc = None
 
+    def chime(self) -> None:
+        """A short "I'm listening" sound (non-blocking), like Siri's."""
+        try:
+            if sys.platform == "darwin":
+                snd = "/System/Library/Sounds/Tink.aiff"
+                if os.path.exists(snd):
+                    subprocess.Popen(["afplay", "-v", "0.6", snd], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            elif os.name == "nt":
+                import winsound
+                winsound.MessageBeep(0x40)
+            else:
+                for snd in ("/usr/share/sounds/freedesktop/stereo/message.oga",
+                            "/usr/share/sounds/freedesktop/stereo/bell.oga"):
+                    if os.path.exists(snd) and shutil.which("paplay"):
+                        subprocess.Popen(["paplay", snd], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                        break
+        except Exception:
+            pass
+
     def stop(self) -> None:
         self._stopped = True
         with self._lock:

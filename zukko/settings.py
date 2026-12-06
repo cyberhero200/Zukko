@@ -241,6 +241,13 @@ class Settings:
         self._choice(t("set_listen"), ("listen_mode",),
                      [("wake", t("set_listen_wake").replace("Zukko", name)), ("hotkey", t("set_listen_hotkey"))],
                      hint=t("set_listen_hint"))
+        self._toggle(t("set_wake_word").replace("Zukko", name), "wake_word", hint=t("set_wake_word_hint"))
+        self._toggle(t("set_chime"), "wake_chime")
+        self._group(t("set_g_understand"))
+        self._toggle(t("set_bilingual"), "bilingual", hint=t("set_bilingual_hint"))
+        if self.draft.get("stt_cloud") is None:
+            self.draft["stt_cloud"] = False
+        self._toggle(t("set_stt_cloud"), "stt_cloud", hint=t("set_stt_cloud_hint"))
         self._group(t("set_g_speak"))
         self._toggle(t("set_speak"), "speak")
         self._choice(t("set_engine"), ("voice_engine",), [("auto", t("set_engine_auto")), ("own", t("set_engine_own")),
