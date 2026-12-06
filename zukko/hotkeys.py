@@ -133,7 +133,18 @@ def mac_trusted() -> bool:
 
 
 def mac_request_access() -> None:
-    """Show macOS's Accessibility prompt once, only when the user presses the button."""
+    """Show macOS's Accessibility prompt once, only when the user presses the button.
+
+    macOS remembers the permission for one exact app signature. After an update the old
+    "Zukko" switch can stay ON but belong to the previous build, so Zukko still isn't trusted.
+    Resetting Zukko's own entry first makes macOS add *this* build fresh: one toggle and done."""
+    if not mac_trusted():
+        import subprocess
+        try:
+            subprocess.call(["tccutil", "reset", "Accessibility", "uz.zukko.app"],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+        except Exception:
+            pass
     try:
         from ApplicationServices import AXIsProcessTrustedWithOptions
         AXIsProcessTrustedWithOptions({"AXTrustedCheckOptionPrompt": True})

@@ -1,5 +1,11 @@
 # O'zgarishlar · Changelog
 
+## 1.2.1 — 2026-12-06
+
+- 🔐 **"Ruxsat berilgan, lekin ruxsat yo'q" tuzatildi:** macOS ruxsatni ilovaning aniq imzosiga bog'laydi, har yangi versiyada esa imzo o'zgarardi — eski "Zukko" yoqilgan bo'lib qolsa ham yangi versiyaga tegishli emas edi. Endi "Ruxsat berish" tugmasi eskirgan yozuvni o'zi tozalab, joriy Zukko'ni qayta qo'shadi: bitta yoqish kifoya. Ko'rish rejimi ruxsatni qayta ishga tushirmasdan sezadi
+- ✍️ Doimiy imzo uchun tayyorgarlik (`packaging/macos/make_signing_cert.sh`): bir marta ishga tushirilsa, keyingi yangilanishlarda ruxsat umuman qayta so'ralmaydi
+- 🔄 Yangilovchi: imzo tekshiruvi endi yangilanishni to'xtatmaydi (SHA-256 asosiy himoya), Mac build imzoni o'zi tekshiradi
+
 ## 1.2.0 — 2026-12-06 · Avtomatik yangilanish, barmoq-sichqoncha, o'z ovozingiz
 
 - 🔄 **Yangilanish endi o'zi yuklanadi:** yangi versiya chiqsa, Zukko uni fonda jim yuklab oladi, so'ng "Yangilanish tayyor — Hozir yangilash" deydi: bir bosish, Zukko o'zi qayta ochiladi. GitHub'ga kirish shart emas. Har 6 soatda tekshiradi

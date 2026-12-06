@@ -272,6 +272,15 @@ class AirMouse:
         ny = min(1.0, max(0.0, (y - 0.15) / 0.7))
         return nx * (self.sw - 1), ny * (self.sh - 1)
 
+    def refresh_permission(self):
+        """Pick up a permission the user just granted (no restart needed)."""
+        if self.backend == "mac" and self.needs_permission:
+            now = time.time()
+            if now - getattr(self, "_checked", 0) > 2:
+                self._checked = now
+                from .hotkeys import mac_trusted
+                self.needs_permission = not mac_trusted()
+
     def move(self, x, y):
         if not self.backend:
             return
@@ -506,6 +515,7 @@ class VisionWindow:
         if text and now - at < 1.2:
             cv.create_text(W / 2, 40, text=text, fill=gold, font=self.f_big)
         cv.create_text(W / 2, H - 8, text=self.t("vis_hint"), fill=C["muted"], font=f_mono, anchor="s")
+        self.mouse.refresh_permission()
         if self.mouse.needs_permission and self.app.cfg.get("air_mouse", True):
             cv.create_text(W / 2, 74, text=self.t("vis_need_access"), fill=gold, font=f_mono)
         if not self.mouse.backend:

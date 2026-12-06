@@ -46,10 +46,15 @@ if [ -n "${MACOS_CERT_P12_BASE64:-}" ] && [ -n "${MACOS_SIGN_IDENTITY:-}" ]; the
   security set-key-partition-list -S apple-tool:,apple: -s -k zukko "$KC"
   IDENTITY="$MACOS_SIGN_IDENTITY"
 fi
-OPTS=""
-[ "$IDENTITY" != "-" ] && OPTS="--options runtime --timestamp"
-codesign --force --deep $OPTS --sign "$IDENTITY" --entitlements /tmp/zukko.entitlements "$APP" \
-  || codesign --force --deep --sign - "$APP" || true
+# A fixed certificate (even self-signed, see make_signing_cert.sh) keeps the same identity on
+# every build, so macOS remembers Accessibility/App Management across updates.
+SIGNED=0
+if [ "$IDENTITY" != "-" ]; then
+  codesign --force --deep --options runtime --timestamp --sign "$IDENTITY" --entitlements /tmp/zukko.entitlements "$APP" && SIGNED=1
+  [ $SIGNED = 1 ] || { codesign --force --deep --options runtime --sign "$IDENTITY" --entitlements /tmp/zukko.entitlements "$APP" && SIGNED=1; }
+fi
+[ $SIGNED = 1 ] || codesign --force --deep --sign - --entitlements /tmp/zukko.entitlements "$APP" || codesign --force --deep --sign - "$APP" || true
+codesign -dv "$APP" 2>&1 | grep -E "Authority|Signature|Identifier" || true
 # The in-app updater checks this signature: never ship a bundle that fails it.
 codesign --verify --deep --strict "$APP" && echo "signature OK"
 
