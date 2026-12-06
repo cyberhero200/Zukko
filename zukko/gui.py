@@ -174,7 +174,8 @@ class App:
                     else:
                         self.assistant._notify_async(t("vis_unavailable"))
                 elif kind == "update_found":
-                    self._show_update(self._pending_update)
+                    if not getattr(self, "_update_dialog_open", False):
+                        self._show_update(self._pending_update, ready=(text == "ready"))
                 elif kind == "exit":
                     self.root.after(400, self.close)
         except queue.Empty:
@@ -197,6 +198,12 @@ class App:
         self._prepare_voice()
         if self.cfg.get("auto_update", True):
             self.root.after(4000, self.check_updates)
+            self.root.after(6 * 3600 * 1000, self._periodic_update_check)
+        if self.cfg.get("last_version") and self.cfg.get("last_version") != VERSION:
+            self.root.after(1500, lambda: self.assistant._notify_async(t("up_done", v=VERSION)))
+        if self.cfg.get("last_version") != VERSION:
+            self.cfg["last_version"] = VERSION
+            config.save(self.cfg)
         self.start_hotkeys()
         self.start_monitor()
         self.root.after(2500, self.greet_once_a_day)
@@ -434,16 +441,31 @@ class App:
 
     # --- Updates -----------------------------------------------------------------
     def check_updates(self, manual=False):
+        """Automatic mode: the new version downloads quietly (verified), then one button installs it."""
         def worker():
             up = updater.check()
             if up and (manual or up.version != self.cfg.get("skip_version")):
                 self._pending_update = up
+                quiet = (not manual and self.cfg.get("auto_update", True) and updater.frozen() and up.url)
+                if quiet:
+                    def done(path, err):
+                        if path:
+                            self.events.put(("update_found", "ready"))
+                        else:   # quiet download failed: just offer it, the dialog retries
+                            self.events.put(("update_found", ""))
+                    updater.download_in_background(up, done)
+                    return
                 if manual:
                     self.events.put(("bot", t("up_found", v=up.version)))
                 self.events.put(("update_found", ""))
             elif manual:
                 self.events.put(("bot", t("up_latest", v=VERSION) if up is None and self._online() else t("up_offline")))
         threading.Thread(target=worker, daemon=True).start()
+
+    def _periodic_update_check(self):
+        if self.cfg.get("auto_update", True) and not getattr(self, "_update_dialog_open", False):
+            self.check_updates()
+        self.root.after(6 * 3600 * 1000, self._periodic_update_check)
 
     @staticmethod
     def _online() -> bool:
@@ -454,8 +476,9 @@ class App:
         except OSError:
             return False
 
-    def _show_update(self, up):
-        UpdateDialog(self, up)
+    def _show_update(self, up, ready=False):
+        self._update_dialog_open = True
+        UpdateDialog(self, up, ready=ready)
 
     def _start_voice(self):
         if self.assistant.start_listening():
@@ -544,15 +567,18 @@ def _bmp(text: str) -> str:
 class UpdateDialog:
     """Styled "Update now?" window with release notes and a progress bar."""
 
-    def __init__(self, app: "App", up):
-        self.app, self.up = app, up
+    def __init__(self, app: "App", up, ready=False):
+        self.app, self.up, self.ready = app, up, ready
         w = self.win = tk.Toplevel(app.root)
+        w.protocol("WM_DELETE_WINDOW", self.later)
         w.title(t("up_title"))
         w.configure(bg=C["bg"])
         w.resizable(False, False)
         _float_window(w, app.root)
-        tk.Label(w, text=t("up_title"), font=F("title", "bold"), fg=C["text"], bg=C["bg"]).pack(padx=30, pady=(24, 6))
-        tk.Label(w, text=t("up_text", new=up.version, old=VERSION), font=F("body"), fg=C["muted"],
+        tk.Label(w, text=t("up_ready_title") if ready else t("up_title"), font=F("title", "bold"), fg=C["text"],
+                 bg=C["bg"]).pack(padx=30, pady=(24, 6))
+        tk.Label(w, text=t("up_ready_text", new=up.version) if ready else t("up_text", new=up.version, old=VERSION),
+                 font=F("body"), fg=C["muted"],
                  bg=C["bg"], justify="center").pack(padx=30)
         notes = "\n".join(l.strip() for l in up.notes.splitlines() if l.strip().startswith(("-", "*")))[:700]
         notes = _bmp(notes).replace("`", "")
@@ -566,10 +592,12 @@ class UpdateDialog:
         self.buttons.pack(fill="x", padx=30, pady=20)
         can_auto = bool(up.url) and updater.frozen()
         if can_auto:
-            FlatButton(self.buttons, t("up_yes"), self.go).pack(side="right")
+            FlatButton(self.buttons, t("up_restart") if ready else t("up_yes"), self.go).pack(side="right")
         else:
             FlatButton(self.buttons, t("up_page"), self.open_page).pack(side="right")
-        FlatButton(self.buttons, t("up_later"), w.destroy, kind="ghost").pack(side="right", padx=6)
+        FlatButton(self.buttons, t("up_later"), self.later, kind="ghost").pack(side="right", padx=6)
+        tk.Label(w, text=t("up_safe"), font=F("caption"), fg=C["muted"],
+                 bg=C["bg"]).pack(side="bottom", pady=(0, 10))
         FlatButton(self.buttons, t("up_skip"), self.skip, kind="ghost").pack(side="left")
         if not can_auto:
             self.status.configure(text=t("up_source") if not updater.frozen() else t("up_manual"), fg=C["muted"])
@@ -581,15 +609,25 @@ class UpdateDialog:
         w.lift()
         w.focus_force()
 
+    def _closed(self):
+        self.app._update_dialog_open = False
+        try:
+            self.win.destroy()
+        except tk.TclError:
+            pass
+
+    def later(self):
+        self._closed()
+
     def open_page(self):
         import webbrowser
         webbrowser.open(updater.PAGE)
-        self.win.destroy()
+        self._closed()
 
     def skip(self):
         self.app.cfg["skip_version"] = self.up.version
         config.save(self.app.cfg)
-        self.win.destroy()
+        self._closed()
 
     def go(self):
         for child in self.buttons.winfo_children():
@@ -611,8 +649,7 @@ class UpdateDialog:
         self.bar.set_value(st["p"] / 100.0)
         self.status.configure(text=t("up_downloading", p=st["p"]))
         if st["err"]:
-            self.status.configure(text=t("up_failed", e=st["err"])[:200], fg=C["gold"])
-            FlatButton(self.buttons, t("up_page"), self.open_page).pack(side="right")
+            self._failed(st["err"])
             return
         if not st["path"]:
             self.win.after(150, self._poll)
@@ -625,8 +662,16 @@ class UpdateDialog:
         if ok:
             self.win.after(1200, self.app.close)
         else:
-            self.status.configure(text=t("up_failed", e=st["err"] or "?")[:200], fg=C["gold"])
-            FlatButton(self.buttons, t("up_page"), self.open_page).pack(side="right")
+            self._failed(st["err"] or "?")
+
+    def _failed(self, err):
+        """Nothing was changed on failure; offer a retry (downloads resume) and the page as a backup."""
+        for child in self.buttons.winfo_children():
+            child.destroy()
+        self.status.configure(text=t("up_failed", e=str(err))[:220], fg=C["gold"])
+        FlatButton(self.buttons, t("up_retry"), self.go).pack(side="right")
+        FlatButton(self.buttons, t("up_page"), self.open_page, kind="ghost").pack(side="right", padx=6)
+        FlatButton(self.buttons, t("up_later"), self.later, kind="ghost").pack(side="left")
 
 
 def main(cfg: dict):

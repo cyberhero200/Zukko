@@ -147,7 +147,7 @@ def ordinal_words(n: int) -> str:
 def numbers_to_speech(text: str) -> str:
     """Spell digits as Uzbek words so the voice engine reads them right."""
     text = re.sub(r"(\d{1,2}):(\d{2})",
-                  lambda m: "%s dan %s daqiqa o'tdi" % (num_to_words(int(m.group(1))), num_to_words(int(m.group(2))))
+                  lambda m: "%s %s" % (num_to_words(int(m.group(1))), num_to_words(int(m.group(2))))
                   if int(m.group(2)) else num_to_words(int(m.group(1))), text)
     text = re.sub(r"(\d+)-", lambda m: ordinal_words(int(m.group(1))) + " ", text)
     text = re.sub(r"-(\d+)", lambda m: " minus " + num_to_words(int(m.group(1))), text)

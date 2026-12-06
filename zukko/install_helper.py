@@ -93,6 +93,38 @@ def _wait_for(pid: int, seconds: float = 20) -> None:
         time.sleep(0.25)
 
 
+def _t(key):
+    try:
+        from .i18n import t
+        return t(key)
+    except Exception:
+        return key
+
+
+def _notify_mac(title, text):
+    script = 'display notification "%s" with title "%s"' % (text.replace('"', "'"), title)
+    subprocess.call(["osascript", "-e", script], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def _replace_app(app: Path, dest: Path) -> None:
+    """Swap in the new bundle; on any failure put the old one back (never leaves you without Zukko)."""
+    if not dest.exists():
+        shutil.copytree(str(app), str(dest), symlinks=True)
+        return
+    old = dest.with_name("Zukko.app.old")
+    if old.exists():
+        shutil.rmtree(str(old), ignore_errors=True)
+    dest.rename(old)
+    try:
+        shutil.copytree(str(app), str(dest), symlinks=True)
+    except Exception:
+        if dest.exists():
+            shutil.rmtree(str(dest), ignore_errors=True)
+        old.rename(dest)
+        raise
+    shutil.rmtree(str(old), ignore_errors=True)
+
+
 def move_to_applications_if_needed(ask, silent: bool = False, wait_pid: int = 0) -> bool:
     """macOS: running from the disk image -> copy into /Applications ourselves and reopen.
 
@@ -111,21 +143,22 @@ def move_to_applications_if_needed(ask, silent: bool = False, wait_pid: int = 0)
     volume = str(app.parent) if from_image else ""
     dest = Path("/Applications/Zukko.app")
     try:
-        if dest.exists():
-            old = dest.with_name("Zukko.app.old")
-            if old.exists():
-                shutil.rmtree(str(old), ignore_errors=True)
-            dest.rename(old)
-            try:
-                shutil.copytree(str(app), str(dest), symlinks=True)
-            except Exception:
-                if dest.exists():
-                    shutil.rmtree(str(dest), ignore_errors=True)
-                old.rename(dest)
+        try:
+            _replace_app(app, dest)
+        except PermissionError:
+            # macOS "App Management" blocked us: open the right Settings pane and retry for a minute.
+            import time
+            subprocess.Popen(["open", "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_AppBundles"])
+            _notify_mac("Zukko", _t("inst_allow"))
+            for _ in range(30):
+                time.sleep(2)
+                try:
+                    _replace_app(app, dest)
+                    break
+                except PermissionError:
+                    continue
+            else:
                 raise
-            shutil.rmtree(str(old), ignore_errors=True)
-        else:
-            shutil.copytree(str(app), str(dest), symlinks=True)
         subprocess.call(["xattr", "-dr", "com.apple.quarantine", str(dest)],
                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         args = ["open", "-n", str(dest)] + (["--args", "--cleanup-volume", volume] if volume else [])

@@ -227,39 +227,101 @@ class Tracker:
 
 # --- actions -------------------------------------------------------------------------------
 class AirMouse:
-    """Index fingertip → screen cursor (smoothed); pinch → click."""
+    """Index fingertip → screen cursor (smoothed); pinch → click.
+
+    macOS: moving uses CGWarpMouseCursorPosition (works without extra permission);
+    clicking needs Accessibility (Settings → Shortcuts → Grant access).
+    Windows: SetCursorPos / mouse_event. Linux: pynput."""
 
     def __init__(self, screen_w, screen_h):
         self.sw, self.sh = screen_w, screen_h
         self.pos = None
+        self.backend = None
+        self.needs_permission = False
+        self.error = ""
         try:
-            from pynput.mouse import Button, Controller
-            self.mouse, self.button = Controller(), Button.left
-        except Exception:
-            self.mouse = None
+            if OS == "Darwin":
+                import Quartz
+                self.Q = Quartz
+                b = Quartz.CGDisplayBounds(Quartz.CGMainDisplayID())
+                self.sw, self.sh = b.size.width, b.size.height
+                self.backend = "mac"
+                from .hotkeys import mac_trusted
+                self.needs_permission = not mac_trusted()
+            elif OS == "Windows":
+                import ctypes
+                self.u32 = ctypes.windll.user32
+                self.sw, self.sh = self.u32.GetSystemMetrics(0), self.u32.GetSystemMetrics(1)
+                self.backend = "win"
+            else:
+                from pynput.mouse import Button, Controller
+                self.mouse, self.button = Controller(), Button.left
+                self.backend = "pynput"
+        except Exception as e:
+            self.error = str(e) or type(e).__name__
+            try:
+                from pynput.mouse import Button, Controller
+                self.mouse, self.button = Controller(), Button.left
+                self.backend = "pynput"
+            except Exception:
+                self.backend = None
 
-    def move(self, x, y):
-        if not self.mouse:
-            return
+    def target(self, x, y):
         # use the middle 70% of the picture so the corners are reachable
         nx = min(1.0, max(0.0, (x - 0.15) / 0.7))
         ny = min(1.0, max(0.0, (y - 0.15) / 0.7))
-        target = (nx * self.sw, ny * self.sh)
+        return nx * (self.sw - 1), ny * (self.sh - 1)
+
+    def move(self, x, y):
+        if not self.backend:
+            return
+        tx, ty = self.target(x, y)
         if self.pos is None:
-            self.pos = target
-        k = 0.35
-        self.pos = (self.pos[0] + (target[0] - self.pos[0]) * k, self.pos[1] + (target[1] - self.pos[1]) * k)
+            self.pos = (tx, ty)
+        # faster when far, steady when close: no jitter, no lag
+        dist = abs(tx - self.pos[0]) + abs(ty - self.pos[1])
+        k = 0.25 if dist < 40 else 0.5
+        self.pos = (self.pos[0] + (tx - self.pos[0]) * k, self.pos[1] + (ty - self.pos[1]) * k)
+        px, py = int(self.pos[0]), int(self.pos[1])
         try:
-            self.mouse.position = (int(self.pos[0]), int(self.pos[1]))
-        except Exception:
-            self.mouse = None
+            if self.backend == "mac":
+                Q = self.Q
+                if not self.needs_permission:
+                    ev = Q.CGEventCreateMouseEvent(None, Q.kCGEventMouseMoved, (px, py), Q.kCGMouseButtonLeft)
+                    Q.CGEventPost(Q.kCGHIDEventTap, ev)
+                else:
+                    Q.CGWarpMouseCursorPosition((px, py))
+                    Q.CGAssociateMouseAndMouseCursorPosition(True)
+            elif self.backend == "win":
+                self.u32.SetCursorPos(px, py)
+            else:
+                self.mouse.position = (px, py)
+        except Exception as e:
+            self.error = str(e)[:80]
 
     def click(self):
-        if self.mouse:
-            try:
+        if not self.backend or self.pos is None:
+            return False
+        px, py = int(self.pos[0]), int(self.pos[1])
+        try:
+            if self.backend == "mac":
+                if self.needs_permission:
+                    from .hotkeys import mac_trusted
+                    self.needs_permission = not mac_trusted()
+                    if self.needs_permission:
+                        return False
+                Q = self.Q
+                for kind in (Q.kCGEventLeftMouseDown, Q.kCGEventLeftMouseUp):
+                    Q.CGEventPost(Q.kCGHIDEventTap, Q.CGEventCreateMouseEvent(None, kind, (px, py), Q.kCGMouseButtonLeft))
+            elif self.backend == "win":
+                self.u32.mouse_event(0x0002, 0, 0, 0, 0)
+                self.u32.mouse_event(0x0004, 0, 0, 0, 0)
+            else:
                 self.mouse.click(self.button)
-            except Exception:
-                pass
+            return True
+        except Exception as e:
+            self.error = str(e)[:80]
+            return False
 
 
 # --- the window ----------------------------------------------------------------------------
@@ -325,8 +387,14 @@ class VisionWindow:
                 a.handle("yo'q")
             self.flash = ("NO", time.time())
         elif g == "pinch":
-            self.mouse.click()
-            self.flash = (t("vis_click"), time.time())
+            if self.mouse.click():
+                self.flash = (t("vis_click"), time.time())
+            elif self.mouse.needs_permission:
+                self.flash = (t("vis_need_access"), time.time())
+                if not getattr(self, "_asked_access", False):
+                    self._asked_access = True
+                    from .hotkeys import mac_request_access
+                    mac_request_access()
 
     def _loop(self):
         if not self.alive:
@@ -399,7 +467,7 @@ class VisionWindow:
             cv.create_oval(tip[0] - 14, tip[1] - 14, tip[0] + 14, tip[1] + 14, outline=gold, width=2, dash=(3, 3))
             if k == 0:
                 gesture = classify(pts)
-                if gesture in ("point", "pinch") and self.app.cfg.get("air_mouse", True):
+                if gesture == "point" and self.app.cfg.get("air_mouse", True):  # frozen while pinching = precise clicks
                     self.mouse.move(*hand[8])
         fired = self.gate.update(gesture, now)
         if fired:
@@ -438,3 +506,7 @@ class VisionWindow:
         if text and now - at < 1.2:
             cv.create_text(W / 2, 40, text=text, fill=gold, font=self.f_big)
         cv.create_text(W / 2, H - 8, text=self.t("vis_hint"), fill=C["muted"], font=f_mono, anchor="s")
+        if self.mouse.needs_permission and self.app.cfg.get("air_mouse", True):
+            cv.create_text(W / 2, 74, text=self.t("vis_need_access"), fill=gold, font=f_mono)
+        if not self.mouse.backend:
+            cv.create_text(W / 2, 74, text=self.t("vis_no_mouse", e=self.mouse.error), fill=gold, font=f_mono)

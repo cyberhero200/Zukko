@@ -27,7 +27,7 @@ def test_words():
     assert num_to_words(14) == "o'n to'rt"
     assert num_to_words(2026) == "ikki ming yigirma olti"
     assert numbers_to_speech("Bugun 5-dekabr") == "Bugun beshinchi dekabr"
-    assert numbers_to_speech("soat 14:30") == "soat o'n to'rt dan o'ttiz daqiqa o'tdi"
+    assert numbers_to_speech("soat 14:30") == "soat o'n to'rt o'ttiz"
 
 
 @pytest.mark.parametrize("raw,name,args", [

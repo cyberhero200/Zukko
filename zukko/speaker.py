@@ -50,14 +50,39 @@ def find_espeak(cfg: dict):
     return None, None
 
 
+_UZ_WORDS = [
+    (r"\bYouTube\b", "Yutub"), (r"\bGoogle\b", "Gugl"), (r"\bWi-?Fi\b", "vay fay"), (r"\bAI\b", "sun'iy intellekt"),
+    (r"\bIP\b", "ay pi"), (r"\bPDF\b", "pi di ef"), (r"\bCPU\b", "protsessor"), (r"\bRAM\b", "operativ xotira"),
+    (r"\bUSD\b", "dollar"), (r"\bEUR\b", "yevro"), (r"\bRUB\b", "rubl"), (r"\bUZS\b", "so'm"),
+    (r"\bGB\b", "gigabayt"), (r"\bMB\b", "megabayt"), (r"\bkm\b", "kilometr"), (r"\bkg\b", "kilogramm"),
+    (r"°C|°", " daraja"), (r"%", " foiz"), (r"\bGitHub\b", "Githab"), (r"\bOllama\b", "Olama"),
+    (r"\bChatGPT\b", "Chat Ji Pi Ti"), (r"\bTelegram\b", "Telegram"), (r"&", " va "), (r"\+", " qo'shuv "), (r"=", " teng "),
+]
+_UZ_MONTHS = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"]
+_EMOJI_RE = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F\u200d]")
+_URL_RE = re.compile(r"https?://\S+|www\.\S+")
+
+
 def prepare(text: str, english: bool = False) -> str:
-    """Make text nice to hear: no file paths, numbers as Uzbek words."""
+    """Make text nice to hear: no paths, links, emoji or markdown; numbers, dates, units as words."""
+    text = _URL_RE.sub(" link " if english else " havola ", text or "")
     text = _PATH_RE.sub("", text)
+    text = _EMOJI_RE.sub("", text)
+    text = re.sub(r"[*_`#>]+", "", text)                       # markdown
+    text = re.sub(r"(?m)^\s*[-•]\s+", "", text)               # bullet points
+    text = re.sub(r"\s*[—–]\s*", ", ", text)                   # dashes become a short pause
     text = text.replace("ʻ", "'").replace("’", "'").replace("ʼ", "'")
+    text = re.sub(r"(?<=\d) (?=\d{3}\b)", "", text)            # 1 285 050 -> 1285050
     if english:
-        return text.strip(" :")
-    text = text.replace("YouTube", "Yutub").replace("Google", "Gugl")
-    return numbers_to_speech(text).strip(" :")
+        return re.sub(r"\s+", " ", text).strip(" :,")
+    # 06.12.2026 -> 6-dekabr 2026-yil
+    text = re.sub(r"\b(\d{1,2})\.(\d{1,2})\.(\d{4})\b",
+                  lambda m: "%d-%s %s-yil" % (int(m.group(1)), _UZ_MONTHS[int(m.group(2)) - 1], m.group(3))
+                  if 1 <= int(m.group(2)) <= 12 else m.group(0), text)
+    for pat, rep in _UZ_WORDS:
+        text = re.sub(pat, rep, text)
+    text = numbers_to_speech(text)
+    return re.sub(r"\s+", " ", text).strip(" :,")
 
 
 NEURAL_VOICES = {
@@ -136,12 +161,19 @@ class Speaker:
         self._lock = threading.Lock()
         self._neural_ok = True  # turned off after repeated failures for this session
         self._fails = 0
+        self._own_ok = True
 
     @property
     def available(self) -> bool:
         return self.exe is not None or self._neural_possible()
 
+    def _own_voice(self) -> bool:
+        return (self.cfg.get("voice_engine") == "own" and self.cfg.get("eleven_key") and self.cfg.get("eleven_voice_id")
+                and self._own_ok and bool(_player()))
+
     def _neural_possible(self) -> bool:
+        if self._own_voice():
+            return True
         if self.cfg.get("voice_engine", "auto") == "espeak" or not self._neural_ok or not _player():
             return False
         try:
@@ -171,6 +203,8 @@ class Speaker:
         lang = "en" if self.cfg.get("language") == "en" else "uz"
         voice = self.cfg.get("neural_voice") or NEURAL_VOICES[lang][self.cfg.get("voice_gender", "male")]
         rate = self.cfg.get("neural_rate", "+0%")
+        if self._own_voice():
+            voice, rate = "eleven:" + self.cfg["eleven_voice_id"], lang
         chunks = split_sentences(prepare(text, english=(lang == "en")))
         if not chunks:
             return True
@@ -214,6 +248,25 @@ class Speaker:
         if os.path.isfile(cached) and os.path.getsize(cached) > 0:
             return cached
         tmp = cached + ".part%d" % i
+        if voice.startswith("eleven:"):
+            try:
+                from .voice_clone import speak_mp3
+                audio = speak_mp3(self.cfg["eleven_key"], voice.split(":", 1)[1], chunk, lang=rate,
+                                  model=self.cfg.get("eleven_model", ""))
+                with open(tmp, "wb") as f:
+                    f.write(audio)
+                os.replace(tmp, cached)
+                _trim_cache(cache)
+                return cached
+            except Exception as e:
+                try:
+                    from .safety import log
+                    log("own voice failed: %s" % e)
+                except Exception:
+                    pass
+                self._own_ok = False   # quota/key problem: Sardor/Madina take over this session
+                return self._synth(chunk, NEURAL_VOICES["en" if rate == "en" else "uz"][self.cfg.get("voice_gender", "male")],
+                                   self.cfg.get("neural_rate", "+0%"), i)
 
         async def synth():
             import edge_tts

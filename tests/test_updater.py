@@ -77,3 +77,50 @@ def test_install_helper_finds_only_zukko_installers(tmp_path, monkeypatch):
 def test_cleanup_skips_when_not_packaged():
     from zukko import install_helper
     assert install_helper.cleanup_after_install({}) == 0
+
+
+# --- verified downloads ------------------------------------------------------------------------
+import hashlib
+import http.server
+import threading
+from functools import partial
+
+import pytest
+
+from zukko import updater
+
+
+@pytest.fixture
+def server(tmp_path):
+    payload = b"zukko-installer-" * 5000
+    (tmp_path / "Zukko-Setup-Windows.exe").write_bytes(payload)
+    handler = partial(http.server.SimpleHTTPRequestHandler, directory=str(tmp_path))
+    handler.log_message = lambda *a: None
+    httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    yield "http://127.0.0.1:%d/Zukko-Setup-Windows.exe" % httpd.server_port, payload
+    httpd.shutdown()
+
+
+def _up(url, payload, digest):
+    asset = {"name": "Zukko-Setup-Windows.exe", "size": len(payload), "browser_download_url": url,
+             "digest": "sha256:" + digest}
+    return updater.Update(version="9.9.9", notes="", url=url, asset=asset["name"], size=len(payload), assets=[asset])
+
+
+def test_download_verifies_checksum(server):
+    url, payload = server
+    up = _up(url, payload, hashlib.sha256(payload).hexdigest())
+    seen = []
+    path = updater.download(up, progress=seen.append)
+    assert path.read_bytes() == payload and seen[-1] == 100
+    assert updater.prepared(up) == path          # second time: instant, no re-download
+
+
+def test_download_rejects_tampered_file(server):
+    url, payload = server
+    up = _up(url, payload, "0" * 64)
+    up.version = "9.9.8"
+    with pytest.raises(updater.UpdateError):
+        updater.download(up, attempts=1)
+    assert updater.prepared(up) is None

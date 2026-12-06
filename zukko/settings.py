@@ -243,7 +243,8 @@ class Settings:
                      hint=t("set_listen_hint"))
         self._group(t("set_g_speak"))
         self._toggle(t("set_speak"), "speak")
-        self._choice(t("set_engine"), ("voice_engine",), [("auto", t("set_engine_auto")), ("espeak", t("set_engine_espeak"))])
+        self._choice(t("set_engine"), ("voice_engine",), [("auto", t("set_engine_auto")), ("own", t("set_engine_own")),
+                                                         ("espeak", t("set_engine_espeak"))])
         self._choice(t("set_gender"), ("voice_gender",), [("male", t("set_male")), ("female", t("set_female"))])
         speed = next((k for k, v in SPEEDS.items() if v[1] == self.draft.get("voice_speed", 145)), "normal")
         self._label(t("set_speed"))
@@ -254,6 +255,80 @@ class Settings:
                        font=F("small", "bold"), padx=12, pady=5).pack(side="left", padx=(0, 6))
         FlatButton(self.body, t("set_test_voice"), self._test_voice, kind="secondary",
                    font=F("small", "bold")).pack(anchor="w", pady=(14, 4))
+        self._own_voice_card()
+
+    def _own_voice_card(self):
+        """Speak in the user's own voice (ElevenLabs cloning), set up from here."""
+        from .i18n import lang
+        from .voice_clone import SCRIPT_EN, SCRIPT_UZ
+        card = self._group(t("set_g_own"))
+        bg = C["panel"]
+        tk.Label(card, text=t("own_desc"), font=self.small, fg=C["muted"], bg=bg, wraplength=520,
+                 justify="left").pack(anchor="w", pady=(2, 8))
+        grid = tk.Frame(card, bg=bg)
+        grid.pack(fill="x")
+        for i, (label, field, secret) in enumerate(((t("set_key"), "eleven_key", True), (t("own_voice_id"), "eleven_voice_id", False))):
+            tk.Label(grid, text=label, font=self.small, fg=C["muted"], bg=bg, width=12, anchor="w").grid(row=i, column=0, sticky="w", pady=2)
+            self._entry(grid, (field,), secret=secret, width=30).grid(row=i, column=1, sticky="w", pady=2)
+        FlatButton(grid, t("set_get_key") + " ↗", lambda: webbrowser.open("https://elevenlabs.io/app/settings/api-keys"),
+                   kind="ghost", font=F("small", "bold"), padx=4, pady=0).grid(row=0, column=2, padx=6)
+        tk.Label(card, text=t("own_read_this"), font=F("small", "bold"), fg=C["gold"], bg=bg).pack(anchor="w", pady=(12, 4))
+        tk.Label(card, text=SCRIPT_UZ if lang() == "uz" else SCRIPT_EN, font=self.font, fg=C["text"], bg=C["bot"],
+                 wraplength=500, justify="left", anchor="w", padx=12, pady=10).pack(fill="x")
+        row = tk.Frame(card, bg=bg)
+        row.pack(fill="x", pady=(10, 2))
+        status = tk.Label(row, text=("✓ " + t("own_ready")) if self.draft.get("eleven_voice_id") else "",
+                          font=self.small, fg=C["accent"], bg=bg, wraplength=320, justify="left")
+        FlatButton(row, t("own_record"), lambda: self._record_voice(status), kind="primary",
+                   font=F("small", "bold"), padx=12, pady=6).pack(side="left")
+        status.pack(side="left", padx=10)
+
+    def _record_voice(self, status):
+        from . import voice_clone
+
+        def say(text, color=None):
+            def apply():
+                try:
+                    if status.winfo_exists():
+                        status.configure(text=text, fg=color or C["accent"])
+                except tk.TclError:
+                    pass
+            try:
+                self.win.after(0, apply)
+            except (tk.TclError, RuntimeError):
+                pass
+
+        key = (self.draft.get("eleven_key") or "").strip()
+        if not key:
+            say(t("own_need_key"), C["gold"])
+            return
+
+        def work():
+            listener = getattr(self.app.assistant, "listener", None)
+            if listener:
+                listener.paused = True
+            try:
+                wav = voice_clone.record(60, lambda left, lvl: say(t("own_recording", s=left) + "  " + "▮" * int(lvl * 10)))
+            except Exception as e:
+                say(t("own_failed", e=str(e)[:90]), C["gold"])
+                return
+            finally:
+                if listener:
+                    listener.paused = False
+            say(t("own_uploading"))
+            try:
+                name = "Zukko - %s" % (self.app.assistant.brain.memory.name or "me")
+                vid = voice_clone.clone(key, name, wav)
+            except Exception as e:
+                say(t("own_failed", e=str(e)[:120]), C["gold"])
+                return
+
+            def done():
+                self._put(("eleven_voice_id",), vid)
+                self._put(("voice_engine",), "own")
+                self.render()
+            self.win.after(0, done)
+        threading.Thread(target=work, daemon=True).start()
 
     def _set_speed(self, key):
         rate, wpm = SPEEDS[key]

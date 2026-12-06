@@ -19,7 +19,7 @@ on:
       version:
         description: "Version to release (e.g. 0.2.0)"
         required: true
-        default: "1.1.0"
+        default: "1.2.0"
 
 permissions:
   contents: write
@@ -73,7 +73,7 @@ jobs:
         run: |
           SEP=":"; [ "$RUNNER_OS" = "Windows" ] && SEP=";"
           ICON=zukko/assets/zukko.ico; EXTRA=""
-          if [ "$RUNNER_OS" = "macOS" ]; then ICON=packaging/macos/zukko.icns; EXTRA="--hidden-import AppKit --hidden-import ApplicationServices"; fi
+          if [ "$RUNNER_OS" = "macOS" ]; then ICON=packaging/macos/zukko.icns; EXTRA="--hidden-import AppKit --hidden-import ApplicationServices --hidden-import Quartz"; fi
           if python -c "import mediapipe" 2>/dev/null; then
             EXTRA="$EXTRA --collect-data mediapipe --collect-binaries mediapipe --collect-submodules mediapipe.tasks --hidden-import cv2"
           fi
@@ -155,6 +155,17 @@ jobs:
           m = re.search(r"^## " + re.escape(v) + r"\b.*?\n(.*?)(?=^## |\Z)", text, re.S | re.M)
           notes = (m.group(1).strip() if m else "") + "\n\n**Yuklab olish:** Mac (M1–M5) `.dmg` · Windows `.exe` · Linux `.deb` / `.AppImage`"
           open("release-notes.md", "w", encoding="utf-8").write(notes)
+          PY
+
+      - name: Checksums (the in-app updater verifies every download)
+        shell: bash
+        run: |
+          python - <<'PY'
+          import hashlib, pathlib
+          for f in pathlib.Path("out").iterdir():
+              if f.is_file() and not f.name.endswith(".sha256"):
+                  h = hashlib.sha256(f.read_bytes()).hexdigest()
+                  (f.parent / (f.name + ".sha256")).write_text("%s  %s\n" % (h, f.name))
           PY
 
       - name: Upload to the GitHub Release

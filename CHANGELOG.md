@@ -1,5 +1,13 @@
 # O'zgarishlar · Changelog
 
+## 1.2.0 — 2026-12-06 · Avtomatik yangilanish, barmoq-sichqoncha, o'z ovozingiz
+
+- 🔄 **Yangilanish endi o'zi yuklanadi:** yangi versiya chiqsa, Zukko uni fonda jim yuklab oladi, so'ng "Yangilanish tayyor — Hozir yangilash" deydi: bir bosish, Zukko o'zi qayta ochiladi. GitHub'ga kirish shart emas. Har 6 soatda tekshiradi
+- 🔒 **Xavfsiz:** har bir fayl GitHub'dagi SHA-256 nazorat summasi bilan tekshiriladi (buzilgan yoki o'zgartirilgan fayl o'chiriladi, o'rnatilmaydi); Mac'da yangi ilovaning imzosi va identifikatori tekshiriladi; uzilib qolgan yuklash davom ettiriladi (5 marta qayta urinadi); o'rnatishda xato bo'lsa, eski versiya joyida qoladi. macOS "Ilovalarni boshqarish" ruxsatini so'rasa, kerakli sozlama o'zi ochiladi va Zukko ruxsatni kutib, qayta urinadi
+- 🖱 **Barmoq-sichqoncha tuzatildi:** Mac'da kursor endi tizimning o'z vositasi bilan yuradi (ruxsatsiz ham), Windows'da SetCursorPos; chimdishda kursor qotadi — aniq bosish uchun. Bosishga Accessibility ruxsati kerak bo'lsa, oynada aytadi va so'raydi
+- 🗣 **O'z ovozingizda gapiradi:** Sozlamalar → Ovoz → "Mening ovozim": ElevenLabs kalitini kiriting, matnni 1 daqiqa o'qing — Zukko sizning ovozingizda javob beradi (internet va ElevenLabs pullik tarifi kerak; ishlamay qolsa Sardor/Madina ovoziga qaytadi)
+- 📖 **Yaxshiroq o'qiydi:** sanalar ("6-dekabr 2026-yil"), vaqt ("o'n yetti o'ttiz"), foiz, daraja, GB, valyuta kodlari, katta sonlar so'z bilan; havolalar, emoji va belgilar o'qilmaydi
+
 ## 1.1.0 — 2026-12-06 · Sozlamalar va yangi buyruqlar
 
 - 🛠 **Mac'da bo'sh Sozlamalar tuzatildi.** Sabab topildi: 0.9.1 dan beri tugma chizadigan kodda shrift funksiyasi import qilinmagan edi — Sozlamalar oynasi ochilishi bilan xato berib, bo'sh qolardi. Bunday xatolar endi testda avtomatik ushlanadi

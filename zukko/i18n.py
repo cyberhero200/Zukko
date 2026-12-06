@@ -753,3 +753,59 @@ EN.update({
     "set_cmd_hint": "Commands Zukko understands without AI. Press ▶ to try one, or just say it.",
     "set_cmd_search": "Search commands…",
 })
+
+# --- 1.2 updates ---------------------------------------------------------------------------------
+UZ.update({
+    "up_ready_title": "Yangilanish tayyor",
+    "up_ready_text": "Zukko {new} yuklab olindi va tekshirildi.\nBir bosishda o'rnatiladi, Zukko o'zi qayta ochiladi.",
+    "up_restart": "Hozir yangilash",
+    "up_retry": "Qayta urinish",
+    "up_safe": "Fayl GitHub'dagi nazorat summasi (SHA-256) bilan tekshiriladi. Xato bo'lsa, eski versiya joyida qoladi.",
+    "up_done": "Zukko {v} versiyasiga yangilandi. Nimalar yangi — Sozlamalar → Buyruqlar'da.",
+    "inst_allow": "Yangilash uchun: Tizim sozlamalari → Maxfiylik → Ilovalarni boshqarish → Zukko'ni yoqing.",
+})
+EN.update({
+    "up_ready_title": "Update ready",
+    "up_ready_text": "Zukko {new} is downloaded and verified.\nOne click installs it and Zukko reopens by itself.",
+    "up_restart": "Update now",
+    "up_retry": "Try again",
+    "up_safe": "The file is checked against its SHA-256 checksum from GitHub. If anything fails, your current version stays.",
+    "up_done": "Zukko was updated to {v}.",
+    "inst_allow": "To update: System Settings → Privacy & Security → App Management → turn on Zukko.",
+})
+UZ.update({
+    "vis_need_access": "Bosish uchun ruxsat kerak: Tizim sozlamalari → Maxfiylik → Accessibility → Zukko",
+    "vis_no_mouse": "Sichqonchani boshqarib bo'lmadi: {e}",
+})
+EN.update({
+    "vis_need_access": "Clicking needs permission: System Settings → Privacy → Accessibility → Zukko",
+    "vis_no_mouse": "Couldn't control the mouse: {e}",
+})
+UZ.update({
+    "set_engine_own": "Mening ovozim",
+    "set_g_own": "Mening ovozim",
+    "own_desc": "Zukko sizning ovozingizda gapiradi (ElevenLabs orqali, internet kerak). ElevenLabs kalitini kiriting, pastdagi matnni 1 daqiqa o'qing — tamom. Ovoz yozuvi va javob matnlari ElevenLabs'ga yuboriladi; ovozni klonlash ElevenLabs'ning pullik tarifida ishlaydi.",
+    "own_voice_id": "Voice ID",
+    "own_read_this": "Yozib olishda shuni o'qing:",
+    "own_record": "Ovozimni yozib olish (1 daqiqa)",
+    "own_recording": "Yozilmoqda… {s} s",
+    "own_uploading": "Ovozingiz tayyorlanmoqda…",
+    "own_ready": "Ovozingiz tayyor! Saqlashni bosing.",
+    "own_need_key": "Avval ElevenLabs kalitini kiriting.",
+    "own_bad_key": "Kalit ishlamadi — tekshirib, qayta kiriting.",
+    "own_failed": "Bo'lmadi: {e}",
+})
+EN.update({
+    "set_engine_own": "My voice",
+    "set_g_own": "My voice",
+    "own_desc": "Zukko speaks in your voice (via ElevenLabs, needs internet). Paste an ElevenLabs key, read the text below for one minute — done. The recording and reply texts are sent to ElevenLabs; voice cloning needs a paid ElevenLabs plan.",
+    "own_voice_id": "Voice ID",
+    "own_read_this": "Read this while recording:",
+    "own_record": "Record my voice (1 minute)",
+    "own_recording": "Recording… {s} s",
+    "own_uploading": "Preparing your voice…",
+    "own_ready": "Your voice is ready! Press Save.",
+    "own_need_key": "Paste your ElevenLabs key first.",
+    "own_bad_key": "That key didn't work — check it and try again.",
+    "own_failed": "Didn't work: {e}",
+})

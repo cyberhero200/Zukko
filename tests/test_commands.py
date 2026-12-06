@@ -53,3 +53,12 @@ def test_no_undefined_names():
     out = subprocess.run([sys.executable, "-m", "pyflakes", str(root)], capture_output=True, text=True).stdout
     bad = [line for line in out.splitlines() if "undefined name" in line]
     assert not bad, "\n".join(bad)
+
+
+def test_speech_text_is_cleaned():
+    from zukko.speaker import prepare
+    out = prepare("100 USD = 1 285 050 so'm (06.12.2026). 🔥 **Tayyor** — https://x.uz. CPU 18%, 25°C, soat 17:30")
+    assert "yuz dollar teng bir million ikki yuz sakson besh ming ellik so'm" in out
+    assert "dekabr" in out and "havola" in out and "protsessor o'n sakkiz foiz" in out
+    assert "yigirma besh daraja" in out and "o'n yetti o'ttiz" in out
+    assert "*" not in out and "http" not in out and "🔥" not in out
