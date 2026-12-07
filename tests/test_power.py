@@ -68,7 +68,8 @@ def test_find_by_content(tmp_path, monkeypatch):
 
 
 def test_images_to_pdf(tmp_path, monkeypatch):
-    from PIL import Image
+    import pytest
+    Image = pytest.importorskip("PIL.Image")
     paths = []
     for i in range(3):
         p = tmp_path / ("p%d.png" % i)
