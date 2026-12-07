@@ -282,6 +282,7 @@ class Settings:
         self._toggle(t("set_wake_word").replace("Zukko", name), "wake_word", hint=t("set_wake_word_hint"))
         self._toggle(t("set_chime"), "wake_chime")
         self._group(t("set_g_understand"))
+        self._whisper_row()
         self._toggle(t("set_bilingual"), "bilingual", hint=t("set_bilingual_hint"))
         if self.draft.get("stt_cloud") is None:
             self.draft["stt_cloud"] = False
@@ -302,6 +303,43 @@ class Settings:
         FlatButton(self.body, t("set_test_voice"), self._test_voice, kind="secondary",
                    font=F("small", "bold")).pack(anchor="w", pady=(14, 4))
         self._own_voice_card()
+
+    def _whisper_row(self):
+        """Accurate offline Uzbek recognition (Whisper, ~210 MB once)."""
+        from . import whisper_stt
+        card = self.body
+        self._choice(t("set_stt_engine"), ("stt_engine",),
+                     [("auto", t("set_stt_auto")), ("vosk", t("set_stt_fast"))], hint=t("set_stt_hint"))
+        row = tk.Frame(card, bg=C["panel"])
+        row.pack(fill="x", pady=(4, 6))
+        if whisper_stt.ready():
+            tk.Label(row, text="✓ " + t("stt_ready"), font=self.small, fg=C["accent"], bg=C["panel"]).pack(side="left")
+            return
+        if not whisper_stt.deps_ok():
+            tk.Label(row, text=t("stt_not_in_build"), font=self.small, fg=C["muted"], bg=C["panel"], wraplength=480,
+                     justify="left").pack(side="left")
+            return
+        status = tk.Label(row, text="", font=self.small, fg=C["accent"], bg=C["panel"])
+        FlatButton(row, t("stt_download"), lambda: self._get_whisper(status), kind="primary",
+                   font=F("small", "bold"), padx=12, pady=6).pack(side="left")
+        status.pack(side="left", padx=10)
+
+    def _get_whisper(self, status):
+        from . import whisper_stt
+
+        def say(text):
+            try:
+                self.win.after(0, lambda: status.winfo_exists() and status.configure(text=text))
+            except (tk.TclError, RuntimeError):
+                pass
+
+        def work():
+            try:
+                whisper_stt.download(lambda p: say(t("stt_downloading", p=p)))
+                say("✓ " + t("stt_ready"))
+            except Exception as e:
+                say(t("own_failed", e=str(e)[:90]))
+        threading.Thread(target=work, daemon=True).start()
 
     def _owner_card(self):
         """Only the owner's voice: enroll 5 short phrases, then others/TV/noise are ignored."""

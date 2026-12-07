@@ -154,6 +154,11 @@ class App:
                     self.pick_region()
                 elif kind == "feedback":
                     self.open_feedback()
+                elif kind == "point":
+                    from .region import PointAt
+                    fx, fy, label = text.split("|", 2)
+                    PointAt(self.root, float(fx) * self.root.winfo_screenwidth(),
+                            float(fy) * self.root.winfo_screenheight(), label)
                 elif kind == "routine":
                     import re as _re
                     from .intents import parse as _parse
@@ -541,6 +546,25 @@ class App:
         if self.assistant.start_listening():
             self.status.configure(text=self.assistant.idle_status())
             self._fetch_second_language()
+            self.root.after(20000, self._fetch_whisper)
+
+    def _fetch_whisper(self):
+        """Accurate Uzbek recognition: download once in the background on computers with ≥ 6 GB RAM."""
+        from . import whisper_stt
+        if (self.cfg.get("stt_engine", "auto") != "auto" or whisper_stt.ready() or not whisper_stt.deps_ok()
+                or not whisper_stt.recommended() or getattr(self, "_fetching_whisper", False)):
+            return
+        self._fetching_whisper = True
+
+        def work():
+            try:
+                whisper_stt.download()
+                self.events.put(("status", t("stt_ready")))
+            except Exception:
+                pass
+            finally:
+                self._fetching_whisper = False
+        threading.Thread(target=work, daemon=True).start()
 
     def _fetch_second_language(self):
         """Bilingual hearing: quietly download the other language's small model (~40-50 MB) once."""

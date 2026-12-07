@@ -406,6 +406,60 @@ class Skills(MoreSkills):
                 pass
         return t("doc_summary_local", file=name, s=local_summary(text), w=len(text.split()))
 
+    def capture_screen(self):
+        """PNG bytes of the main screen (≤1600 px), or None. Never kept on disk."""
+        import tempfile
+        path = os.path.join(tempfile.gettempdir(), "zukko_screen.png")
+        ok = False
+        try:
+            from PIL import ImageGrab
+            img = ImageGrab.grab()
+            img.thumbnail((1600, 1600))
+            img.save(path)
+            ok = True
+        except Exception:
+            if OS == "Darwin":
+                ok = subprocess.call(["screencapture", "-x", path]) == 0
+        if not ok:
+            return None
+        try:
+            with open(path, "rb") as f:
+                return f.read()
+        finally:
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+
+    def locate_on_screen(self, target: str):
+        """Ask the vision AI where something is → (fx, fy, label) as 0..1 fractions, or None."""
+        import json
+        png = self.capture_screen()
+        if not png:
+            return None
+        q = ('Find "%s" on this screenshot. Reply ONLY with JSON: {"x": <0..1 from left>, "y": <0..1 from top>, '
+             '"label": "<2-4 words>"} for the centre of that element, or {"x": null} if it is not visible.' % target)
+        raw = self.ai.look(png, q)
+        m = re.search(r"\{.*\}", raw or "", re.S)
+        if not m:
+            return None
+        try:
+            d = json.loads(m.group(0))
+            x, y = d.get("x"), d.get("y")
+            if x is None or y is None:
+                return None
+            x, y = float(x), float(y)
+            if x > 1.5 or y > 1.5:      # some models answer in pixels of the 1600-px image
+                from PIL import Image
+                import io
+                w, h = Image.open(io.BytesIO(png)).size
+                x, y = x / w, y / h
+            if 0 <= x <= 1 and 0 <= y <= 1:
+                return x, y, str(d.get("label") or target)[:40]
+        except Exception:
+            return None
+        return None
+
     def screen_look(self, question: str = "") -> str:
         if self.ai is None or not self.ai.vision_ready():
             return t("screen_need_ai")

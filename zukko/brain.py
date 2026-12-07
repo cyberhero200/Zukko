@@ -25,6 +25,7 @@ class Reply:
     vision: str = ""        # "on" / "off": Zukko Vision camera mode
     dictate: bool = False   # start dictation into the focused app
     feedback: bool = False  # open a prefilled GitHub issue
+    point: tuple = ()       # (fx, fy, label): ring this spot on the screen
 
 
 # Intents whose skill takes no arguments.
@@ -157,6 +158,26 @@ class Brain:
             cfg.setdefault("routines", []).append(r)
             config.save(cfg)
             return Reply(t("routine_saved", what=_routine_label(r)))
+        # "where is X on my screen?" → the AI finds it, Zukko rings it on screen
+        m = re.match(r"^(?:ekranda |ekrandagi )?(.+?)\s+(?:tugmasi |tugma |belgisi )?(?:qayerda|qani|qaysi joyda)(?: turibdi| joylashgan)?$", norm) \
+            or re.match(r"^(?:where(?: is|s)|show me where|point (?:at|to))\s+(?:the\s+)?(.+?)(?:\s+(?:is|button))?(?:\s+on (?:the|my) screen)?$", norm)
+        if m and (re.search(r"\b(ekran|tugma|belgi|menyu|screen|button|icon|menu)\w*", norm) or norm.startswith(("where", "show me", "point"))):
+            target = re.sub(r"\b(ekran\w*|tugma\w*|belgi\w*)\b", " ", m.group(1)).strip() or m.group(1)
+            if not self.ai.enabled:
+                return Reply(t("screen_need_ai"))
+
+            def find():
+                hit = self.skills.locate_on_screen(target)
+                if not hit:
+                    return t("point_none", what=target)
+                self.point_at = hit
+                return t("point_here", what=hit[2])
+            r = self._tool("screen_look", find)
+            hit = getattr(self, "point_at", None)
+            self.point_at = None
+            if hit:
+                r.point = hit
+            return r
         # windows
         pairs = power.parse_arrange(text)
         if pairs:

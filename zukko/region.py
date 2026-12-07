@@ -59,3 +59,56 @@ class RegionPicker:
             self.win.destroy()
         except tk.TclError:
             pass
+
+
+class PointAt:
+    """A glowing ring + label over one spot of the screen for a few seconds ("it's here")."""
+
+    SIZE = 220
+
+    def __init__(self, root, x, y, label="", seconds=4.0):
+        import platform
+        s = self.SIZE
+        w = self.win = tk.Toplevel(root)
+        w.overrideredirect(True)
+        bg = "#010203"
+        try:
+            if platform.system() == "Darwin":
+                w.wm_attributes("-transparent", True)
+                bg = "systemTransparent"
+            elif platform.system() == "Windows":
+                w.wm_attributes("-transparentcolor", bg)
+            else:
+                w.wm_attributes("-alpha", 0.85)
+            w.wm_attributes("-topmost", True)
+        except tk.TclError:
+            pass
+        w.configure(bg=bg)
+        w.geometry("%dx%d+%d+%d" % (s, s, int(x - s / 2), int(y - s / 2)))
+        self.cv = tk.Canvas(w, width=s, height=s, bg=bg, highlightthickness=0)
+        self.cv.pack()
+        self.label = label
+        self.frame = 0
+        self.frames = int(seconds * 25)
+        self._tick()
+
+    def _tick(self):
+        if self.frame >= self.frames:
+            try:
+                self.win.destroy()
+            except tk.TclError:
+                pass
+            return
+        cv, s = self.cv, self.SIZE
+        c = s / 2
+        cv.delete("all")
+        phase = (self.frame % 25) / 25.0
+        for k in range(2):
+            r = 14 + ((phase + k * 0.5) % 1.0) * 60
+            cv.create_oval(c - r, c - r, c + r, c + r, outline=C["accent"], width=3)
+        cv.create_oval(c - 9, c - 9, c + 9, c + 9, outline=C["gold"], width=4)
+        if self.label:
+            cv.create_text(c + 1, c + 92, text=self.label[:28], fill="#000000", font=("Helvetica", 14, "bold"))
+            cv.create_text(c, c + 91, text=self.label[:28], fill="#FFFFFF", font=("Helvetica", 14, "bold"))
+        self.frame += 1
+        self.win.after(40, self._tick)

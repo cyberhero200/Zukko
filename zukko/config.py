@@ -45,6 +45,7 @@ DEFAULTS = {
     "wake_word": True,         # "Zukko" opens the mic in every mode, like "Hey Siri"
     "wake_chime": True,        # short sound when it starts listening
     "bilingual": True,         # also understand English (second small model, ~40 MB)
+    "stt_engine": "auto",      # auto: offline Uzbek Whisper when downloaded, else Vosk · "vosk" · "whisper"
     "stt_cloud": False,        # ElevenLabs Scribe re-checks commands (needs the ElevenLabs key)
     "owner_only": False,       # ignore voices that aren't the enrolled owner's
     "owner_level": "normal",   # soft | normal | strict

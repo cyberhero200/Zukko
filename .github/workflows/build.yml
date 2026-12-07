@@ -19,7 +19,7 @@ on:
       version:
         description: "Version to release (e.g. 0.2.0)"
         required: true
-        default: "2.0.0"
+        default: "2.1.0"
 
 permissions:
   contents: write
@@ -74,6 +74,9 @@ jobs:
           SEP=":"; [ "$RUNNER_OS" = "Windows" ] && SEP=";"
           ICON=zukko/assets/zukko.ico; EXTRA=""
           if [ "$RUNNER_OS" = "macOS" ]; then ICON=packaging/macos/zukko.icns; EXTRA="--hidden-import AppKit --hidden-import ApplicationServices --hidden-import Quartz"; fi
+          if python -c "import ctranslate2, tokenizers" 2>/dev/null; then
+            EXTRA="$EXTRA --collect-binaries ctranslate2 --collect-data ctranslate2 --hidden-import tokenizers"
+          fi
           if python -c "import mediapipe" 2>/dev/null; then
             EXTRA="$EXTRA --collect-data mediapipe --collect-binaries mediapipe --collect-submodules mediapipe.tasks --hidden-import cv2"
           fi

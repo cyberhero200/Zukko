@@ -205,12 +205,7 @@ class Assistant:
         from . import power
 
         def work():
-            spoken = text
-            audio = self.listener.last_audio if self.listener else b""
-            key = self.cfg.get("eleven_key")
-            if self.cfg.get("stt_cloud") and key and len(audio) > 16000:
-                from . import cloud_stt
-                spoken = cloud_stt.transcribe(key, audio, self.cfg.get("language", "uz")) or text
+            spoken = self.better_text(text)
             clean = power.clean_dictation(spoken)
             ok = power.type_text(clean)
             self.emit("partial", "")
@@ -243,27 +238,55 @@ class Assistant:
         self.emit("status", t("st_hearing"))
         self.emit("wake", "")
 
-    def _dispatch_spoken(self, command: str) -> None:
-        """Optionally re-transcribe the phrase with the cloud (much better Uzbek), then handle it."""
+    def better_text(self, fallback: str) -> str:
+        """Re-read the last phrase with the best recogniser available:
+        ElevenLabs Scribe (if switched on) → offline Uzbek Whisper (if downloaded) → Vosk's text."""
         audio = self.listener.last_audio if self.listener else b""
+        if len(audio) < 16000:
+            return fallback
+        lang = self.cfg.get("language", "uz")
         key = self.cfg.get("eleven_key")
-        if not (self.cfg.get("stt_cloud") and key and len(audio) > 16000):
-            self.handle(command)
-            return
-
-        def work():
+        if self.cfg.get("stt_cloud") and key:
             from . import cloud_stt
-            better = cloud_stt.transcribe(key, audio, self.cfg.get("language", "uz"))
+            text = cloud_stt.transcribe(key, audio, lang)
+            if text:
+                return text
+        if self.cfg.get("stt_engine", "auto") in ("auto", "whisper"):
+            from . import whisper_stt
+            if whisper_stt.ready():
+                self.emit("status", t("st_understanding"))
+                text = whisper_stt.transcribe(audio, lang, self._hotwords())
+                if text:
+                    return text
+        return fallback
+
+    def _hotwords(self):
+        """Names Whisper should spell right: Zukko, the user, their most used apps."""
+        words = [self.cfg.get("name", "Zukko"), "YouTube", "Telegram", "Google", "Spotify", "Instagram"]
+        try:
+            for fav in self.brain.memory.favourites(8):
+                name = fav[0] if isinstance(fav, (list, tuple)) else str(fav)
+                if name.startswith("app:"):
+                    words.append(name[4:].title())
+            if self.brain.memory.name:
+                words.append(self.brain.memory.name)
+        except Exception:
+            pass
+        return list(dict.fromkeys(w for w in words if w))[:14]
+
+    def _dispatch_spoken(self, command: str) -> None:
+        """Re-read the phrase with the accurate recogniser, then handle it."""
+        def work():
+            better = self.better_text("")
             if better:
                 words = normalize(better).split()
                 idx = self._find_wake(words)
                 if idx >= 0:
                     words = words[:idx] + words[idx + 1:]
-                better = " ".join(words) if idx >= 0 else better
+                    better = " ".join(words)
             self.handle(better or command)
         threading.Thread(target=work, daemon=True).start()
 
-    # --- Core ---------------------------------------------------------------
     def handle(self, text: str) -> None:
         """Process a command (typed or spoken) in a worker thread. A new command interrupts speech."""
         self.speaker.stop()
@@ -290,6 +313,8 @@ class Assistant:
             return
         if reply.feedback:
             self.emit("feedback", "")
+        if reply.point:
+            self.emit("point", "%f|%f|%s" % reply.point)
         if reply.dictate:
             self.start_dictation()
         if reply.vision:

@@ -1001,3 +1001,25 @@ EN.update({
     "set_routines_empty": "None yet. Say: \"Every weekday at 8 tell me the weather\".",
     "set_learned_empty": "A task the AI solved once lands here — next time it runs instantly, without AI.",
 })
+UZ.update({
+    "st_understanding": "Tushunyapman…",
+    "set_stt_engine": "Nutqni tanish",
+    "set_stt_auto": "Aniq (offline, o'zbekcha Whisper)", "set_stt_fast": "Tez (yengil, Vosk)",
+    "set_stt_hint": "Aniq rejimda \"Zukko\"dan keyingi gap o'zbek tiliga o'rgatilgan Whisper modeli bilan qayta o'qiladi — o'zbekcha, inglizcha va ruscha so'zlar aralash bo'lsa ham. Internet kerak emas, bir marta ~210 MB yuklanadi; xotira faqat gapirganingizda ishlatiladi.",
+    "stt_download": "Aniq tanishni yuklab olish (~210 MB)",
+    "stt_downloading": "Yuklanmoqda: {p}%",
+    "stt_ready": "Aniq o'zbekcha tanish tayyor",
+    "stt_not_in_build": "Bu versiyada (Windows 7) aniq tanish yo'q — Vosk ishlatiladi.",
+})
+EN.update({
+    "st_understanding": "Understanding…",
+    "set_stt_engine": "Speech recognition",
+    "set_stt_auto": "Accurate (offline Uzbek Whisper)", "set_stt_fast": "Fast (light, Vosk)",
+    "set_stt_hint": "In accurate mode the phrase after \"Zukko\" is re-read by a Whisper model trained on Uzbek — mixed Uzbek, English and Russian too. No internet; ~210 MB downloaded once; memory is used only while you talk.",
+    "stt_download": "Download accurate recognition (~210 MB)",
+    "stt_downloading": "Downloading: {p}%",
+    "stt_ready": "Accurate Uzbek recognition is ready",
+    "stt_not_in_build": "Not available in this build (Windows 7) — Vosk is used.",
+})
+UZ.update({"point_here": "Mana shu yerda: {what}.", "point_none": "\"{what}\"ni ekranda topa olmadim."})
+EN.update({"point_here": "Right here: {what}.", "point_none": "I couldn't find \"{what}\" on the screen."})
