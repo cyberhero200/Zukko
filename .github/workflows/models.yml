@@ -1,0 +1,68 @@
+name: Speech models
+
+# Converts the Uzbek Whisper model to CTranslate2 int8 (fast on any CPU, ~250 MB) and publishes it
+# as a pre-release asset that Zukko downloads once. Run manually when the model changes.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag for the model files"
+        default: "models-stt-1"
+      model:
+        description: "Hugging Face model"
+        default: "OvozifyLabs/whisper-small-uz-v1"
+
+permissions:
+  contents: write
+
+jobs:
+  convert:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Convert
+        run: |
+          pip install "ctranslate2>=4.3" "transformers[torch]>=4.40" tokenizers huggingface_hub
+          ct2-transformers-converter --model "${{ inputs.model }}" --output_dir whisper-uz \
+            --quantization int8 --copy_files preprocessor_config.json tokenizer.json \
+          || ct2-transformers-converter --model "${{ inputs.model }}" --output_dir whisper-uz --quantization int8
+          if [ ! -f whisper-uz/tokenizer.json ]; then
+            python - <<'PY'
+          from huggingface_hub import hf_hub_download
+          import shutil
+          for repo in ("${{ inputs.model }}", "openai/whisper-small"):
+              try:
+                  shutil.copy(hf_hub_download(repo, "tokenizer.json"), "whisper-uz/tokenizer.json")
+                  break
+              except Exception as e:
+                  print("no tokenizer.json in", repo, e)
+          PY
+          fi
+          echo "${{ inputs.model }} (Apache-2.0), CTranslate2 int8" > whisper-uz/SOURCE.txt
+          ls -la whisper-uz
+          test -f whisper-uz/model.bin && test -f whisper-uz/tokenizer.json
+      - name: Smoke test
+        run: |
+          python - <<'PY'
+          import ctranslate2, numpy as np
+          m = ctranslate2.models.Whisper("whisper-uz", device="cpu", compute_type="int8")
+          feats = ctranslate2.StorageView.from_array(np.zeros((1, 80, 3000), dtype=np.float32))
+          print("languages:", m.detect_language(feats)[0][:3])
+          PY
+      - name: Package
+        run: |
+          cd whisper-uz && zip -r ../zukko-stt-uz-small-int8.zip . && cd ..
+          sha256sum zukko-stt-uz-small-int8.zip | tee zukko-stt-uz-small-int8.zip.sha256
+          ls -la zukko-stt-uz-small-int8.zip
+      - name: Publish (pre-release, never "latest")
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "${{ inputs.tag }}" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create "${{ inputs.tag }}" -R "$GITHUB_REPOSITORY" --prerelease \
+                 --title "Speech model: Uzbek Whisper (offline)" \
+                 --notes "Offline Uzbek/English/Russian speech recognition for Zukko. Converted from ${{ inputs.model }} (Apache-2.0). Downloaded by the app on demand; not an app release."
+          gh release upload "${{ inputs.tag }}" -R "$GITHUB_REPOSITORY" --clobber \
+            zukko-stt-uz-small-int8.zip zukko-stt-uz-small-int8.zip.sha256
