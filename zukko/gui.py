@@ -148,6 +148,20 @@ class App:
                     self.status.configure(text=text)
                 elif kind == "open_settings":
                     self.open_settings()
+                elif kind == "hotkey_dictate":
+                    self.assistant.start_dictation()
+                elif kind == "hotkey_screen":
+                    self.pick_region()
+                elif kind == "feedback":
+                    self.open_feedback()
+                elif kind == "routine":
+                    import re as _re
+                    from .intents import parse as _parse
+                    if _re.search(r"\beslat\w*", text.lower()) and _parse(text).name in ("unknown", "open_unknown"):
+                        what = _re.sub(r"\s*\beslat\w*", "", text).strip() or text
+                        self.assistant._notify_async(t("remind_now", text=what))
+                    else:
+                        self.assistant.handle(text)
                 elif kind == "hotkey_voice":
                     self._activate()
                     if self.assistant.listener:
@@ -203,6 +217,7 @@ class App:
         if not self.assistant.speaker.available:
             self.add("bot", t("ui_no_tts"))
         self._prepare_voice()
+        self.start_routines()
         if self.cfg.get("auto_update", True):
             self.root.after(4000, self.check_updates)
             self.root.after(6 * 3600 * 1000, self._periodic_update_check)
@@ -276,6 +291,39 @@ class App:
         if getattr(self, "hud", None):
             self.hud.destroy()
             self.hud = None
+
+    def pick_region(self):
+        """Circle part of the screen, then ask about it (needs an AI brain that can see)."""
+        from . import power
+        from .region import RegionPicker
+        if not self.assistant.brain.ai.enabled:
+            self.assistant._notify_async(t("screen_need_ai"))
+            return
+
+        def done(box):
+            png = power.grab(box)
+            if not png:
+                self.assistant._notify_async(t("screenshot_fail"))
+                return
+            self.assistant.ask_about_region(png)
+            if self.orb:
+                self.orb.open_card()
+        RegionPicker(self.root, done)
+
+    def open_feedback(self):
+        """A prefilled GitHub issue (nothing is sent until the user submits it)."""
+        import platform
+        import urllib.parse
+        import webbrowser
+        body = ("**What happened?**\n\n\n**What did you expect?**\n\n\n---\nZukko %s · %s %s · Python %s"
+                % (VERSION, platform.system(), platform.release(), platform.python_version()))
+        webbrowser.open("https://github.com/cyberhero200/zukko/issues/new?" +
+                        urllib.parse.urlencode({"title": "[Feedback] ", "body": body}))
+
+    def start_routines(self):
+        from .routines import Scheduler
+        self.scheduler = Scheduler(self.cfg, lambda ask: self.events.put(("routine", ask)))
+        self.scheduler.start()
 
     def toggle_vision(self, on=None):
         """Zukko Vision: camera mode with face + hand gestures (loaded only when switched on)."""
@@ -355,7 +403,9 @@ class App:
         if getattr(self, "hotkeys", None):
             self.hotkeys.stop()
         self.hotkeys = Hotkeys(self.cfg, lambda: self.events.put(("hotkey_voice", "")),
-                               lambda: self.events.put(("hotkey_type", "")))
+                               lambda: self.events.put(("hotkey_type", "")),
+                               lambda: self.events.put(("hotkey_dictate", "")),
+                               lambda: self.events.put(("hotkey_screen", "")))
         self.hotkeys.start()
 
     def _activate(self):

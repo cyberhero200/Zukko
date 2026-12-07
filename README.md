@@ -283,3 +283,9 @@ Contributions are very welcome, especially testing with different Uzbek dialects
 [MIT](LICENSE) © Behruz Rustamov. The Uzbek speech model is by [Alpha Cephei](https://alphacephei.com/vosk/) (Apache 2.0). espeak-ng is GPLv3 and is shipped as a separate program next to Zukko.
 
 <p align="center"><sub>O'zbekistonda ❤️ bilan yaratilgan</sub></p>
+
+## Credits
+
+Some 2.0 features (window arranging, voice shortcuts, learned tasks, routines, dictation anywhere,
+circle-and-ask) are inspired by [Atticus](https://github.com/SaarthurR/atticus-mac) by SaarthurR (MIT).
+Zukko re-implements them in Python for macOS, Windows and Linux, Uzbek-first.

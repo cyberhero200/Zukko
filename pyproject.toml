@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "zukko"
-version = "1.6.0"
+version = "2.0.0"
 description = "Zukko — o'zbek tilida gapiradigan oflayn kompyuter yordamchisi (offline Uzbek voice assistant)"
 readme = "README.md"
 license = { text = "MIT" }

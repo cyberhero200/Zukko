@@ -40,6 +40,7 @@ class Assistant:
         self.echo_until = 0.0     # a short window after speaking when the mic still hears the tail
         self._busy = threading.Lock()
         self.woke_at = 0.0        # when the keyword spotter last heard "Zukko"
+        self.dictating = False    # next phrase is typed into the focused app
 
     # --- Voice --------------------------------------------------------------
     @property
@@ -153,6 +154,11 @@ class Assistant:
             else:
                 self.wake()
             return
+        if self.dictating and awake:
+            self.dictating = False
+            self.awake_until = 0
+            self._dictated(text)
+            return
         idx = self._find_wake(words)
         if idx >= 0 and not awake and not self.cfg.get("wake_word", True):
             return                      # wake word switched off: only the shortcut opens the mic
@@ -181,6 +187,46 @@ class Assistant:
         if conf >= 0.93 and len(other.split()) >= 2 and not main_ok:
             return other
         return main
+
+    # --- dictation: speak, and the words land in whatever app has the cursor -----------------
+    def start_dictation(self) -> None:
+        if not self.listener:
+            self.emit("status", t("dictate_no_mic"))
+            return
+        self.dictating = True
+        self.speaker.stop()
+        self.awake_until = time.time() + 15
+        if self.cfg.get("wake_chime", True):
+            self.speaker.chime()
+        self.emit("status", t("dictate_listening"))
+        self.emit("wake", "")
+
+    def _dictated(self, text: str) -> None:
+        from . import power
+
+        def work():
+            spoken = text
+            audio = self.listener.last_audio if self.listener else b""
+            key = self.cfg.get("eleven_key")
+            if self.cfg.get("stt_cloud") and key and len(audio) > 16000:
+                from . import cloud_stt
+                spoken = cloud_stt.transcribe(key, audio, self.cfg.get("language", "uz")) or text
+            clean = power.clean_dictation(spoken)
+            ok = power.type_text(clean)
+            self.emit("partial", "")
+            self.emit("status", t("dictate_done") if ok else t("dictate_failed"))
+            if not ok:
+                self.emit("bot", clean)
+        threading.Thread(target=work, daemon=True).start()
+
+    def ask_about_region(self, png: bytes) -> None:
+        """A circled part of the screen: the next sentence (spoken or typed) is the question."""
+        self.brain.pending_image = png
+        self.awake_until = time.time() + 15
+        if self.cfg.get("wake_chime", True):
+            self.speaker.chime()
+        self.emit("status", t("region_ask"))
+        self.emit("wake", "")
 
     def on_wake_word(self) -> None:
         """The keyword spotter heard "Zukko": open the mic for a command right now, like "Hey Siri"."""
@@ -242,6 +288,10 @@ class Assistant:
         if reply.settings:
             self.emit("open_settings", "")
             return
+        if reply.feedback:
+            self.emit("feedback", "")
+        if reply.dictate:
+            self.start_dictation()
         if reply.vision:
             self.emit("vision", reply.vision)
             if reply.vision == "on":

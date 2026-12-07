@@ -23,11 +23,20 @@ class Reply:
     update: bool = False    # UI should check for updates
     settings: bool = False  # UI should open the settings window
     vision: str = ""        # "on" / "off": Zukko Vision camera mode
+    dictate: bool = False   # start dictation into the focused app
+    feedback: bool = False  # open a prefilled GitHub issue
 
 
 # Intents whose skill takes no arguments.
 _SIMPLE = {"time", "date", "joke", "coin", "dice", "screenshot", "lock", "pc_sleep",
            "notes_read", "notes_clear", "battery", "recent_files"}
+
+
+def _routine_label(r):
+    if r.get("kind") == "interval":
+        every = r["every"] // 60
+        return t("rt_every", m=every, ask=r["ask"])
+    return t("rt_" + r.get("kind", "daily"), at=r.get("at", ""), ask=r["ask"])
 
 
 class Brain:
@@ -46,6 +55,15 @@ class Brain:
         return self.cfg.get("name", NAME)
 
     def handle(self, text: str) -> Reply:
+        if not getattr(self, "_depth", 0):
+            self._current_text = text
+        self._depth = getattr(self, "_depth", 0) + 1
+        try:
+            return self._handle_inner(text)
+        finally:
+            self._depth -= 1
+
+    def _handle_inner(self, text: str) -> Reply:
         self.cancelled = False
         if self.pending is not None:
             pending, self.pending = self.pending, None
@@ -59,6 +77,9 @@ class Brain:
                 return self._tool(pending.name, lambda: getattr(self.skills, pending.name)(), confirmed=True)
             return Reply(t("cancelled"))
 
+        power_reply = self._power(text)
+        if power_reply:
+            return power_reply
         multi = self._multi(text)
         if multi:
             return multi
@@ -80,11 +101,118 @@ class Brain:
                 if routed[1] in ("shutdown", "restart"):
                     args["needs_confirm"] = True
                 it = intents.Intent(routed[1], args)
+                if routed[1] not in ("shutdown", "restart"):
+                    self._learn_plan([{"intent": routed[1], "args": args}])
             elif routed and routed[0] == "plan":
                 return self._run_plan(routed[1], text)
             elif routed and routed[0] == "answer":
                 return Reply(routed[1])
         return self._run(it)
+
+    # --- Atticus-style power features --------------------------------------------------------
+    def _power(self, text):
+        from . import apps, config, power, routines
+        from .text import normalize
+        norm = normalize(text)
+        cfg = self.cfg
+        # a region of the screen was circled: this sentence is the question about it
+        image = getattr(self, "pending_image", None)
+        if image:
+            self.pending_image = None
+            if not self.ai.enabled:
+                return Reply(t("screen_need_ai"))
+            return self._tool("screen_look", lambda: self.ai.look(image, text))
+        # saved voice shortcuts: "focus mode" → its steps
+        shortcuts = cfg.get("shortcuts") or {}
+        if norm in shortcuts:
+            r = self.handle(shortcuts[norm])
+            return Reply(r.text or t("done"))
+        sc = routines.parse_shortcut(text)
+        if sc:
+            trigger, action = sc
+            shortcuts[trigger] = action
+            cfg["shortcuts"] = shortcuts
+            config.save(cfg)
+            return Reply(t("shortcut_saved", trigger=trigger, action=action))
+        m = re.match(r"^(.{2,40}?)\s*(?:ni|degan buyruqni)?\s+(?:unut|ochir|o'chir)$|^forget (?:the )?shortcut\s+(.+)$", norm)
+        if m:
+            key = (m.group(1) or m.group(2) or "").strip()
+            if key in shortcuts:
+                shortcuts.pop(key)
+                config.save(cfg)
+                return Reply(t("shortcut_removed", trigger=key))
+        # routines
+        if re.search(r"\b(rutin\w*|rejalashtirilgan\w*|jadval\w*|routines?|scheduled)\b", norm):
+            rs = cfg.get("routines") or []
+            if re.search(r"\b(ochir|tozala|bekor|remove|delete|clear|cancel)\w*", norm):
+                cfg["routines"] = []
+                config.save(cfg)
+                return Reply(t("routines_cleared", n=len(rs)))
+            if not rs:
+                return Reply(t("routines_none"))
+            return Reply(t("routines_list", items="; ".join(_routine_label(r) for r in rs)))
+        rt = routines.parse_routine(text)
+        if rt:
+            r = routines.new_routine(rt)
+            cfg.setdefault("routines", []).append(r)
+            config.save(cfg)
+            return Reply(t("routine_saved", what=_routine_label(r)))
+        # windows
+        pairs = power.parse_arrange(text)
+        if pairs:
+            return self._tool("arrange_windows", lambda: power.arrange(pairs))
+        name = apps.close_target(text)
+        if name and apps.resolve(name):
+            return self._tool("quit_app", lambda: apps.quit_app(name))
+        # files
+        if re.search(r"\b(rasm\w*|foto\w*|surat\w*|photos?|images?|pictures?)\b", norm) and re.search(r"\bpdf\b", norm):
+            return self._tool("images_to_pdf", lambda: self._file_result(power.images_to_pdf()))
+        if re.search(r"\bpdf\w*\b", norm) and re.search(r"\b(birlashtir\w*|bitta qil\w*|qosh\w*|merge|combine)\b", norm):
+            return self._tool("merge_pdfs", lambda: self._file_result(power.merge_pdfs()))
+        m = re.match(r"^(?:mening |menga )?(.+?)\s+(?:haqidagi|haqida yozilgan|togrisidagi|tog'risidagi|bor)\s+"
+                     r"(?:fayl\w*|hujjat\w*|eslatma\w*|matn\w*|notes?)\s*(?:ni|larni)?\s*(?:top\w*|qidir\w*|izla\w*|och\w*)$", norm) \
+            or re.match(r"^(?:find|search)(?: for)? (?:my )?(?:notes?|files?|documents?|docs?) (?:about|on|with|mentioning) (.+)$", norm) \
+            or re.match(r"^ichida\s+(.+?)\s+(?:bor|yozilgan)\s+(?:fayl\w*|hujjat\w*)\s*(?:ni|larni)?\s*(?:top\w*|qidir\w*)$", norm)
+        if m:
+            q = m.group(1)
+            return self._tool("find_content", lambda: self._found(q, power.find_by_content(q)))
+        # dictation / feedback
+        if re.match(r"^(diktovka|diktant|yozib ber|men aytaman sen yoz|dictate|dictation)\b", norm):
+            return Reply(t("dictate_hint", key=(cfg.get("hotkey_dictate") or "").replace("<", "").replace(">", "")), dictate=True)
+        if re.search(r"\b(xato haqida xabar|xatoni xabar|bug report|report (a )?bug|report feedback|fikr bildir)\w*", norm):
+            return Reply(t("feedback_opened"), feedback=True)
+        # learned: an ask the AI worked out before → replay instantly
+        steps = routines.recall(text)
+        if steps:
+            out = []
+            for st in steps:
+                r = self._run(intents.Intent(st["intent"], dict(st.get("args") or {})), from_plan=True)
+                if r.text:
+                    out.append(r.text)
+            return Reply(" ".join(out) or t("done"))
+        return None
+
+    def _file_result(self, res):
+        path, text = res
+        if path:
+            self.skills.last_files = [path]
+            try:
+                self.skills.open_path(path)
+            except Exception:
+                pass
+        return text
+
+    def _found(self, query, hits):
+        if not hits:
+            return t("content_none", q=query)
+        self.skills.last_files = [p for _s, p in hits]
+        import os
+        names = ", ".join(os.path.basename(p) for _s, p in hits)
+        try:
+            self.skills.open_path(hits[0][1])
+        except Exception:
+            pass
+        return t("content_found", n=len(hits), names=names)
 
     # --- any installed app, several steps in one sentence -------------------------------------
     _OPEN_SAFE = {"open_url", "open_app", "open_folder", "vision", "open_settings", "youtube", "search",
@@ -121,7 +249,8 @@ class Brain:
         steps = []
         for p in parts:
             it = intents.parse(p)
-            if it.name in ("unknown", "empty", "smalltalk") and not apps.open_target(p):
+            if it.name in ("unknown", "empty", "smalltalk") and not apps.open_target(p) \
+                    and not (apps.close_target(p) and apps.resolve(apps.close_target(p))):
                 return None           # one part is not a command (e.g. "olma va nok"): not a sequence
             if it.name == "open_unknown" and not apps.resolve(it.args.get("name", "")):
                 return None
@@ -175,6 +304,14 @@ class Brain:
             return Reply(t("error", e=str(e)[:100]))
 
     # --- multi-step plans (observe → plan → act → verify) ------------------------------------
+    def _learn_plan(self, steps):
+        from . import routines
+        text = getattr(self, "_current_text", "")
+        safe = [st for st in steps if st.get("intent") not in ("unknown", "answer", "web_search", "read_webpage",
+                                                                    "screen_look", "shutdown", "restart")]
+        if text and safe and len(safe) == len(steps):
+            routines.learn(text, safe)
+
     def _run_plan(self, steps, request: str, approved: bool = False) -> Reply:
         from . import tools
         clean = []
@@ -201,6 +338,8 @@ class Brain:
                 self.on_progress(i + 1, len(clean), st["why"] or st["intent"])
             reply = self._run(intents.Intent(st["intent"], dict(st["args"])), from_plan=True)
             results.append((st["intent"], reply.text))
+        if not self.cancelled:
+            self._learn_plan([{"intent": st["intent"], "args": st["args"]} for st in clean])
         try:
             final = self.ai.explain_results(request, results)
         except Exception:

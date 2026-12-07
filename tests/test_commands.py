@@ -9,8 +9,13 @@ from zukko.commands_catalog import CATALOG
 from zukko.intents import parse
 
 
+POWER = ("PDF", "haqidagi", "notes about", "Diktovka", "Dictate", "Xato haqida", "Report a bug")
+
+
 def test_every_catalog_example_is_understood():
-    for _cat, uz, en, *_ in CATALOG:
+    for cat, uz, en, *_ in CATALOG:
+        if cat == "auto" or any(k in uz or k in en for k in POWER):
+            continue          # handled by the brain's power layer: see tests/test_power.py
         for phrase in (uz, en):
             assert parse(phrase).name not in ("unknown",), phrase
 

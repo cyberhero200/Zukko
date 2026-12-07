@@ -49,6 +49,8 @@ DEFAULTS = {
     "owner_only": False,       # ignore voices that aren't the enrolled owner's
     "owner_level": "normal",   # soft | normal | strict
     "owner_voice": None,       # 128-number voice print (stays local)
+    "shortcuts": {},           # "focus mode" -> "slackni yop va eslatmalarni och"
+    "routines": [],            # [{"id","kind":"daily|weekdays|interval","at":"HH:MM","every":sec,"ask":"..."}]
     "captions": True,          # big outlined subtitles of what you say, under the orb
     "caption_style": "auto",   # auto (follows dark/light mode) | dark | light
     "hud": platform.system() != "Linux",  # JARVIS-style HUD in the screen corners (needs transparency)      # turn off for very old PCs / reduced motion
@@ -59,7 +61,9 @@ DEFAULTS = {
     "listen_mode": "wake",   # "wake" = only after you say "Zukko" | "hotkey" = only after the shortcut
     "hotkeys_enabled": True,
     "hotkey_voice": "<ctrl>+<alt>+z",   # start talking (works in any app)
-    "hotkey_type": "<ctrl>+<alt>+x",    # open the quick type box
+    "hotkey_type": "<ctrl>+<alt>+x",
+    "hotkey_dictate": "<ctrl>+<alt>+d",   # dictate into any app
+    "hotkey_screen": "<ctrl>+<alt>+s",    # circle part of the screen and ask    # open the quick type box
     "city": "Tashkent",
     "speak": True,
     "voice_engine": "auto",  # "auto" natural voice online + espeak offline | "neural" | "espeak"

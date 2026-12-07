@@ -18,6 +18,7 @@ PLIST="$APP/Contents/Info.plist"
 # Retina: without this the whole app is drawn at half resolution and looks blurry.
 /usr/libexec/PlistBuddy -c "Add :NSHighResolutionCapable bool true" "$PLIST" 2>/dev/null \
   || /usr/libexec/PlistBuddy -c "Set :NSHighResolutionCapable true" "$PLIST"
+/usr/libexec/PlistBuddy -c "Add :NSAppleEventsUsageDescription string 'Oynalarni joylashtirish, dasturlarni yopish va Finder’da belgilangan fayllarni olish uchun. / To arrange windows, quit apps and read the Finder selection when you ask.'" "$PLIST" 2>/dev/null || true
 /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string 'Koʻrish rejimi uchun: qoʻl ishoralari va yuz faqat shu Mac’da taniladi, hech narsa yozilmaydi va yuborilmaydi. / For Vision mode: hand gestures and face are tracked on this Mac only; nothing is recorded or sent.'" "$PLIST" 2>/dev/null || true
 /usr/libexec/PlistBuddy -c "Add :NSRequiresAquaSystemAppearance bool false" "$PLIST" 2>/dev/null || true
 /usr/libexec/PlistBuddy -c "Add :LSMinimumSystemVersion string 11.0" "$PLIST" 2>/dev/null || true
@@ -30,6 +31,7 @@ cat > /tmp/zukko.entitlements <<'EOF'
 <plist version="1.0"><dict>
   <key>com.apple.security.device.audio-input</key><true/>
   <key>com.apple.security.device.camera</key><true/>
+  <key>com.apple.security.automation.apple-events</key><true/>
   <key>com.apple.security.cs.allow-unsigned-executable-memory</key><true/>
   <key>com.apple.security.cs.disable-library-validation</key><true/>
 </dict></plist>

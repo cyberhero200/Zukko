@@ -1,5 +1,21 @@
 # O'zgarishlar · Changelog
 
+## 2.0.0 — 2026-12-07 · Atticus'dan ilhomlangan kuch
+
+[Atticus](https://github.com/SaarthurR/atticus-mac) (MIT) g'oyalari asosida, Zukko'ning o'zbekcha, kross-platforma uslubida qayta yozildi:
+
+- 🪟 **Oynalarni joylashtirish:** "Spotify chapda, Chrome o'ngda", "Telegramni to'liq ekran qil", "Terminal chap tepada" (Mac / Windows / Linux-wmctrl)
+- ❌ **Dasturni yopish:** "Slackni yop", "quit Spotify" — muloyim yopadi (saqlanmagan ishni so'raydi)
+- ⚡ **O'z buyruqlaringiz:** "Fokus rejimi desam, Telegramni yop va eslatmalarni och" — keyin ikki so'z yetadi
+- 🧠 **O'rganadi:** AI bir marta hal qilgan vazifa keyingi safar darhol, AI'siz bajariladi (30 kun ishlatilmasa unutiladi; "shu/bu" kabi vaziyatga bog'liq gaplar o'rganilmaydi)
+- ⏰ **Rejalashtirish:** "Har kuni soat 8 da ob-havoni ayt", "Ish kunlari 9:30 da dollar kursini ayt", "Har 45 daqiqada suv ichishni eslat". Kutish bepul; kompyuter uxlab, vaqt 10 daqiqadan ko'p o'tib ketsa — o'tkazib yuboriladi
+- ✍️ **Istalgan joyga diktovka:** Ctrl+Alt+D → gapiring → so'zlaringiz kursor turgan joyga yoziladi ("vergul", "nuqta", "so'roq belgisi", "yangi qator" belgiga aylanadi). Clipboard'ingiz joyiga qaytariladi
+- ⭕ **Belgilang va so'rang:** Ctrl+Alt+S → ekranning bir qismini aylantiring → savol bering (AI kerak)
+- 🔎 **Fayllarni ichidagi matn bo'yicha qidirish:** "Tokio safari haqidagi eslatmalarni top" (txt, md, docx, pdf...)
+- 📄 **Rasmlar → bitta PDF, PDF'larni birlashtirish** (Finder'da belgilanganlar yoki bugungi fayllar)
+- 🐞 **"Xato haqida xabar berish":** GitHub'da tayyor xabar oynasi (o'zingiz yuborasiz)
+- ⚙️ Sozlamalar → **Avtomatlashtirish:** buyruqlar, rejalar va o'rganilganlar ro'yxati, × bilan o'chirish
+
 ## 1.6.0 — 2026-12-06 · Sichqoncha trackpad kabi
 
 - 🖱 **Kursor endi turgan joyidan boshlaydi:** ko'rsatkich barmoqni ko'rsatsangiz, kursor sakramaydi — qo'lni qancha sursangiz, shuncha yuradi (trackpad kabi). Qo'lni tushirsangiz yoki barmoqni yig'sangiz — to'xtaydi, yana ko'rsatsangiz o'sha joydan davom etadi. Qo'l kadrga kirganda burchakka uchib ketib bosib yuborish muammosi yo'qoldi

@@ -154,10 +154,12 @@ def mac_request_access() -> None:
 
 
 class Hotkeys:
-    def __init__(self, cfg: dict, on_voice, on_type):
+    def __init__(self, cfg: dict, on_voice, on_type, on_dictate=None, on_screen=None):
         self.cfg = cfg
         self.on_voice = on_voice
         self.on_type = on_type
+        self.on_dictate = on_dictate
+        self.on_screen = on_screen
         self.listener = None
         self.error = None
 
@@ -167,7 +169,7 @@ class Hotkeys:
             return False
         if OS == "Darwin":
             mapping = {}
-            for key, cb in (("hotkey_voice", self.on_voice), ("hotkey_type", self.on_type)):
+            for key, cb in self._bindings():
                 spec = (self.cfg.get(key) or "").strip()
                 if spec and _parse(spec)[1]:
                     mapping[spec] = cb
@@ -185,7 +187,7 @@ class Hotkeys:
             self.error = "pynput: %s" % e
             return False
         mapping = {}
-        for key, cb in (("hotkey_voice", self.on_voice), ("hotkey_type", self.on_type)):
+        for key, cb in self._bindings():
             spec = (self.cfg.get(key) or "").strip()
             if spec:
                 try:
@@ -204,6 +206,14 @@ class Hotkeys:
             self.error = str(e)
             self.listener = None
             return False
+
+    def _bindings(self):
+        out = [("hotkey_voice", self.on_voice), ("hotkey_type", self.on_type)]
+        if self.on_dictate:
+            out.append(("hotkey_dictate", self.on_dictate))
+        if self.on_screen:
+            out.append(("hotkey_screen", self.on_screen))
+        return out
 
     def stop(self) -> None:
         if self.listener:

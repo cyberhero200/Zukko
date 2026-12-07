@@ -165,3 +165,41 @@ def open_target(text: str):
         return m.group(1)
     m = re.match(r"^(?:otkroy|zapusti|open|launch|start|run)\s+(.+)$", t)
     return m.group(1) if m else None
+
+
+def quit_app(spoken: str) -> str:
+    """Close an app the polite way (it can still ask to save your work)."""
+    from .i18n import t
+    hit = resolve(spoken)
+    name = hit[0] if hit else clean_name(spoken)
+    if not name:
+        return t("app_failed", name=spoken)
+    try:
+        if OS == "Darwin":
+            app = os.path.basename(hit[1])[:-4] if hit and hit[1].endswith(".app") else name
+            ok = subprocess.call(["osascript", "-e", 'tell application "%s" to quit' % app.replace('"', "")],
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=8) == 0
+        elif OS == "Windows":
+            import psutil
+            want = name.lower().split()[0]
+            exes = {p.info["name"] for p in psutil.process_iter(["name"]) if p.info["name"] and want in p.info["name"].lower()}
+            ok = bool(exes) and all(subprocess.call(["taskkill", "/IM", e], creationflags=0x08000000,
+                                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) == 0 for e in exes)
+        else:
+            ok = subprocess.call(["pkill", "-f", name.split()[0]]) == 0
+    except Exception:
+        ok = False
+    return t("app_closed", name=name.title()) if ok else t("app_not_running", name=name.title())
+
+
+def close_target(text: str):
+    """'<name>ni yop' / 'quit <name>' / 'zakroy <name>' → spoken name or None."""
+    from .text import normalize
+    tt = normalize(text)
+    m = re.match(r"^(?:shu )?(.+?)\s*(?:ni)?\s+(yop|yopib qoy|yopib ber|yopgin|ochir|zakroy)$", tt)
+    if m and not re.search(r"\b(kompyuter|komp|noutbuk|ovoz|oyna|window|tab|ekran|kamera|korish)\w*", m.group(1)):
+        return m.group(1)
+    m = re.match(r"^(?:quit|close|zakroy)\s+(.+)$", tt)
+    if m and not re.search(r"\b(this|the)?\s*(window|tab)\b", m.group(1)):
+        return m.group(1)
+    return None

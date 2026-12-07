@@ -32,7 +32,7 @@ SPEEDS = {"slow": ("-15%", 125), "normal": ("+0%", 145), "fast": ("+15%", 170)}
 class Settings:
     """Settings as a page inside the main window (a separate macOS window could stay blank)."""
 
-    SECTIONS = ("general", "voice", "keys", "ai", "vision", "commands")
+    SECTIONS = ("general", "voice", "keys", "ai", "vision", "automation", "commands")
 
     def __init__(self, app):
         self.app = app
@@ -463,7 +463,8 @@ class Settings:
     def _tab_keys(self):
         self._group()
         self._toggle(t("set_hotkeys"), "hotkeys_enabled")
-        for key, label in (("hotkey_voice", t("set_hk_voice")), ("hotkey_type", t("set_hk_type"))):
+        for key, label in (("hotkey_voice", t("set_hk_voice")), ("hotkey_type", t("set_hk_type")),
+                           ("hotkey_dictate", t("set_hk_dictate")), ("hotkey_screen", t("set_hk_screen"))):
             self._label(label)
             text = t("set_hk_record") if self._recording == key else pretty_hotkey(self.draft.get(key, "")) or "—"
             FlatButton(self.body, "  %s  " % text, lambda k=key: self._record(k),
@@ -605,6 +606,37 @@ class Settings:
             row.pack(fill="x", pady=3)
             tk.Label(row, text=sym, font=F("title", "bold"), fg=C["gold"], bg=C["panel"], width=3).pack(side="left")
             tk.Label(row, text=t(key), font=self.font, fg=C["text"], bg=C["panel"]).pack(side="left")
+
+    def _tab_automation(self):
+        """Voice shortcuts, routines and learned tasks — see and remove them."""
+        from . import routines
+        from .brain import _routine_label
+        tk.Label(self.content, text=t("set_auto_hint"), font=self.small, fg=C["muted"], bg=C["bg"], wraplength=520,
+                 justify="left").pack(anchor="w", pady=(4, 0))
+
+        def rows(title, items, remove, empty):
+            card = self._group(title)
+            if not items:
+                tk.Label(card, text=empty, font=self.small, fg=C["muted"], bg=C["panel"], wraplength=500,
+                         justify="left").pack(anchor="w", pady=4)
+                return
+            for key, label in items:
+                row = tk.Frame(card, bg=C["panel"])
+                row.pack(fill="x", pady=3)
+                FlatButton(row, "×", lambda k=key: (remove(k), self.render()), kind="ghost",
+                           font=F("body", "bold"), padx=8, pady=0).pack(side="right")
+                tk.Label(row, text=label, font=self.font, fg=C["text"], bg=C["panel"], anchor="w", wraplength=460,
+                         justify="left").pack(side="left", fill="x", expand=True)
+
+        sc = self.draft.setdefault("shortcuts", {})
+        rows(t("set_g_shortcuts"), [(k, "“%s” → %s" % (k, v)) for k, v in sc.items()],
+             lambda k: sc.pop(k, None), t("set_shortcuts_empty"))
+        rs = self.draft.setdefault("routines", [])
+        rows(t("set_g_routines"), [(r["id"], _routine_label(r)) for r in rs],
+             lambda rid: self.draft.__setitem__("routines", [r for r in rs if r["id"] != rid]), t("set_routines_empty"))
+        learned = routines.load_learned()
+        rows(t("set_g_learned"), [(k, "“%s” — %d×" % (v.get("said", k), v.get("n", 1))) for k, v in learned.items()],
+             lambda k: (learned.pop(k, None), routines.save_learned(learned)), t("set_learned_empty"))
 
     def _tab_commands(self):
         from .commands_catalog import CATALOG, CATEGORIES
