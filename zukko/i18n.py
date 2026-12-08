@@ -1073,3 +1073,19 @@ UZ.update({"set_glass": "Liquid Glass (shaffof oyna)",
            "set_glass_hint": "Oyna, yon panel va orb orqasidagi ish stoli xira shisha ortidan ko'rinadi (macOS 26 da haqiqiy Liquid Glass). Qayta ochilganda kuchga kiradi."})
 EN.update({"set_glass": "Liquid Glass (see-through window)",
            "set_glass_hint": "The desktop shows through the window, sidebar and orb like frosted glass (real Liquid Glass on macOS 26). Applies after restart."})
+UZ.update({
+    "ctx_nothing": "Hozircha ro'yxat yo'q. Avval qidiring yoki papkani so'rang, masalan: \"Yuklamalarda nima bor?\"",
+    "yt_playing_title": "Qo'yyapman: {q}.",
+    "yt_results": "YouTube'da \"{q}\": {items}. \"Birinchisini och\" yoki \"ikkinchisini qo'y\" deng.",
+    "web_results": "\"{q}\" bo'yicha: {items}. \"Birinchisini och\" deng.",
+    "web_opened": "Ochyapman: {what}.",
+})
+EN.update({
+    "ctx_nothing": "There's no list yet. Search for something or ask \"what's in Downloads?\" first.",
+    "yt_playing_title": "Playing: {q}.",
+    "yt_results": "On YouTube for \"{q}\": {items}. Say \"open the first one\" or \"play the second\".",
+    "web_results": "For \"{q}\": {items}. Say \"open the first one\".",
+    "web_opened": "Opening: {what}.",
+})
+UZ.update({"did_you_mean": "Tushunmadim. \"{p}\" demoqchimisiz? (ha / yo'q)", "nothing_to_repeat": "Hali hech narsa demadim."})
+EN.update({"did_you_mean": "I didn't get that. Did you mean \"{p}\"? (yes / no)", "nothing_to_repeat": "I haven't said anything yet."})

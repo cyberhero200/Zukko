@@ -9,7 +9,7 @@ from zukko.commands_catalog import CATALOG
 from zukko.intents import parse
 
 
-POWER = ("PDF", "haqidagi", "notes about", "Diktovka", "Dictate", "Xato haqida", "Report a bug")
+POWER = ("Ikkinchisini", "second one", "Boshqasini", "Next one", "shuni", "Search that", "Qayta ayt", "Say that again", "PDF", "haqidagi", "notes about", "Diktovka", "Dictate", "Xato haqida", "Report a bug")
 
 
 def test_every_catalog_example_is_understood():

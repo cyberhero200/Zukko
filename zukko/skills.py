@@ -128,8 +128,37 @@ def find_files(query: str, roots=None, limit_seconds: float = 6.0, max_results: 
     return [f[2] for f in found[:max_results]]
 
 
+def youtube_results(query: str, n: int = 6):
+    """[(title, video_id)] of YouTube's own results for a query (no API key)."""
+    import json as _json
+    try:
+        url = "https://www.youtube.com/results?search_query=" + urllib.parse.quote(query)
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0", "Accept-Language": "uz,en;q=0.8"})
+        with urlopen(req, timeout=7) as r:
+            html = r.read(1500000).decode("utf-8", "ignore")
+    except Exception:
+        return []
+    out, seen = [], set()
+    for m in re.finditer(r'"videoRenderer":\{"videoId":"([\w-]{11})".{0,1500}?"title":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)"', html, re.S):
+        vid = m.group(1)
+        if vid in seen:
+            continue
+        seen.add(vid)
+        try:
+            title = _json.loads('"%s"' % m.group(2))
+        except ValueError:
+            title = m.group(2)
+        out.append((title, vid))
+        if len(out) >= n:
+            break
+    return out
+
+
 def _first_video(query: str):
     """Id of the first YouTube result (so "qo'y" really plays it, not just shows a list)."""
+    hits = youtube_results(query, 1)
+    if hits:
+        return hits[0][1]
     try:
         url = "https://www.youtube.com/results?search_query=" + urllib.parse.quote(query)
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0", "Accept-Language": "uz,en;q=0.8"})

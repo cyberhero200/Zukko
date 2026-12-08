@@ -40,7 +40,7 @@ def test_two_commands_in_one_sentence(monkeypatch):
 def test_download_is_offered_as_play(monkeypatch):
     b = Brain({"name": "Zukko"})
     played = []
-    monkeypatch.setattr(b.skills, "youtube", lambda q, play=False: played.append((q, play)) or "ok")
+    monkeypatch.setattr(b, "_youtube", lambda q, play=False: played.append((q, play)) or "ok")
     r = b.handle("YouTube'dan Yulduz Usmonova qo'shig'ini yuklab ol")
     assert "qo'yaymi" in r.text and not played
     b.handle("ha")

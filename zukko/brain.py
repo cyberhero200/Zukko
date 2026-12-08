@@ -50,6 +50,8 @@ class Brain:
         self.cancelled = False
         self.on_progress = None   # UI callback(step, total, label)
         self.pending = None  # intent waiting for "yes"
+        from .context import Context
+        self.ctx = Context()  # what Zukko just showed: "ikkinchisini och", "Google'da shuni och"
 
     @property
     def name(self) -> str:
@@ -60,7 +62,20 @@ class Brain:
             self._current_text = text
         self._depth = getattr(self, "_depth", 0) + 1
         try:
-            return self._handle_inner(text)
+            reply = self._handle_inner(text)
+            if self._depth == 1 and reply.text == t("unknown") and not self.ai.enabled and not getattr(reply, "_repeat", False):
+                guess = self._did_you_mean(text)
+                if guess:
+                    self.pending = ("intent", intents.parse(guess))
+                    reply = Reply(t("did_you_mean", p=guess))
+            if self._depth == 1 and reply.text and not reply.silent:
+                self.last_answer = reply.text
+            if self._depth == 1 and intents.parse(text).name == "unknown":
+                # a question for the AI: that's now "what we're talking about" ("Google'da shuni och")
+                topic = re.sub(r"\b(nima|kim|qanday|qachon|qayerda|haqida|ayt\w*|tushuntir\w*|what|who|how|is|about|tell me)\b",
+                               " ", intents.normalize(text))
+                self.ctx.set_topic(" ".join(topic.split())[:80])
+            return reply
         finally:
             self._depth -= 1
 
@@ -78,6 +93,11 @@ class Brain:
                 return self._tool(pending.name, lambda: getattr(self.skills, pending.name)(), confirmed=True)
             return Reply(t("cancelled"))
 
+        from .context import parse_followup
+        self._sync_files()
+        follow = parse_followup(text)
+        if follow and (self.ctx.items or self.skills.last_files):
+            return self._open_item(follow[1] if follow[0] == "open" else 0)
         power_reply = self._power(text)
         if power_reply:
             return power_reply
@@ -110,6 +130,94 @@ class Brain:
                 return Reply(routed[1])
         return self._run(it)
 
+    def _did_you_mean(self, text):
+        """Closest command from the catalog for a sentence Zukko didn't get (offline, no AI)."""
+        import difflib
+        from .commands_catalog import CATALOG
+        from .i18n import lang
+        norm = intents.normalize(text)
+        words = set(norm.split())
+        if len(words) == 0:
+            return None
+        best, score = None, 0.0
+        for _c, uz, en, *_ in CATALOG:
+            phrase = uz if lang() == "uz" else en
+            p = intents.normalize(phrase)
+            pw = set(p.split())
+            overlap = sum(1 for w in words if difflib.get_close_matches(w, list(pw), n=1, cutoff=0.75)) / max(len(words), len(pw))
+            ratio = difflib.SequenceMatcher(None, norm, p).ratio()
+            sc = max(overlap, ratio)
+            if sc > score and intents.parse(phrase).name not in ("unknown", "open_unknown"):
+                best, score = phrase.rstrip("?"), sc
+        return best if score >= 0.55 else None
+
+    # --- follow-ups: what Zukko just showed you ----------------------------------------------
+    def _sync_files(self):
+        """Folder lists, file searches etc. fill skills.last_files: make them the current list."""
+        import os
+        files = list(self.skills.last_files or [])
+        if files and files != getattr(self, "_seen_files", None):
+            self._seen_files = files
+            self.ctx.remember("files", [(os.path.basename(p), p) for p in files])
+
+    def _open_item(self, index):
+        self._sync_files()
+        hit = self.ctx.pick(index)
+        if not hit:
+            return Reply(t("ctx_nothing"))
+        title, target, kind = hit
+        if kind == "youtube":
+            import webbrowser
+            webbrowser.open("https://www.youtube.com/watch?v=%s&autoplay=1" % target)
+            self.ctx.set_topic(title)
+            return Reply(t("yt_playing", q=title))
+        if kind == "web":
+            return self._tool("open_url", lambda: self.skills.open_url(target))
+        from .skills import open_path
+        return self._tool("find_file", lambda: (open_path(target), t("opening", what=title))[1])
+
+    def _listing(self, items, limit=3):
+        return "; ".join("%d) %s" % (i + 1, (title if len(title) < 60 else title[:57] + "…"))
+                         for i, (title, _x) in enumerate(items[:limit]))
+
+    def _youtube(self, query, play):
+        """Play the first video (play=True) or show results — either way remember the list."""
+        from .skills import youtube_results
+        import urllib.parse
+        import webbrowser
+        results = youtube_results(query, 6)
+        self.ctx.remember("youtube", results, query)
+        if play and results:
+            self.ctx.pos = 1
+            webbrowser.open("https://www.youtube.com/watch?v=%s&autoplay=1" % results[0][1])
+            return t("yt_playing_title", q=results[0][0])
+        webbrowser.open("https://www.youtube.com/results?search_query=" + urllib.parse.quote(query))
+        if not results:
+            return t("searching", q=query)
+        return t("yt_results", q=query, items=self._listing(results))
+
+    def _web(self, query, lucky):
+        """Google results page (or the best result directly) — and remember the links."""
+        from . import web
+        import urllib.parse
+        import webbrowser
+        if not query:
+            return t("search_ask")
+        try:
+            hits = web.search(query, 6)
+        except Exception:
+            hits = []
+        items = [(h["title"] or h["url"], h["url"]) for h in hits]
+        self.ctx.remember("web", items, query)
+        if lucky and items:
+            self.ctx.pos = 1
+            webbrowser.open(items[0][1])
+            return t("web_opened", what=items[0][0])
+        webbrowser.open("https://www.google.com/search?q=" + urllib.parse.quote(query))
+        if not items:
+            return t("searching", q=query)
+        return t("web_results", q=query, items=self._listing(items))
+
     # --- Atticus-style power features --------------------------------------------------------
     def _power(self, text):
         from . import apps, config, power, routines
@@ -117,6 +225,11 @@ class Brain:
         norm = normalize(text)
         cfg = self.cfg
         # a region of the screen was circled: this sentence is the question about it
+        if re.match(r"^(qayta ayt|takrorla|yana bir marta ayt|nima deding|nima dedingiz|eshitmadim|tushunmadim qayta|"
+                    r"repeat|say (it|that) again|what did you say)\b", norm):
+            r = Reply(getattr(self, "last_answer", "") or t("nothing_to_repeat"))
+            r._repeat = True
+            return r
         image = getattr(self, "pending_image", None)
         if image:
             self.pending_image = None
@@ -413,17 +526,7 @@ class Brain:
             }[n]
             return self._tool(n, fn)
         if n == "open_last":
-            files = s.last_files
-            idx = a.get("index", 1)
-            if not files:
-                return Reply(t("no_last_files"))
-            try:
-                path = files[idx - 1] if idx > 0 else files[-1]
-            except IndexError:
-                return Reply(t("no_last_files"))
-            from .skills import open_path
-            import os as _os
-            return self._tool("find_file", lambda: (open_path(path), t("opening", what=_os.path.basename(path)))[1])
+            return self._open_item(a.get("index", 1))
 
         if n == "stop":
             self.cancel()
@@ -482,7 +585,10 @@ class Brain:
         if n == "weather":
             return self._tool("weather", lambda: s.weather(a.get("city")))
         if n == "youtube":
-            return self._tool("youtube", lambda: s.youtube(a.get("query", ""), bool(a.get("play"))))
+            q = self.ctx.resolve(a.get("query", ""))
+            if not q:
+                return self._tool("youtube", lambda: s.youtube(""))
+            return self._tool("youtube", lambda: self._youtube(q, bool(a.get("play"))))
         if n == "download_media":
             # Downloading songs/videos from YouTube breaks YouTube's rules and usually copyright,
             # so Zukko offers the legal way instead: play it now (one "ha").
@@ -492,7 +598,8 @@ class Brain:
             self.pending = ("intent", intents.Intent("youtube", {"query": q, "play": True}))
             return Reply(t("dl_refuse", q=q))
         if n == "search":
-            return self._tool("search", lambda: s.search(a.get("query", "")))
+            q = self.ctx.resolve(a.get("query", ""))
+            return self._tool("search", lambda: self._web(q, bool(a.get("lucky"))))
         if n == "open_url":
             self.memory.used("site:" + a["url"].split("//")[-1].replace("www.", "").split("/")[0])
             return self._tool("open_url", lambda: s.open_url(a["url"]))

@@ -45,6 +45,10 @@ def normalize(text: str) -> str:
     for a in _APOSTROPHES:
         text = text.replace(a, "'")
     text = text.replace("'", "")
+    # Turkish/Azerbaijani letters (speech engines and keyboards often produce them for Uzbek)
+    for a, b in (("ç", "ch"), ("ş", "sh"), ("ğ", "g"), ("ü", "u"), ("ö", "o"), ("ı", "i"), ("ə", "a"),
+                 ("â", "a"), ("î", "i"), ("û", "u"), ("é", "e"), ("è", "e"), ("à", "a")):
+        text = text.replace(a, b)
     text = re.sub(r"[^\w\s]", " ", text)
     return re.sub(r"\s+", " ", text).strip()
 

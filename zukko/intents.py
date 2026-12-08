@@ -114,6 +114,13 @@ def _calc(text: str):
 
 # Everyday phrasings (incl. Russian words common in Uzbek speech) -> words the rules know.
 _ALIASES = [
+    # how speech engines mishear the common names: "gül gül aç" → "google och"
+    (r"\b(gul gul|gugul|gugil|kugul|gugal|gogle|gugle|guggl|gugl|gul gol|google le)\b", "google"),
+    (r"\b(yu tub|yu tube|yutup|yutyup|yutube|you tube|yotub|yutib)\b", "youtube"),
+    (r"\b(telegirom|telegrom|teligram|telegramma)\b", "telegram"),
+    (r"\b(spotifay|spotifi|spatifay|spotfay)\b", "spotify"),
+    (r"\b(ach|ac|oc|ochch|oching|ochgin|ochib qoy|ochvor|ochib yubor)\b", "och"),
+    (r"\b(notch|noch|och och)\b", "och"),
     (r"\b(otkroy|otkroi|otkroy|zapusti|zapustit|vklyuchi|vkluchi|ochiber|ochvorchi)\b", "och"),
     (r"\b(nayti|naydi|poishi|poisk|guglla|google qil|gugl qil|googlela)\b", "qidir"),
     (r"\b(skolko vremeni|kotoriy chas|vremya)\b", "soat necha"),
@@ -459,6 +466,17 @@ def _parse_uz(t: str):
         return Intent("weather", {"city": city})
 
     # --- YouTube play -----------------------------------------------------
+    # "Google'da X och" → open the best result; "Google'da X qidir" → results page
+    m = re.match(r"^(?:google|gugl|guglda|internet)\w*\s+(.+?)\s+(och|ochib ber|kir|top|qidir|izla|korsat)\w*$", t)
+    if m and not re.match(r"^(google|gugl)\w*$", m.group(1)):
+        q = clean_query(re.sub(r"\b(ni|dan|da|ga)\b", " ", m.group(1)))
+        if q:
+            return Intent("search", {"query": q, "lucky": m.group(2).startswith(("och", "kir"))})
+    m = re.match(r"^(?:youtube|yutub|yutyub)\w*\s+(.+?)\s+(och|ochib ber|kor)\w*$", t)
+    if m and not re.match(r"^(birinchi|ikkinchi|uchinchi|oxirgi|keyingi|boshqa)", m.group(1)):
+        q = clean_query(re.sub(r"\b(ni|kirib|kir|ga|dan|da)\b", " ", m.group(1)))
+        if q:
+            return Intent("youtube", {"query": q, "play": True})
     if _has(r"\b(youtube|yutub|yutyub)\w*", t) and _has(r"\b(qoy|qoyib|top|qidir|ijro|eshittir|korsat|izla)\w*", t):
         play = _has(r"\b(qoy|qoyib|ijro|eshittir)\w*", t) and not _has(r"\b(qidir|izla|top)\w*", t)
         q = _remove([r"\b(youtube|yutub|yutyub)\w*", r"\b(qoy|qoyib|qoyib ber|top|topib|qidir|ijro et|ijro|eshittir|korsat|izla|ber|ochib)\w*",

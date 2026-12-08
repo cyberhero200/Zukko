@@ -1,5 +1,18 @@
 # O'zgarishlar · Changelog
 
+## 2.4.0 — 2026-12-08 · Sizni tushunadi, gapni davom ettiradi
+
+- 💬 **Davomli suhbat:** Zukko hozirgina ko'rsatgan narsasini eslab qoladi:
+  - "YouTube'da Yulduz Usmonova qidir" → 5 ta video nomini aytadi → "ikkinchisini och" / "boshqasini qo'y"
+  - "Yuklamalarda nima bor?" → "birinchisini och"
+  - "Navoiy haqida qidir" → sayt nomlarini aytadi → "uchinchisini och"
+  - "Google'da shuni och" — "shuni" = hozir gaplashgan mavzu (AI'ga bergan savolingiz ham)
+  - ruscha va inglizcha ham: "open the first one", "vtoroy"
+- ▶️ **"YouTube'da X och"** endi birinchi videoni ochadi (qidirmaydi). **"Google'da X och"** — eng mos saytni darhol ochadi; "qidir" desangiz — natijalar sahifasi
+- 👂 **Noto'g'ri eshitilgan so'zlarni tushunadi:** "gül gül aç" → Google'ni ochadi, "yu tub", "spotifay", "teligram"; turkcha harflar (ç, ş, ü, ğ) ham tushuniladi
+- 🤔 **"Shuni demoqchimisiz?":** AI ulanmagan bo'lsa ham, tushunmagan gapga eng yaqin buyruqni taklif qiladi — "ha" desangiz bajaradi
+- 🔁 **"Qayta ayt"** — oxirgi javobni takrorlaydi
+
 ## 2.3.0 — 2026-12-08 · Liquid Glass
 
 - 🫧 **Liquid Glass (macOS):** asosiy oyna (sarlavha, chat, pastki panel), Sozlamalarning yon paneli, yangilash oynasi va orb ortida haqiqiy shisha effekti — macOS 26 da Apple'ning yangi Liquid Glass'i (NSGlassEffectView), eskiroq macOS'da xira shisha (NSVisualEffectView). Kartochkalar va matn o'qilishi uchun qattiq qoladi
