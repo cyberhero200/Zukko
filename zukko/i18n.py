@@ -1023,3 +1023,49 @@ EN.update({
 })
 UZ.update({"point_here": "Mana shu yerda: {what}.", "point_none": "\"{what}\"ni ekranda topa olmadim."})
 EN.update({"point_here": "Right here: {what}.", "point_none": "I couldn't find \"{what}\" on the screen."})
+UZ.update({
+    "set_city_hint": "Ob-havo va namoz vaqtlari shu shahar bo'yicha.",
+    "set_hud_hint": "Ish stoli burchaklarida JARVIS uslubidagi soat va tizim ma'lumotlari.",
+    "set_captions_hint": "Aytganlaringiz Zukko logosi tagida katta harflarda ko'rinadi.",
+    "set_g_updates": "Yangilanishlar",
+    "set_updates": "Zukko'ni avtomatik yangilash",
+    "set_updates_hint": "Har bir yangi versiyani fonda yuklab oladi va tekshiradi, keyin bir bosishda o'rnatadi. O'chiq bo'lsa, yuklashdan oldin so'raydi.",
+    "set_version": "Versiya {v}",
+    "set_version_hint": "Zukko yangi versiyani har 6 soatda tekshiradi.",
+    "set_check_now": "Hozir tekshirish",
+    "set_g_help": "Yordam",
+    "help_bug": "Xato topdim", "help_bug_hint": "Nima noto'g'ri ishlaganini dasturchilarga yozing.",
+    "help_report": "Xabar berish…",
+    "help_idea": "Taklif bildirish", "help_idea_hint": "GitHub'da g'oyangizni yozing — Zukko formani o'zi ochadi.",
+    "help_suggest": "Taklif…",
+})
+EN.update({
+    "set_city_hint": "Weather and prayer times use this city.",
+    "set_hud_hint": "JARVIS-style clock and system info in the desktop corners.",
+    "set_captions_hint": "What you say shows in big letters under the Zukko logo.",
+    "set_g_updates": "Updates",
+    "set_updates": "Update Zukko automatically",
+    "set_updates_hint": "Downloads and verifies each new version in the background, then installs it with one click. When off, Zukko asks before downloading.",
+    "set_version": "Version {v}",
+    "set_version_hint": "Zukko looks for a new version every 6 hours.",
+    "set_check_now": "Check Now",
+    "set_g_help": "Help",
+    "help_bug": "I found a bug", "help_bug_hint": "Tell the developers what went wrong.",
+    "help_report": "Report…",
+    "help_idea": "Request a feature", "help_idea_hint": "Suggest an idea on GitHub. Zukko opens the form for you.",
+    "help_suggest": "Suggest…",
+})
+UZ.update({"set_g_permissions": "Ruxsatlar"})
+EN.update({"set_g_permissions": "Permissions"})
+UZ.update({
+    "up_win_title": "Zukko yangilanishi", "up_updating_title": "Zukko yangilanmoqda",
+    "up_head": "Zukko {v} chiqdi", "up_downloading_head": "Yangilanish yuklanmoqda…",
+    "up_installing_head": "O'rnatilmoqda…", "up_failed_head": "Yangilab bo'lmadi",
+    "up_mb": "{done} MB / {total} MB", "up_cancel": "Bekor qilish",
+})
+EN.update({
+    "up_win_title": "Zukko update", "up_updating_title": "Updating Zukko",
+    "up_head": "Zukko {v} is out", "up_downloading_head": "Downloading update…",
+    "up_installing_head": "Installing…", "up_failed_head": "Update didn't finish",
+    "up_mb": "{done} MB of {total} MB", "up_cancel": "Cancel",
+})

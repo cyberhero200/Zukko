@@ -1,5 +1,11 @@
 # O'zgarishlar · Changelog
 
+## 2.2.0 — 2026-12-08 · Yangi ko'rinish
+
+- 🎨 **macOS uslubidagi interfeys:** grafit (to'q kulrang) ranglar, tugma va o'chirgichlar tizim ko'k rangida; Zukko'ning firuza rangi logo va orbda qoladi
+- ⚙️ **Sozlamalar qayta chizildi:** chapda rangli belgili bo'limlar, katta sarlavhalar ("Asosiy", "Ko'rinish", "Yangilanishlar", "Yordam"), yumaloq kartochkalar; har bir qatorda rangli belgi, nom, kulrang izoh va o'ngda boshqaruv. Yangi bo'limlar: **Yangilanishlar** (avtomatik yangilash, versiya, "Hozir tekshirish") va **Yordam** ("Xato topdim → Xabar berish…", "Taklif bildirish → Taklif…")
+- 🔄 **Yangilash oynasi:** chapda Zukko belgisi, o'ngda "Yangilanish yuklanmoqda…", progress chizig'i, "27,3 MB / 37,4 MB" va "Bekor qilish" tugmasi; bekor qilsangiz yuklash to'xtaydi (keyin qolgan joyidan davom etadi)
+
 ## 2.1.0 — 2026-12-07 · Aniq o'zbekcha tanish
 
 - 🎙 **Ancha aniq o'zbekcha nutq tanish (offline):** "Zukko"dan keyingi gap endi o'zbek tiliga o'rgatilgan Whisper modeli ([OvozifyLabs/whisper-small-uz-v1](https://huggingface.co/OvozifyLabs/whisper-small-uz-v1), Apache-2.0) bilan qayta o'qiladi — real o'zbekcha Telegram ovozli xabarlarida o'rgatilgan, o'zbekcha + inglizcha + ruscha aralash gaplarni tushunadi ("Jarvis deb qidir", "Spotifyni och"). Ism va dasturlaringiz nomlari unga "maslahat" qilib beriladi. Internetsiz ishlaydi; bir marta ~210 MB yuklanadi (6 GB+ RAM'li kompyuterlarda fonda o'zi), SHA-256 bilan tekshiriladi; xotira faqat gapirganingizda ishlatiladi (10 daqiqa jim tursangiz bo'shatiladi). Vosk "Zukko"ni eshitish va jonli subtitr uchun qoladi. Windows 7 versiyasida yo'q

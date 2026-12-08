@@ -667,47 +667,65 @@ def _bmp(text: str) -> str:
 
 
 class UpdateDialog:
-    """Styled "Update now?" window with release notes and a progress bar."""
+    """macOS-style update window: app icon on the left; on the right the headline, short notes,
+    then a progress bar with "27,3 MB / 37,4 MB" and Cancel while downloading."""
+
+    W = 520
 
     def __init__(self, app: "App", up, ready=False):
         self.app, self.up, self.ready = app, up, ready
+        self.cancelled = False
         w = self.win = tk.Toplevel(app.root)
         w.protocol("WM_DELETE_WINDOW", self.later)
-        w.title(t("up_title"))
-        w.configure(bg=C["bg"])
+        w.title(t("up_win_title"))
+        w.configure(bg=C["panel"])
         w.resizable(False, False)
         _float_window(w, app.root)
-        tk.Label(w, text=t("up_ready_title") if ready else t("up_title"), font=F("title", "bold"), fg=C["text"],
-                 bg=C["bg"]).pack(padx=30, pady=(24, 6))
-        tk.Label(w, text=t("up_ready_text", new=up.version) if ready else t("up_text", new=up.version, old=VERSION),
-                 font=F("body"), fg=C["muted"],
-                 bg=C["bg"], justify="center").pack(padx=30)
-        notes = "\n".join(l.strip() for l in up.notes.splitlines() if l.strip().startswith(("-", "*")))[:700]
-        notes = _bmp(notes).replace("`", "")
-        if notes:
-            tk.Label(w, text=t("up_whats_new"), font=F("small", "bold"), fg=C["gold"], bg=C["bg"]).pack(anchor="w", padx=30, pady=(14, 2))
-            tk.Label(w, text=notes.replace("**", ""), font=F("small"), fg=C["text"], bg=C["panel"], justify="left",
-                     wraplength=400, padx=12, pady=8, anchor="w").pack(fill="x", padx=30)
-        self.bar = progress_bar(w, width=400)
-        self.status = tk.Label(w, text="", font=F("small"), fg=C["accent"], bg=C["bg"], wraplength=400)
-        self.buttons = tk.Frame(w, bg=C["bg"])
-        self.buttons.pack(fill="x", padx=30, pady=20)
+        body = tk.Frame(w, bg=C["panel"])
+        body.pack(fill="both", expand=True, padx=24, pady=22)
+        try:
+            self._img = tk.PhotoImage(file=str(ASSETS / "icon-128.png")).subsample(2, 2)
+            tk.Label(body, image=self._img, bg=C["panel"]).pack(side="left", anchor="n", padx=(0, 20))
+        except tk.TclError:
+            pass
+        col = self.col = tk.Frame(body, bg=C["panel"])
+        col.pack(side="left", fill="both", expand=True)
+        self.head = tk.Label(col, text=t("up_ready_title") if ready else t("up_head", v=up.version),
+                             font=F("title", "bold"), fg=C["text"], bg=C["panel"], anchor="w", justify="left")
+        self.head.pack(anchor="w")
+        self.sub = tk.Label(col, text=t("up_ready_text", new=up.version) if ready else t("up_text", new=up.version, old=VERSION),
+                            font=F("small"), fg=C["muted"], bg=C["panel"], justify="left", wraplength=360, anchor="w")
+        self.sub.pack(anchor="w", pady=(4, 0))
+        notes = [l.strip(" -*").replace("**", "").replace("`", "") for l in up.notes.splitlines()
+                 if l.strip().startswith(("-", "*"))][:4]
+        notes = [_bmp(n) for n in notes if n]
+        self.notes = None
+        if notes and not ready:
+            text = "\n".join("•  " + (n if len(n) < 110 else n[:107] + "…") for n in notes)
+            self.notes = tk.Label(col, text=text, font=F("small"), fg=C["text"], bg=C["panel"], justify="left",
+                                  wraplength=360, anchor="w")
+            self.notes.pack(anchor="w", pady=(10, 0))
+        self.bar = progress_bar(col, width=360, height=8)
+        self.prog = tk.Frame(col, bg=C["panel"])
+        self.status = tk.Label(self.prog, text="", font=F("body"), fg=C["text"], bg=C["panel"], anchor="w")
+        self.buttons = tk.Frame(col, bg=C["panel"])
+        self.buttons.pack(fill="x", pady=(16, 0))
         can_auto = bool(up.url) and updater.frozen()
         if can_auto:
-            FlatButton(self.buttons, t("up_restart") if ready else t("up_yes"), self.go).pack(side="right")
+            FlatButton(self.buttons, t("up_restart") if ready else t("up_yes"), self.go,
+                       font=F("body", "bold"), padx=16, pady=7).pack(side="right")
         else:
-            FlatButton(self.buttons, t("up_page"), self.open_page).pack(side="right")
-        FlatButton(self.buttons, t("up_later"), self.later, kind="ghost").pack(side="right", padx=6)
-        tk.Label(w, text=t("up_safe"), font=F("caption"), fg=C["muted"],
-                 bg=C["bg"]).pack(side="bottom", pady=(0, 10))
-        FlatButton(self.buttons, t("up_skip"), self.skip, kind="ghost").pack(side="left")
+            FlatButton(self.buttons, t("up_page"), self.open_page, font=F("body", "bold"), padx=16, pady=7).pack(side="right")
+        FlatButton(self.buttons, t("up_later"), self.later, kind="secondary", font=F("body"), padx=14, pady=7).pack(side="right", padx=8)
+        FlatButton(self.buttons, t("up_skip"), self.skip, kind="ghost", font=F("small")).pack(side="left")
+        self.safe = tk.Label(w, text=t("up_safe"), font=F("caption"), fg=C["muted"],
+                             bg=C["panel"], wraplength=self.W - 48, justify="left")
+        self.safe.pack(anchor="w", padx=24, pady=(0, 14))
         if not can_auto:
-            self.status.configure(text=t("up_source") if not updater.frozen() else t("up_manual"), fg=C["muted"])
-            self.status.pack(before=self.buttons, padx=30)
+            self.sub.configure(text=t("up_source") if not updater.frozen() else t("up_manual"))
         w.update_idletasks()
-        x = (w.winfo_screenwidth() - w.winfo_width()) // 2
-        y = 120
-        w.geometry("+%d+%d" % (max(0, x), max(0, y)))
+        x = (w.winfo_screenwidth() - max(self.W, w.winfo_width())) // 2
+        w.geometry("+%d+%d" % (max(0, x), 140))
         w.lift()
         w.focus_force()
 
@@ -719,6 +737,7 @@ class UpdateDialog:
             pass
 
     def later(self):
+        self.cancelled = True
         self._closed()
 
     def open_page(self):
@@ -731,32 +750,67 @@ class UpdateDialog:
         config.save(self.app.cfg)
         self._closed()
 
-    def go(self):
+    def _downloading_layout(self):
+        self.win.title(t("up_updating_title"))
+        self.head.configure(text=t("up_downloading_head"))
+        for wdg in (self.sub, self.notes):
+            if wdg is not None:
+                wdg.pack_forget()
         for child in self.buttons.winfo_children():
             child.destroy()
-        self.bar.pack(before=self.buttons, pady=(16, 6))
-        self.status.pack(before=self.buttons, padx=30)
+        self.buttons.pack_forget()
+        self.bar.pack(anchor="w", pady=(14, 10))
+        self.prog.pack(fill="x")
+        self.status.pack(side="left")
+        self.cancel_btn = FlatButton(self.prog, t("up_cancel"), self.cancel, kind="secondary",
+                                     font=F("body"), padx=18, pady=7)
+        self.cancel_btn.pack(side="right")
+
+    def cancel(self):
+        self.cancelled = True
+        self._closed()
+
+    def go(self):
+        self.cancelled = False
+        self._downloading_layout()
         self.state = {"p": 0, "path": None, "err": None}
 
         def worker():
             try:
-                self.state["path"] = updater.download(self.up, lambda p: self.state.__setitem__("p", p))
+                self.state["path"] = updater.download(self.up, lambda p: self.state.__setitem__("p", p),
+                                                      cancel=lambda: self.cancelled)
             except Exception as e:
                 self.state["err"] = str(e)
         threading.Thread(target=worker, daemon=True).start()
         self._poll()
 
+    @staticmethod
+    def _mb(n):
+        return ("%.1f" % (n / 1048576.0)).replace(".", ",")
+
     def _poll(self):
+        if self.cancelled:
+            return
         st = self.state
-        self.bar.set_value(st["p"] / 100.0)
-        self.status.configure(text=t("up_downloading", p=st["p"]))
+        try:
+            self.bar.set_value(st["p"] / 100.0)
+            total = self.up.size or 0
+            if total:
+                self.status.configure(text=t("up_mb", done=self._mb(total * st["p"] / 100.0), total=self._mb(total)))
+            else:
+                self.status.configure(text=t("up_downloading", p=st["p"]))
+        except tk.TclError:
+            return
         if st["err"]:
             self._failed(st["err"])
             return
         if not st["path"]:
             self.win.after(150, self._poll)
             return
+        self.head.configure(text=t("up_installing_head"))
         self.status.configure(text=t("up_installing"))
+        self.cancel_btn.destroy()
+        self.win.update_idletasks()
         try:
             ok = updater.install(st["path"])
         except Exception as e:
@@ -768,12 +822,20 @@ class UpdateDialog:
 
     def _failed(self, err):
         """Nothing was changed on failure; offer a retry (downloads resume) and the page as a backup."""
+        if self.cancelled:
+            return
+        self.head.configure(text=t("up_failed_head"))
+        self.status.configure(text=t("up_failed", e=str(err))[:200], fg=C["gold"], wraplength=360, justify="left")
+        try:
+            self.cancel_btn.destroy()
+        except Exception:
+            pass
+        self.buttons.pack(fill="x", pady=(14, 0))
         for child in self.buttons.winfo_children():
             child.destroy()
-        self.status.configure(text=t("up_failed", e=str(err))[:220], fg=C["gold"])
-        FlatButton(self.buttons, t("up_retry"), self.go).pack(side="right")
-        FlatButton(self.buttons, t("up_page"), self.open_page, kind="ghost").pack(side="right", padx=6)
-        FlatButton(self.buttons, t("up_later"), self.later, kind="ghost").pack(side="left")
+        FlatButton(self.buttons, t("up_retry"), self.go, font=F("body", "bold"), padx=16, pady=7).pack(side="right")
+        FlatButton(self.buttons, t("up_page"), self.open_page, kind="secondary", font=F("body"), padx=14, pady=7).pack(side="right", padx=8)
+        FlatButton(self.buttons, t("up_later"), self.later, kind="ghost", font=F("small")).pack(side="left")
 
 
 def main(cfg: dict):

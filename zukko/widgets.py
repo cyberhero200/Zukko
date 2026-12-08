@@ -11,10 +11,12 @@ import tkinter.font as tkfont
 from .typography import F
 
 C = {
-    # Night-blue base, Registan turquoise accent, gold highlight (contrast-checked on bg)
-    "bg": "#0A1526", "panel": "#11233D", "user": "#0B7C8E", "bot": "#1A3253",
-    "text": "#F1F7FA", "muted": "#9DB7C8", "accent": "#45E3D3", "gold": "#F5BE3D",
-    "dark": "#05202A", "line": "#27486F",
+    # Neutral macOS-style dark (graphite), system blue for controls, Zukko turquoise as the brand
+    # colour (orb, logo, highlights), gold for warnings. Text contrast ≥ 7:1 on bg and cards.
+    "bg": "#1E1E1E", "panel": "#2A2A2A", "side": "#252525", "user": "#0A84FF", "bot": "#333336",
+    "text": "#F5F5F7", "muted": "#A1A1A6", "accent": "#45E3D3", "gold": "#F5BE3D",
+    "blue": "#0A84FF", "blue_hi": "#3395FF", "pill": "#3A3A3C", "pill_hi": "#48484A",
+    "dark": "#151515", "line": "#3A3A3C", "sel": "#3A3A3C",
 }
 
 
@@ -48,8 +50,8 @@ class FlatButton(tk.Canvas):
     """A rounded (pill) button drawn on a canvas: same look on Windows, macOS and Linux."""
 
     STYLES = {
-        "primary": (C["accent"], C["dark"], C["gold"], C["dark"]),
-        "secondary": (C["bot"], C["text"], C["user"], "#FFFFFF"),
+        "primary": (C["blue"], "#FFFFFF", C["blue_hi"], "#FFFFFF"),
+        "secondary": (C["pill"], C["text"], C["pill_hi"], "#FFFFFF"),
         "ghost": (None, C["muted"], None, C["text"]),
         "danger": ("#D9434B", "#FFFFFF", "#F0565E", "#FFFFFF"),
     }
@@ -231,7 +233,7 @@ def progress_bar(parent, width=320, height=10):
     cv = tk.Canvas(parent, width=width, height=height, bg=_parent_bg(parent), highlightthickness=0)
     r = height / 2
     cv.create_line(r, r, width - r, r, fill=C["line"], width=height, capstyle="round")
-    bar = cv.create_line(r, r, r, r, fill=C["accent"], width=height, capstyle="round", state="hidden")
+    bar = cv.create_line(r, r, r, r, fill=C["blue"], width=height, capstyle="round", state="hidden")
 
     def set_value(fraction: float) -> None:
         f = max(0, min(1, fraction))
@@ -389,7 +391,7 @@ class ChatView(tk.Canvas):
 class Toggle(tk.Canvas):
     """An iOS-style switch."""
 
-    def __init__(self, parent, value: bool, command=None, width=42, height=24):
+    def __init__(self, parent, value: bool, command=None, width=52, height=30):
         super().__init__(parent, width=width, height=height, bg=_parent_bg(parent), highlightthickness=0, bd=0, cursor="hand2")
         self.value, self.command, self.w, self.h = bool(value), command, width, height
         self.bind("<Button-1>", lambda e: self.set(not self.value, notify=True))
@@ -404,7 +406,39 @@ class Toggle(tk.Canvas):
     def _draw(self):
         self.delete("all")
         w, h = self.w, self.h
-        round_rect(self, 1, 1, w - 1, h - 1, (h - 2) / 2, fill=C["accent"] if self.value else C["line"])
+        round_rect(self, 1, 1, w - 1, h - 1, (h - 2) / 2, fill=C["blue"] if self.value else C["pill"])
         x = w - h / 2 - 1 if self.value else h / 2 + 1
         r = h / 2 - 3
-        self.create_oval(x - r, h / 2 - r, x + r, h / 2 + r, fill="#FFFFFF" if self.value else C["muted"], outline="")
+        self.create_oval(x - r, h / 2 - r, x + r, h / 2 + r, fill="#FFFFFF", outline="")
+
+
+class RoundCard(tk.Canvas):
+    """A rounded card (like a macOS settings group). Put widgets into .inner; it grows with them."""
+
+    def __init__(self, parent, fill=None, radius=14, pad=7, **kw):
+        bg = _parent_bg(parent)
+        super().__init__(parent, bg=bg, highlightthickness=0, bd=0, height=10, **kw)
+        self.fill, self.radius = fill or C["panel"], radius
+        self.inner = tk.Frame(self, bg=self.fill)
+        self._win = self.create_window(pad, pad, window=self.inner, anchor="nw")
+        self.pad = pad
+        self.inner.bind("<Configure>", self._sync)
+        self.bind("<Configure>", self._sync)
+
+    def _sync(self, _e=None):
+        w = max(self.winfo_width(), 50)
+        self.itemconfigure(self._win, width=w - 2 * self.pad)
+        h = self.inner.winfo_reqheight() + 2 * self.pad
+        if int(float(self.cget("height"))) != h:
+            self.configure(height=h)
+        self.delete("card")
+        round_rect(self, 0, 0, w, h, self.radius, fill=self.fill, tags="card")
+        self.tag_lower("card")
+
+
+def icon_tile(parent, glyph, color, size=36):
+    """A coloured rounded-square icon with a white symbol (BMP characters only: safe in Tk)."""
+    cv = tk.Canvas(parent, width=size, height=size, bg=_parent_bg(parent), highlightthickness=0, bd=0)
+    round_rect(cv, 0, 0, size, size, size * 0.26, fill=color)
+    cv.create_text(size / 2, size / 2 + 1, text=glyph, fill="#FFFFFF", font=("Helvetica", int(size * 0.46), "bold"))
+    return cv

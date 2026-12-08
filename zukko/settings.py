@@ -29,8 +29,43 @@ DEFAULT_KEYS = {"hotkey_voice": "<ctrl>+<alt>+z", "hotkey_type": "<ctrl>+<alt>+x
 SPEEDS = {"slow": ("-15%", 125), "normal": ("+0%", 145), "fast": ("+15%", 170)}
 
 
+# macOS system colours for the icon tiles
+BLUE, PURPLE, ORANGE, GREEN, RED = "#0A84FF", "#BF5AF2", "#FF9F0A", "#30D158", "#FF453A"
+PINK, TEAL, INDIGO, GRAY, YELLOW = "#FF375F", "#40C8E0", "#5E5CE6", "#8E8E93", "#E5B800"
+
+NAV = {   # section → (glyph, colour)
+    "general": ("⚙", GRAY), "voice": ("♪", PINK), "keys": ("⌘", INDIGO), "ai": ("✦", PURPLE),
+    "vision": ("◉", TEAL), "automation": ("⟳", ORANGE), "commands": ("≡", GREEN),
+}
+ICONS = {  # setting key → (glyph, colour)
+    "language": ("A", BLUE), "city": ("⌂", ORANGE), "ui_mode": ("◐", INDIGO), "orb_position": ("↕", TEAL),
+    "hud": ("◎", TEAL), "animations": ("✦", PURPLE), "captions": ("T", BLUE), "caption_style": ("◑", GRAY),
+    "auto_update": ("⟳", PURPLE), "listen_mode": ("◉", PINK), "wake_word": ("Z", TEAL), "wake_chime": ("♪", ORANGE),
+    "speak": ("♫", PINK), "voice_engine": ("∿", INDIGO), "voice_gender": ("☺", ORANGE), "stt_engine": ("≋", BLUE),
+    "bilingual": ("EN", GREEN), "stt_cloud": ("☁", TEAL), "owner_only": ("✓", GREEN), "owner_level": ("≡", GRAY),
+    "hotkeys_enabled": ("⌘", INDIGO), "air_mouse": ("☝", TEAL), "air_mouse_speed": ("»", BLUE),
+    "brain": ("✦", PURPLE), "voice_speed": ("»", BLUE),
+}
+
+
+class NavItem(tk.Canvas):
+    """A sidebar row: coloured icon + label, rounded highlight when selected."""
+
+    def __init__(self, parent, text, glyph, color, selected, command):
+        super().__init__(parent, width=190, height=40, bg=C["side"], highlightthickness=0, bd=0, cursor="hand2")
+        from .widgets import round_rect
+        if selected:
+            round_rect(self, 2, 2, 188, 38, 9, fill=C["sel"])
+        round_rect(self, 12, 9, 34, 31, 6, fill=color)
+        self.create_text(23, 20, text=glyph, fill="#FFFFFF", font=("Helvetica", 11, "bold"))
+        self.create_text(46, 20, text=text, anchor="w", fill=C["text"], font=F("body", "bold" if selected else "normal"))
+        self.bind("<Button-1>", lambda e: command())
+
+
 class Settings:
-    """Settings as a page inside the main window (a separate macOS window could stay blank)."""
+    """Settings as a page inside the main window (a separate macOS window could stay blank).
+    Look: macOS System Settings — sidebar with icons, big section titles, rounded cards with
+    icon rows (title + grey description + control on the right)."""
 
     SECTIONS = ("general", "voice", "keys", "ai", "vision", "automation", "commands")
 
@@ -51,28 +86,29 @@ class Settings:
         self.tab = "general"
         self._recording = None
         self._query = ""
+        self._rows = 0
 
         # sidebar
-        side = tk.Frame(w, bg=C["panel"], width=210)
+        side = tk.Frame(w, bg=C["side"], width=214)
         side.pack(side="left", fill="y")
         side.pack_propagate(False)
-        tk.Label(side, text=t("set_title"), font=F("display", "bold"), fg=C["text"], bg=C["panel"]).pack(anchor="w", padx=20, pady=(22, 16))
-        self.nav = tk.Frame(side, bg=C["panel"])
+        tk.Label(side, text=t("set_title"), font=F("title", "bold"), fg=C["text"], bg=C["side"]).pack(anchor="w", padx=20, pady=(24, 14))
+        self.nav = tk.Frame(side, bg=C["side"])
         self.nav.pack(fill="x", padx=12)
         tk.Label(side, text="Zukko %s" % __import__("zukko").VERSION, font=self.small, fg=C["muted"],
-                 bg=C["panel"]).pack(side="bottom", anchor="w", padx=20, pady=16)
+                 bg=C["side"]).pack(side="bottom", anchor="w", padx=20, pady=16)
+        tk.Frame(w, bg=C["line"], width=1).pack(side="left", fill="y")
 
-        # content: heading, scrollable body, bottom bar
+        # content: scrollable body, bottom bar
         main = tk.Frame(w, bg=C["bg"])
         main.pack(side="left", fill="both", expand=True)
         bottom = tk.Frame(main, bg=C["bg"])
-        bottom.pack(fill="x", side="bottom", padx=28, pady=16)
-        FlatButton(bottom, t("set_save"), self.save).pack(side="right")
-        FlatButton(bottom, t("set_cancel"), self.close, kind="ghost").pack(side="right", padx=8)
-        self.heading = tk.Label(main, text="", font=F("title", "bold"), fg=C["text"], bg=C["bg"])
-        self.heading.pack(anchor="w", padx=28, pady=(24, 4))
+        bottom.pack(fill="x", side="bottom", padx=32, pady=14)
+        FlatButton(bottom, t("set_save"), self.save, font=F("body", "bold"), padx=18, pady=7).pack(side="right")
+        FlatButton(bottom, t("set_cancel"), self.close, kind="secondary", font=F("body"), padx=16, pady=7).pack(side="right", padx=8)
+        tk.Frame(main, bg=C["line"], height=1).pack(fill="x", side="bottom")
         holder = tk.Frame(main, bg=C["bg"])
-        holder.pack(fill="both", expand=True, padx=(28, 8))
+        holder.pack(fill="both", expand=True, padx=(32, 6))
         self.canvas = tk.Canvas(holder, bg=C["bg"], highlightthickness=0, bd=0)
         sb = tk.Scrollbar(holder, command=self.canvas.yview)
         self.canvas.configure(yscrollcommand=sb.set)
@@ -81,7 +117,7 @@ class Settings:
         self.content = tk.Frame(self.canvas, bg=C["bg"])
         self._cw = self.canvas.create_window(0, 0, window=self.content, anchor="nw")
         self.content.bind("<Configure>", lambda e: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
-        self.canvas.bind("<Configure>", lambda e: self.canvas.itemconfigure(self._cw, width=e.width))
+        self.canvas.bind("<Configure>", lambda e: self.canvas.itemconfigure(self._cw, width=e.width - 18))
         self.body = self.content
         root.bind_all("<MouseWheel>", self._wheel, add="+")
         root.bind_all("<Button-4>", self._wheel, add="+")
@@ -128,13 +164,13 @@ class Settings:
         for c in self.content.winfo_children():
             c.destroy()
         for key in self.SECTIONS:
-            kind = "primary" if key == self.tab else "ghost"
-            b = FlatButton(self.nav, t("set_tab_" + key), lambda k=key: self._switch(k), kind=kind,
-                           font=F("body", "bold"), padx=14, pady=8)
-            b.pack(fill="x", pady=2, anchor="w")
-        self.heading.configure(text=t("set_tab_" + self.tab))
+            glyph, color = NAV[key]
+            NavItem(self.nav, t("set_tab_" + key), glyph, color, key == self.tab,
+                    lambda k=key: self._switch(k)).pack(anchor="w", pady=1)
         self.body = self.content
+        self._first_header = True
         getattr(self, "_tab_" + self.tab)()
+        tk.Frame(self.content, bg=C["bg"], height=24).pack()
         self.canvas.yview_moveto(0)
 
     def _switch(self, key):
@@ -142,51 +178,77 @@ class Settings:
         self.tab = key
         self.render()
 
+    def _header(self, title):
+        top = 22 if getattr(self, "_first_header", False) else 30
+        self._first_header = False
+        tk.Label(self.content, text=title, font=F("display", "bold"), fg=C["text"], bg=C["bg"]).pack(anchor="w", pady=(top, 10))
+
     def _group(self, title=None):
-        """A rounded-feel card that groups related settings."""
+        """A big section title + a rounded card; rows added after this go into the card."""
+        from .widgets import RoundCard
         if title:
-            tk.Label(self.content, text=title, font=F("small", "bold"), fg=C["accent"], bg=C["bg"]).pack(anchor="w", pady=(18, 6))
-        card = tk.Frame(self.content, bg=C["panel"], padx=18, pady=12)
-        card.pack(fill="x", pady=(0, 4), padx=(0, 16))
-        self.body = card
-        return card
+            self._header(title)
+        elif getattr(self, "_first_header", False):
+            self._header(t("set_tab_" + self.tab))
+        card = RoundCard(self.content, fill=C["panel"], radius=14)
+        card.pack(fill="x", pady=(0, 6))
+        inner = tk.Frame(card.inner, bg=C["panel"], padx=16, pady=4)
+        inner.pack(fill="x")
+        self.body = inner
+        self._rows = 0
+        return inner
 
-    def _label(self, text, hint=None):
+    def _row(self, title, desc=None, icon=None):
+        """One settings row. Returns (text column, right side) to put controls into."""
         bg = self.body.cget("bg")
-        tk.Label(self.body, text=text, font=F("body", "bold"), fg=C["text"], bg=bg).pack(anchor="w", pady=(8, 4))
-        if hint:
-            tk.Label(self.body, text=hint, font=self.small, fg=C["muted"], bg=bg, wraplength=520, justify="left").pack(anchor="w")
-
-    def _choice(self, label, path, options, hint=None, on_change=None):
-        """Segmented buttons. path = ("key",) or ("ai","brain"); options = [(value, text)]."""
-        self._label(label)
-        bg = self.body.cget("bg")
+        if self._rows:
+            tk.Frame(self.body, bg=C["line"], height=1).pack(fill="x", padx=(50 if icon else 0, 0))
+        self._rows += 1
         row = tk.Frame(self.body, bg=bg)
-        row.pack(anchor="w", pady=(0, 4))
-        current = self._get(path)
-        for value, text in options:
-            kind = "primary" if value == current else "secondary"
-            FlatButton(row, text, lambda v=value: self._set_and_render(path, v, on_change), kind=kind,
-                       font=F("small", "bold"), padx=12, pady=5).pack(side="left", padx=(0, 6))
-        if hint:
-            tk.Label(self.body, text=hint, font=self.small, fg=C["muted"], bg=bg, wraplength=520, justify="left").pack(anchor="w", pady=(2, 4))
-
-    def _toggle(self, label, key, hint=None):
-        """A row: label on the left, switch on the right."""
-        from .widgets import Toggle
-        bg = self.body.cget("bg")
-        row = tk.Frame(self.body, bg=bg)
-        row.pack(fill="x", pady=6)
+        row.pack(fill="x", pady=11)
+        if icon:
+            from .widgets import icon_tile
+            icon_tile(row, icon[0], icon[1], 34).pack(side="left", anchor="n", padx=(0, 16))
+        right = tk.Frame(row, bg=bg)
+        right.pack(side="right", anchor="center", padx=(12, 0))
         texts = tk.Frame(row, bg=bg)
         texts.pack(side="left", fill="x", expand=True)
-        tk.Label(texts, text=label, font=self.font, fg=C["text"], bg=bg, anchor="w").pack(anchor="w")
-        if hint:
-            tk.Label(texts, text=hint, font=self.small, fg=C["muted"], bg=bg, wraplength=440, justify="left").pack(anchor="w")
-        try:
-            sw = Toggle(row, bool(self.draft.get(key, True)), lambda v, k=key: self._put((k,), bool(v)))
-            sw.pack(side="right")
-        except Exception:
-            self._choice(label, (key,), [(True, t("set_on")), (False, t("set_off"))])
+        tk.Label(texts, text=title, font=F("body", "bold"), fg=C["text"], bg=bg, anchor="w", justify="left",
+                 wraplength=460).pack(anchor="w")
+        if desc:
+            tk.Label(texts, text=desc, font=self.small, fg=C["muted"], bg=bg, wraplength=470,
+                     justify="left", anchor="w").pack(anchor="w", pady=(2, 0))
+        return texts, right
+
+    def _label(self, text, hint=None, icon=None):
+        texts, _right = self._row(text, hint, icon)
+        return texts
+
+    def _choice(self, label, path, options, hint=None, on_change=None, icon=None):
+        """A row with segmented pills. path = ("key",) or ("ai","brain"); options = [(value, text)]."""
+        icon = icon or ICONS.get(path[-1])
+        texts, right = self._row(label, hint, icon)
+        current = self._get(path)
+        short = sum(len(str(o[1])) for o in options) <= 22
+        holder = right if short else texts
+        seg = tk.Frame(holder, bg=holder.cget("bg"))
+        seg.pack(anchor="e" if short else "w", pady=(0 if short else 8, 0))
+        for value, text in options:
+            kind = "primary" if value == current else "secondary"
+            FlatButton(seg, text, lambda v=value: self._set_and_render(path, v, on_change), kind=kind,
+                       font=F("small", "bold"), padx=12, pady=5).pack(side="left", padx=(0, 6))
+
+    def _toggle(self, label, key, hint=None, icon=None):
+        """A row: icon, title + description, switch on the right."""
+        from .widgets import Toggle
+        _texts, right = self._row(label, hint, icon or ICONS.get(key))
+        Toggle(right, bool(self.draft.get(key, True)), lambda v, k=key: self._put((k,), bool(v))).pack()
+
+    def _button_row(self, title, desc, button, command, icon=None, kind="secondary"):
+        _texts, right = self._row(title, desc, icon)
+        b = FlatButton(right, button, command, kind=kind, font=F("small", "bold"), padx=14, pady=7)
+        b.pack()
+        return b
 
     def _entry(self, parent, path, secret=False, width=34):
         """A rounded field. Returns the RoundEntry box (its .entry is the real Entry)."""
@@ -219,27 +281,34 @@ class Settings:
 
     # --- tabs ---------------------------------------------------------------------------
     def _tab_general(self):
+        from zukko import VERSION
         self._group(t("set_g_basic"))
         self._choice(t("set_language"), ("language",), list(LANGS.items()))
-        self._label(t("set_city"))
-        self._entry(self.body, ("city",), width=24).pack(anchor="w", pady=(0, 6))
+        texts = self._label(t("set_city"), t("set_city_hint"), ICONS["city"])
+        self._entry(texts, ("city",), width=24).pack(anchor="w", pady=(8, 0))
         self._group(t("set_g_look"))
         self._choice(t("set_look"), ("ui_mode",), [("orb", t("set_look_orb")), ("window", t("set_look_window"))])
         self._choice(t("set_orb_pos"), ("orb_position",), [("top", t("set_top")), ("bottom", t("set_bottom"))])
-        self._toggle(t("set_hud"), "hud")
+        self._toggle(t("set_hud"), "hud", t("set_hud_hint"))
         self._toggle(t("set_anim"), "animations")
-        self._group(t("set_g_captions"))
-        self._toggle(t("set_captions"), "captions")
+        self._toggle(t("set_captions"), "captions", t("set_captions_hint"))
         self._choice(t("set_caption_style"), ("caption_style",),
                      [("auto", t("set_cap_auto")), ("dark", t("set_cap_dark")), ("light", t("set_cap_light"))])
-        self._group(t("set_g_app"))
-        self._toggle(t("set_updates"), "auto_update")
-        row = tk.Frame(self.body, bg=C["panel"])
-        row.pack(fill="x", pady=(6, 4))
-        status = tk.Label(row, text="Zukko %s" % __import__("zukko").VERSION, font=self.small, fg=C["muted"], bg=C["panel"])
-        FlatButton(row, t("set_check_updates"), lambda: self._check_updates(status), kind="secondary",
-                   font=F("small", "bold"), padx=12, pady=6).pack(side="left")
-        status.pack(side="left", padx=10)
+        self._group(t("set_g_updates"))
+        self._toggle(t("set_updates"), "auto_update", t("set_updates_hint"))
+        texts, right = self._row(t("set_version", v=VERSION), t("set_version_hint"), ("i", GRAY))
+        status = tk.Label(texts, text="", font=self.small, fg=C["accent"], bg=C["panel"])
+        status.pack(anchor="w")
+        FlatButton(right, "⟳  " + t("set_check_now"), lambda: self._check_updates(status), kind="secondary",
+                   font=F("small", "bold"), padx=14, pady=7).pack()
+        self._group(t("set_g_help"))
+        self._button_row(t("help_bug"), t("help_bug_hint"), "➤  " + t("help_report"), self.app.open_feedback, ("✱", RED))
+        self._button_row(t("help_idea"), t("help_idea_hint"), "↗  " + t("help_suggest"), self._suggest, ("✶", YELLOW))
+
+    def _suggest(self):
+        import urllib.parse
+        webbrowser.open("https://github.com/cyberhero200/zukko/issues/new?" +
+                        urllib.parse.urlencode({"title": "[Idea] ", "labels": "enhancement"}))
 
     def _check_updates(self, status):
         """Ask GitHub right now; a newer version opens the update window (download + one click)."""
@@ -294,35 +363,29 @@ class Settings:
                                                          ("espeak", t("set_engine_espeak"))])
         self._choice(t("set_gender"), ("voice_gender",), [("male", t("set_male")), ("female", t("set_female"))])
         speed = next((k for k, v in SPEEDS.items() if v[1] == self.draft.get("voice_speed", 145)), "normal")
-        self._label(t("set_speed"))
-        row = tk.Frame(self.body, bg=self.body.cget("bg"))
-        row.pack(anchor="w")
+        texts, right = self._row(t("set_speed"), None, ICONS["voice_speed"])
         for key in ("slow", "normal", "fast"):
-            FlatButton(row, t("set_" + key), lambda k=key: self._set_speed(k), kind="primary" if key == speed else "secondary",
-                       font=F("small", "bold"), padx=12, pady=5).pack(side="left", padx=(0, 6))
-        FlatButton(self.body, t("set_test_voice"), self._test_voice, kind="secondary",
-                   font=F("small", "bold")).pack(anchor="w", pady=(14, 4))
+            FlatButton(right, t("set_" + key), lambda k=key: self._set_speed(k), kind="primary" if key == speed else "secondary",
+                       font=F("small", "bold"), padx=12, pady=5).pack(side="left", padx=(6, 0))
+        self._button_row(t("set_test_voice"), None, "▶", self._test_voice, ("▶", GREEN))
         self._own_voice_card()
 
     def _whisper_row(self):
         """Accurate offline Uzbek recognition (Whisper, ~210 MB once)."""
         from . import whisper_stt
-        card = self.body
         self._choice(t("set_stt_engine"), ("stt_engine",),
                      [("auto", t("set_stt_auto")), ("vosk", t("set_stt_fast"))], hint=t("set_stt_hint"))
-        row = tk.Frame(card, bg=C["panel"])
-        row.pack(fill="x", pady=(4, 6))
         if whisper_stt.ready():
-            tk.Label(row, text="✓ " + t("stt_ready"), font=self.small, fg=C["accent"], bg=C["panel"]).pack(side="left")
+            self._row(t("stt_ready"), "OvozifyLabs whisper-small-uz-v1 · Apache-2.0", ("✓", GREEN))
             return
         if not whisper_stt.deps_ok():
-            tk.Label(row, text=t("stt_not_in_build"), font=self.small, fg=C["muted"], bg=C["panel"], wraplength=480,
-                     justify="left").pack(side="left")
+            self._row(t("stt_not_in_build"), None, ("!", GRAY))
             return
-        status = tk.Label(row, text="", font=self.small, fg=C["accent"], bg=C["panel"])
-        FlatButton(row, t("stt_download"), lambda: self._get_whisper(status), kind="primary",
-                   font=F("small", "bold"), padx=12, pady=6).pack(side="left")
-        status.pack(side="left", padx=10)
+        texts, right = self._row(t("stt_download"), None, ("↓", BLUE))
+        status = tk.Label(texts, text="", font=self.small, fg=C["accent"], bg=C["panel"])
+        status.pack(anchor="w")
+        FlatButton(right, "↓", lambda: self._get_whisper(status), kind="primary",
+                   font=F("small", "bold"), padx=14, pady=6).pack()
 
     def _get_whisper(self, status):
         from . import whisper_stt
@@ -350,15 +413,14 @@ class Settings:
         self._toggle(t("set_owner_only"), "owner_only", hint=t("set_owner_hint"))
         self._choice(t("set_owner_level"), ("owner_level",),
                      [("soft", t("set_owner_soft")), ("normal", t("set_owner_normal")), ("strict", t("set_owner_strict"))])
-        phrase = tk.Label(card, text="", font=F("body", "bold"), fg=C["text"], bg=C["bot"], padx=12, pady=10,
-                          wraplength=500, justify="left", anchor="w")
-        row = tk.Frame(card, bg=C["panel"])
-        row.pack(fill="x", pady=(10, 2))
-        status = tk.Label(row, text=("✓ " + t("owner_enrolled")) if self.draft.get("owner_voice") else "",
-                          font=self.small, fg=C["accent"], bg=C["panel"], wraplength=320, justify="left")
-        FlatButton(row, t("owner_enroll"), lambda: self._enroll_owner(status, phrase), kind="primary",
-                   font=F("small", "bold"), padx=12, pady=6).pack(side="left")
-        status.pack(side="left", padx=10)
+        texts, right = self._row(t("owner_enroll"), None, ("☺", ORANGE))
+        status = tk.Label(texts, text=("✓ " + t("owner_enrolled")) if self.draft.get("owner_voice") else "",
+                          font=self.small, fg=C["accent"], bg=C["panel"], wraplength=420, justify="left")
+        status.pack(anchor="w")
+        phrase = tk.Label(texts, text="", font=F("body", "bold"), fg=C["text"], bg=C["bot"], padx=12, pady=10,
+                          wraplength=440, justify="left", anchor="w")
+        FlatButton(right, "●", lambda: self._enroll_owner(status, phrase), kind="primary",
+                   font=F("small", "bold"), padx=14, pady=6).pack()
 
     def _enroll_owner(self, status, phrase_label):
         from . import speaker_id
@@ -379,7 +441,7 @@ class Settings:
                 if phrase_label.winfo_exists():
                     phrase_label.configure(text=text)
                     if text:
-                        phrase_label.pack(fill="x", pady=(8, 0), before=status.master)
+                        phrase_label.pack(fill="x", pady=(8, 0))
                     else:
                         phrase_label.pack_forget()
             ui(apply)
@@ -419,20 +481,19 @@ class Settings:
         """Speak in the user's own voice (ElevenLabs cloning), set up from here."""
         from .i18n import lang
         from .voice_clone import SCRIPT_EN, SCRIPT_UZ
-        card = self._group(t("set_g_own"))
+        self._group(t("set_g_own"))
         bg = C["panel"]
-        tk.Label(card, text=t("own_desc"), font=self.small, fg=C["muted"], bg=bg, wraplength=520,
-                 justify="left").pack(anchor="w", pady=(2, 8))
+        card, right = self._row(t("set_g_own"), t("own_desc"), ("♫", PINK))
+        FlatButton(right, t("set_get_key") + " ↗", lambda: webbrowser.open("https://elevenlabs.io/app/settings/api-keys"),
+                   kind="secondary", font=F("small", "bold"), padx=12, pady=6).pack()
         grid = tk.Frame(card, bg=bg)
-        grid.pack(fill="x")
+        grid.pack(fill="x", pady=(8, 0))
         for i, (label, field, secret) in enumerate(((t("set_key"), "eleven_key", True), (t("own_voice_id"), "eleven_voice_id", False))):
             tk.Label(grid, text=label, font=self.small, fg=C["muted"], bg=bg, width=12, anchor="w").grid(row=i, column=0, sticky="w", pady=2)
-            self._entry(grid, (field,), secret=secret, width=30).grid(row=i, column=1, sticky="w", pady=2)
-        FlatButton(grid, t("set_get_key") + " ↗", lambda: webbrowser.open("https://elevenlabs.io/app/settings/api-keys"),
-                   kind="ghost", font=F("small", "bold"), padx=4, pady=0).grid(row=0, column=2, padx=6)
+            self._entry(grid, (field,), secret=secret, width=26).grid(row=i, column=1, sticky="w", pady=2)
         tk.Label(card, text=t("own_read_this"), font=F("small", "bold"), fg=C["gold"], bg=bg).pack(anchor="w", pady=(12, 4))
-        tk.Label(card, text=SCRIPT_UZ if lang() == "uz" else SCRIPT_EN, font=self.font, fg=C["text"], bg=C["bot"],
-                 wraplength=500, justify="left", anchor="w", padx=12, pady=10).pack(fill="x")
+        tk.Label(card, text=SCRIPT_UZ if lang() == "uz" else SCRIPT_EN, font=self.small, fg=C["text"], bg=C["bot"],
+                 wraplength=440, justify="left", anchor="w", padx=12, pady=10).pack(fill="x")
         row = tk.Frame(card, bg=bg)
         row.pack(fill="x", pady=(10, 2))
         status = tk.Label(row, text=("✓ " + t("own_ready")) if self.draft.get("eleven_voice_id") else "",
@@ -501,23 +562,24 @@ class Settings:
     def _tab_keys(self):
         self._group()
         self._toggle(t("set_hotkeys"), "hotkeys_enabled")
+        icons = {"hotkey_voice": ("◉", PINK), "hotkey_type": ("⌨", BLUE), "hotkey_dictate": ("✎", ORANGE),
+                 "hotkey_screen": ("◌", TEAL)}
         for key, label in (("hotkey_voice", t("set_hk_voice")), ("hotkey_type", t("set_hk_type")),
                            ("hotkey_dictate", t("set_hk_dictate")), ("hotkey_screen", t("set_hk_screen"))):
-            self._label(label)
             text = t("set_hk_record") if self._recording == key else pretty_hotkey(self.draft.get(key, "")) or "—"
-            FlatButton(self.body, "  %s  " % text, lambda k=key: self._record(k),
-                       kind="primary" if self._recording == key else "secondary", font=F("body", "bold")).pack(anchor="w")
-        tk.Label(self.body, text=t("set_hk_hint"), font=self.small, fg=C["muted"], bg=self.body.cget("bg")).pack(anchor="w", pady=(14, 0))
+            _texts, right = self._row(label, None, icons[key])
+            FlatButton(right, "  %s  " % text, lambda k=key: self._record(k),
+                       kind="primary" if self._recording == key else "secondary", font=F("body", "bold"),
+                       padx=12, pady=6).pack()
+        self._button_row(t("set_hk_reset"), t("set_hk_hint"), "↺", self._reset_keys, ("↺", GRAY))
         if OS == "Darwin":
             from .hotkeys import mac_request_access, mac_trusted
+            self._group(t("set_g_permissions"))
             if mac_trusted():
-                tk.Label(self.body, text="✓ " + t("set_hk_ok_mac"), font=self.small, fg=C["accent"], bg=self.body.cget("bg")).pack(anchor="w", pady=(6, 0))
+                self._row(t("set_hk_ok_mac"), None, ("✓", GREEN))
             else:
-                tk.Label(self.body, text=t("set_hk_hint_mac"), font=self.small, fg=C["gold"], bg=self.body.cget("bg"), wraplength=500,
-                         justify="left").pack(anchor="w", pady=(6, 4))
-                FlatButton(self.body, t("set_hk_grant"), mac_request_access, kind="secondary",
-                           font=F("small", "bold")).pack(anchor="w")
-        FlatButton(self.body, t("set_hk_reset"), self._reset_keys, kind="ghost", font=F("small", "bold")).pack(anchor="w", pady=(12, 0))
+                self._button_row(t("set_hk_grant"), t("set_hk_hint_mac"), t("set_hk_grant"), mac_request_access,
+                                 ("!", ORANGE), kind="primary")
 
     def _record(self, key):
         self._recording = key
@@ -546,30 +608,26 @@ class Settings:
         names = [("none", t("set_none"))] + [(k, PROVIDERS[k][0] if k != "custom" else t("set_other")) for k in PROVIDERS]
         self._group()
         self._choice(t("set_brain"), ("ai", "brain"), names, hint=t("set_ai_hint"))
-        self.body = self.content
         self._local_ai_card()
-        tk.Label(self.content, text=t("set_g_providers"), font=F("small", "bold"), fg=C["accent"], bg=C["bg"]).pack(anchor="w", pady=(18, 6))
-        frame = self.content
+        self._group(t("set_g_providers"))
+        colors = {"chatgpt": GREEN, "claude": ORANGE, "gemini": BLUE, "ollama": GRAY, "custom": INDIGO}
+        glyphs = {"chatgpt": "◎", "claude": "✳", "gemini": "✦", "ollama": "◆", "custom": "⋯"}
         for name, (title, kind, _, _) in PROVIDERS.items():
-            box = tk.Frame(frame, bg=C["panel"], padx=16, pady=12)
-            box.pack(fill="x", pady=5, padx=(0, 16))
-            head = tk.Frame(box, bg=C["panel"])
-            head.pack(fill="x")
-            tk.Label(head, text=title if name != "custom" else t("set_other") + " (OpenRouter, Groq, DeepSeek...)",
-                     font=F("body", "bold"), fg=C["text"], bg=C["panel"]).pack(side="left")
-            FlatButton(head, t("set_get_key") + " ↗", lambda u=KEY_LINKS[name]: webbrowser.open(u), kind="ghost",
-                       font=F("small", "bold"), padx=4, pady=0).pack(side="right")
-            grid = tk.Frame(box, bg=C["panel"])
-            grid.pack(fill="x", pady=(6, 0))
+            label = title if name != "custom" else t("set_other") + " (OpenRouter, Groq, DeepSeek…)"
+            texts, right = self._row(label, None, (glyphs.get(name, "•"), colors.get(name, GRAY)))
+            FlatButton(right, t("set_get_key") + " ↗", lambda u=KEY_LINKS[name]: webbrowser.open(u), kind="secondary",
+                       font=F("small", "bold"), padx=12, pady=6).pack()
+            grid = tk.Frame(texts, bg=C["panel"])
+            grid.pack(fill="x", pady=(8, 0))
             rows = []
             if kind != "ollama":
                 rows.append((t("set_key"), "api_key", True))
             rows.append((t("set_model"), "model", False))
             if kind == "ollama" or name == "custom":
                 rows.append((t("set_url"), "url", False))
-            for i, (label, field, secret) in enumerate(rows):
-                tk.Label(grid, text=label, font=self.small, fg=C["muted"], bg=C["panel"], width=10, anchor="w").grid(row=i, column=0, sticky="w", pady=2)
-                e = self._entry(grid, ("ai", "providers", name, field), secret=secret, width=30)
+            for i, (lab, field, secret) in enumerate(rows):
+                tk.Label(grid, text=lab, font=self.small, fg=C["muted"], bg=C["panel"], width=9, anchor="w").grid(row=i, column=0, sticky="w", pady=2)
+                e = self._entry(grid, ("ai", "providers", name, field), secret=secret, width=28)
                 e.grid(row=i, column=1, sticky="w", pady=2)
                 if secret:
                     FlatButton(grid, t("set_show"), lambda en=e.entry: en.configure(show="" if en.cget("show") else "•"),
@@ -577,19 +635,12 @@ class Settings:
 
     def _local_ai_card(self):
         """One click: find Ollama, start it, download a small model, switch Zukko to it."""
-        tk.Label(self.content, text=t("set_g_local"), font=F("small", "bold"), fg=C["accent"], bg=C["bg"]).pack(anchor="w", pady=(18, 6))
-        box = tk.Frame(self.content, bg=C["panel"], padx=16, pady=12)
-        box.pack(fill="x", padx=(0, 16))
-        tk.Label(box, text=t("ollama_title"), font=F("body", "bold"), fg=C["text"], bg=C["panel"]).pack(anchor="w")
-        tk.Label(box, text=t("ollama_desc"), font=self.small, fg=C["muted"], bg=C["panel"], wraplength=480,
-                 justify="left").pack(anchor="w", pady=(2, 8))
-        row = tk.Frame(box, bg=C["panel"])
-        row.pack(fill="x")
-        status = tk.Label(row, text="", font=self.small, fg=C["accent"], bg=C["panel"], wraplength=300, justify="left")
-        btn = FlatButton(row, t("ollama_setup"), lambda: self._setup_local_ai(status), kind="primary",
-                         font=F("small", "bold"), padx=12, pady=5)
-        btn.pack(side="left")
-        status.pack(side="left", padx=10)
+        self._group(t("set_g_local"))
+        texts, right = self._row(t("ollama_title"), t("ollama_desc"), ("◆", GRAY))
+        status = tk.Label(texts, text="", font=self.small, fg=C["accent"], bg=C["panel"], wraplength=420, justify="left")
+        status.pack(anchor="w", pady=(4, 0))
+        FlatButton(right, t("ollama_setup"), lambda: self._setup_local_ai(status), kind="primary",
+                   font=F("small", "bold"), padx=14, pady=7).pack()
         if self.draft.get("ai", {}).get("brain") == "ollama":
             status.configure(text="✓ " + str(self._get(("ai", "providers", "ollama", "model")) or "Ollama"))
 
@@ -627,63 +678,59 @@ class Settings:
 
     def _tab_vision(self):
         self._group()
-        tk.Label(self.body, text=t("set_vis_desc"), font=self.small, fg=C["muted"], bg=C["panel"], wraplength=520,
-                 justify="left").pack(anchor="w", pady=(4, 8))
         on = getattr(self.app, "vision", None) is not None
-        FlatButton(self.body, t("set_vis_stop") if on else t("set_vis_start"),
-                   lambda: (self.app.toggle_vision(not on), self.render()), kind="primary",
-                   font=F("small", "bold"), padx=14, pady=6).pack(anchor="w", pady=(0, 8))
+        self._button_row(t("set_tab_vision"), t("set_vis_desc"), t("set_vis_stop") if on else t("set_vis_start"),
+                         lambda: (self.app.toggle_vision(not on), self.render()), ("◉", TEAL), kind="primary")
         self._toggle(t("set_air_mouse"), "air_mouse", hint=t("set_air_mouse_hint"))
         self._choice(t("set_air_speed"), ("air_mouse_speed",),
                      [(0.75, t("set_slow")), (1.0, t("set_normal")), (1.4, t("set_fast"))])
         self._group(t("set_g_gestures"))
-        for sym, key in (("✌", "vis_g_v"), ("✋", "vis_g_palm"), ("+", "vis_g_up"), ("-", "vis_g_down"),
-                         ("☝", "vis_g_point"), ("●", "vis_g_pinch"), ("◎", "vis_g_drag"), ("◐", "vis_g_right"),
-                         ("≡", "vis_g_three"), ("⇆", "vis_g_swipe"), ("✊", "vis_g_fist")):
-            row = tk.Frame(self.body, bg=C["panel"])
-            row.pack(fill="x", pady=3)
-            tk.Label(row, text=sym, font=F("title", "bold"), fg=C["gold"], bg=C["panel"], width=3).pack(side="left")
-            tk.Label(row, text=t(key), font=self.font, fg=C["text"], bg=C["panel"]).pack(side="left")
+        for sym, key, color in (("✌", "vis_g_v", PINK), ("✋", "vis_g_palm", RED), ("+", "vis_g_up", GREEN),
+                                ("−", "vis_g_down", ORANGE), ("☝", "vis_g_point", BLUE), ("●", "vis_g_pinch", INDIGO),
+                                ("◎", "vis_g_drag", PURPLE), ("◐", "vis_g_right", GRAY), ("≡", "vis_g_three", TEAL),
+                                ("⇆", "vis_g_swipe", YELLOW), ("✊", "vis_g_fist", PINK)):
+            text = t(key)
+            title, _, desc = text.partition(" — ")
+            self._row(title, (desc[:1].upper() + desc[1:]) if desc else None, (sym, color))
 
     def _tab_automation(self):
         """Voice shortcuts, routines and learned tasks — see and remove them."""
         from . import routines
         from .brain import _routine_label
-        tk.Label(self.content, text=t("set_auto_hint"), font=self.small, fg=C["muted"], bg=C["bg"], wraplength=520,
-                 justify="left").pack(anchor="w", pady=(4, 0))
+        self._header(t("set_tab_automation"))
+        tk.Label(self.content, text=t("set_auto_hint"), font=self.small, fg=C["muted"], bg=C["bg"], wraplength=560,
+                 justify="left").pack(anchor="w")
 
-        def rows(title, items, remove, empty):
-            card = self._group(title)
+        def rows(title, items, remove, empty, icon):
+            self._group(title)
             if not items:
-                tk.Label(card, text=empty, font=self.small, fg=C["muted"], bg=C["panel"], wraplength=500,
-                         justify="left").pack(anchor="w", pady=4)
+                self._row(empty, None, (icon[0], GRAY))
                 return
             for key, label in items:
-                row = tk.Frame(card, bg=C["panel"])
-                row.pack(fill="x", pady=3)
-                FlatButton(row, "×", lambda k=key: (remove(k), self.render()), kind="ghost",
-                           font=F("body", "bold"), padx=8, pady=0).pack(side="right")
-                tk.Label(row, text=label, font=self.font, fg=C["text"], bg=C["panel"], anchor="w", wraplength=460,
-                         justify="left").pack(side="left", fill="x", expand=True)
+                _texts, right = self._row(label, None, icon)
+                FlatButton(right, "×", lambda k=key: (remove(k), self.render()), kind="secondary",
+                           font=F("body", "bold"), padx=10, pady=2).pack()
 
         sc = self.draft.setdefault("shortcuts", {})
         rows(t("set_g_shortcuts"), [(k, "“%s” → %s" % (k, v)) for k, v in sc.items()],
-             lambda k: sc.pop(k, None), t("set_shortcuts_empty"))
+             lambda k: sc.pop(k, None), t("set_shortcuts_empty"), ("⚡", ORANGE))
         rs = self.draft.setdefault("routines", [])
         rows(t("set_g_routines"), [(r["id"], _routine_label(r)) for r in rs],
-             lambda rid: self.draft.__setitem__("routines", [r for r in rs if r["id"] != rid]), t("set_routines_empty"))
+             lambda rid: self.draft.__setitem__("routines", [r for r in rs if r["id"] != rid]), t("set_routines_empty"),
+             ("⏱", BLUE))
         learned = routines.load_learned()
         rows(t("set_g_learned"), [(k, "“%s” — %d×" % (v.get("said", k), v.get("n", 1))) for k, v in learned.items()],
-             lambda k: (learned.pop(k, None), routines.save_learned(learned)), t("set_learned_empty"))
+             lambda k: (learned.pop(k, None), routines.save_learned(learned)), t("set_learned_empty"), ("✦", PURPLE))
 
     def _tab_commands(self):
         from .commands_catalog import CATALOG, CATEGORIES
         from .i18n import lang
         uz = lang() == "uz"
+        self._header(t("set_tab_commands"))
         top = tk.Frame(self.content, bg=C["bg"])
-        top.pack(fill="x", padx=(0, 16), pady=(4, 0))
-        tk.Label(top, text=t("set_cmd_hint"), font=self.small, fg=C["muted"], bg=C["bg"], wraplength=520,
-                 justify="left").pack(anchor="w", pady=(0, 8))
+        top.pack(fill="x")
+        tk.Label(top, text=t("set_cmd_hint"), font=self.small, fg=C["muted"], bg=C["bg"], wraplength=560,
+                 justify="left").pack(anchor="w", pady=(0, 10))
         var = tk.StringVar(value=self._query)
         search = RoundEntry(top, width=320, height=36, font=self.font, fill=C["panel"], textvariable=var,
                             placeholder=t("set_cmd_search"))
@@ -691,7 +738,12 @@ class Settings:
         listing = tk.Frame(self.content, bg=C["bg"])
         listing.pack(fill="x")
 
+        cat_icons = {"basic": ("☀", ORANGE), "money": ("$", GREEN), "apps": ("▣", BLUE), "media": ("♫", PINK),
+                     "files": ("▤", TEAL), "pc": ("⌘", GRAY), "fun": ("☺", YELLOW), "smart": ("✦", PURPLE),
+                     "auto": ("⟳", INDIGO)}
+
         def fill(*_):
+            from .widgets import RoundCard
             self._query = var.get().strip().lower()
             for c in listing.winfo_children():
                 c.destroy()
@@ -700,20 +752,18 @@ class Settings:
                 rows = [r for r in CATALOG if r[0] == cat and (not q or q in (r[1] + r[2] + r[3] + r[4]).lower())]
                 if not rows:
                     continue
-                tk.Label(listing, text=cuz if uz else cen, font=F("small", "bold"), fg=C["accent"],
-                         bg=C["bg"]).pack(anchor="w", pady=(16, 6))
-                card = tk.Frame(listing, bg=C["panel"], padx=14, pady=8)
-                card.pack(fill="x", padx=(0, 16))
+                tk.Label(listing, text=cuz if uz else cen, font=F("title", "bold"), fg=C["text"],
+                         bg=C["bg"]).pack(anchor="w", pady=(22, 8))
+                card = RoundCard(listing, fill=C["panel"], radius=14)
+                card.pack(fill="x")
+                inner = tk.Frame(card.inner, bg=C["panel"], padx=16, pady=4)
+                inner.pack(fill="x")
+                self.body, self._rows = inner, 0
                 for _cat, puz, pen, duz, den, safe in rows:
                     phrase = puz if uz else pen
-                    row = tk.Frame(card, bg=C["panel"])
-                    row.pack(fill="x", pady=4)
-                    FlatButton(row, "▶", lambda p=phrase: self._try(p), kind="secondary",
-                               font=F("small", "bold"), padx=8, pady=2).pack(side="right")
-                    tk.Label(row, text="“%s”" % phrase, font=F("body", "bold"), fg=C["text"], bg=C["panel"],
-                             anchor="w").pack(anchor="w")
-                    tk.Label(row, text=duz if uz else den, font=self.small, fg=C["muted"], bg=C["panel"],
-                             anchor="w").pack(anchor="w")
+                    _texts, right = self._row("“%s”" % phrase, duz if uz else den, cat_icons.get(cat, ("•", GRAY)))
+                    FlatButton(right, "▶", lambda p=phrase: self._try(p), kind="secondary",
+                               font=F("small", "bold"), padx=10, pady=3).pack()
         var.trace_add("write", fill)
         fill()
 
