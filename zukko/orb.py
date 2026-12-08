@@ -119,7 +119,7 @@ class Orb:
         self.font_caption = tkfont.Font(root=self.win, font=F("title", "bold"))
 
         self.native = None  # macOS frosted glass
-        if OS == "Darwin" and self.transparent and self.cfg.get("native_glass", False) and not self.cfg.get("_safe_mode"):
+        if OS == "Darwin" and self.transparent and self.cfg.get("native_glass", self.cfg.get("glass", True)) and not self.cfg.get("_safe_mode"):
             try:
                 from .mac_glass import MacGlass
                 self.native = MacGlass(self.win, MARKER)

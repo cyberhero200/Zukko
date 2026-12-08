@@ -52,7 +52,7 @@ class NavItem(tk.Canvas):
     """A sidebar row: coloured icon + label, rounded highlight when selected."""
 
     def __init__(self, parent, text, glyph, color, selected, command):
-        super().__init__(parent, width=190, height=40, bg=C["side"], highlightthickness=0, bd=0, cursor="hand2")
+        super().__init__(parent, width=190, height=40, bg=parent.cget("bg"), highlightthickness=0, bd=0, cursor="hand2")
         from .widgets import round_rect
         if selected:
             round_rect(self, 2, 2, 188, 38, 9, fill=C["sel"])
@@ -78,7 +78,9 @@ class Settings:
         self.was_hidden = not app.root.winfo_viewable()
         app.show_window()
         root = app.root
-        w = self.win = tk.Frame(root, bg=C["bg"])
+        glass = getattr(app, "glass", False)
+        self.side_bg = "systemTransparent" if glass else C["side"]
+        w = self.win = tk.Frame(root, bg="systemTransparent" if glass else C["bg"])
         w.place(x=0, y=0, relwidth=1, relheight=1)
         w.lift()
         self.font = F("body")
@@ -89,14 +91,14 @@ class Settings:
         self._rows = 0
 
         # sidebar
-        side = tk.Frame(w, bg=C["side"], width=214)
+        side = tk.Frame(w, bg=self.side_bg, width=214)
         side.pack(side="left", fill="y")
         side.pack_propagate(False)
-        tk.Label(side, text=t("set_title"), font=F("title", "bold"), fg=C["text"], bg=C["side"]).pack(anchor="w", padx=20, pady=(24, 14))
-        self.nav = tk.Frame(side, bg=C["side"])
+        tk.Label(side, text=t("set_title"), font=F("title", "bold"), fg=C["text"], bg=self.side_bg).pack(anchor="w", padx=20, pady=(24, 14))
+        self.nav = tk.Frame(side, bg=self.side_bg)
         self.nav.pack(fill="x", padx=12)
         tk.Label(side, text="Zukko %s" % __import__("zukko").VERSION, font=self.small, fg=C["muted"],
-                 bg=C["side"]).pack(side="bottom", anchor="w", padx=20, pady=16)
+                 bg=self.side_bg).pack(side="bottom", anchor="w", padx=20, pady=16)
         tk.Frame(w, bg=C["line"], width=1).pack(side="left", fill="y")
 
         # content: scrollable body, bottom bar
@@ -290,6 +292,8 @@ class Settings:
         self._choice(t("set_look"), ("ui_mode",), [("orb", t("set_look_orb")), ("window", t("set_look_window"))])
         self._choice(t("set_orb_pos"), ("orb_position",), [("top", t("set_top")), ("bottom", t("set_bottom"))])
         self._toggle(t("set_hud"), "hud", t("set_hud_hint"))
+        if OS == "Darwin":
+            self._toggle(t("set_glass"), "glass", t("set_glass_hint"), icon=("◇", TEAL))
         self._toggle(t("set_anim"), "animations")
         self._toggle(t("set_captions"), "captions", t("set_captions_hint"))
         self._choice(t("set_caption_style"), ("caption_style",),

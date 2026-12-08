@@ -1,5 +1,10 @@
 # O'zgarishlar · Changelog
 
+## 2.3.0 — 2026-12-08 · Liquid Glass
+
+- 🫧 **Liquid Glass (macOS):** asosiy oyna (sarlavha, chat, pastki panel), Sozlamalarning yon paneli, yangilash oynasi va orb ortida haqiqiy shisha effekti — macOS 26 da Apple'ning yangi Liquid Glass'i (NSGlassEffectView), eskiroq macOS'da xira shisha (NSVisualEffectView). Kartochkalar va matn o'qilishi uchun qattiq qoladi
+- Sozlamalar → Umumiy → "Liquid Glass" bilan o'chirib-yoqiladi (qayta ochilganda); biror narsa ishlamasa, avtomatik oddiy ko'rinishga qaytadi. Windows va Linux'da o'zgarish yo'q
+
 ## 2.2.0 — 2026-12-08 · Yangi ko'rinish
 
 - 🎨 **macOS uslubidagi interfeys:** grafit (to'q kulrang) ranglar, tugma va o'chirgichlar tizim ko'k rangida; Zukko'ning firuza rangi logo va orbda qoladi

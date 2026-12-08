@@ -19,6 +19,7 @@ from . import updater
 from .widgets import C, ChatView, FlatButton, IconButton, RoundEntry, progress_bar
 
 ASSETS = Path(__file__).resolve().parent / "assets"
+OS = __import__("platform").system()
 
 
 class App:
@@ -34,6 +35,7 @@ class App:
         self._set_icon()
         from .safety import tk_errors
         tk_errors(self.root)
+        self.glass = self._setup_glass()
         self._build()
         self.assistant = Assistant(cfg, lambda kind, text: self.events.put((kind, text)))
         self._retranslate()
@@ -66,20 +68,41 @@ class App:
         return tk.Checkbutton(parent, variable=var, command=command, font=F("small"), fg=C["muted"], bg=C["bg"],
                               selectcolor=C["panel"], activebackground=C["bg"], activeforeground=C["text"], bd=0)
 
+    def _setup_glass(self):
+        """macOS: Liquid Glass (macOS 26) / frosted glass behind the window. False elsewhere."""
+        if OS != "Darwin" or not self.cfg.get("glass", True) or self.cfg.get("_safe_mode"):
+            return False
+        try:
+            from .mac_glass import WindowGlass
+            self._glass = WindowGlass(self.root)
+            return True
+        except Exception:
+            try:
+                self.root.wm_attributes("-transparent", False)
+                self.root.configure(bg=C["bg"])
+            except tk.TclError:
+                pass
+            return False
+
+    def gbg(self, solid):
+        """Background for a container: see-through glass on macOS, the solid colour elsewhere."""
+        return "systemTransparent" if self.glass else solid
+
     def _build(self):
-        head = tk.Frame(self.root, bg=C["panel"], padx=16, pady=12)
+        hb = self.gbg(C["panel"])
+        head = tk.Frame(self.root, bg=hb, padx=16, pady=12)
         head.pack(fill="x")
         try:
             self._logo = tk.PhotoImage(file=str(ASSETS / "icon-40.png"))
-            tk.Label(head, image=self._logo, bg=C["panel"]).pack(side="left")
+            tk.Label(head, image=self._logo, bg=hb).pack(side="left")
         except tk.TclError:
             pass
-        titles = tk.Frame(head, bg=C["panel"])
+        titles = tk.Frame(head, bg=hb)
         titles.pack(side="left", padx=12)
-        tk.Label(titles, text=self.name, font=F("title", "bold"), fg=C["text"], bg=C["panel"]).pack(anchor="w")
-        self.status = tk.Label(titles, text="", font=F("small"), fg=C["accent"], bg=C["panel"])
+        tk.Label(titles, text=self.name, font=F("title", "bold"), fg=C["text"], bg=hb).pack(anchor="w")
+        self.status = tk.Label(titles, text="", font=F("small"), fg=C["accent"], bg=hb)
         self.status.pack(anchor="w")
-        right = tk.Frame(head, bg=C["panel"])
+        right = tk.Frame(head, bg=hb)
         right.pack(side="right")
         self.settings_btn = IconButton(right, "gear", lambda: self.open_settings(), size=36, kind="ghost")
         self.settings_btn.pack(side="right", padx=(6, 0))
@@ -91,14 +114,16 @@ class App:
         self.wake_var = tk.BooleanVar(value=self.cfg.get("listen_mode", "wake") == "wake")
         self.voice_var = tk.BooleanVar(value=self.cfg.get("speak", True))
 
-        body = tk.Frame(self.root, bg=C["bg"])
+        gb = self.gbg(C["bg"])
+        body = tk.Frame(self.root, bg=gb)
         self.dash_holder = tk.Frame(body, bg=C["bg"], padx=12, pady=12)
-        self.chat = ChatView(body, F("lead") if F("body")[1] < 12 else F("body"), F("small"), t("ui_you"), self.name)
+        self.chat = ChatView(body, F("lead") if F("body")[1] < 12 else F("body"), F("small"), t("ui_you"), self.name,
+                             bg=gb)
         self.chat.pack(side="left", fill="both", expand=True)
         self.dashboard = None
 
-        self.partial = tk.Label(self.root, text="", font=F("body", "italic"), fg=C["muted"], bg=C["bg"], anchor="w", padx=18)
-        bar = tk.Frame(self.root, bg=C["bg"], padx=14, pady=14)
+        self.partial = tk.Label(self.root, text="", font=F("body", "italic"), fg=C["muted"], bg=gb, anchor="w", padx=18)
+        bar = tk.Frame(self.root, bg=gb, padx=14, pady=14)
         bar.pack(side="bottom", fill="x")
         self.partial.pack(side="bottom", fill="x")
         body.pack(fill="both", expand=True)
@@ -681,20 +706,28 @@ class UpdateDialog:
         w.configure(bg=C["panel"])
         w.resizable(False, False)
         _float_window(w, app.root)
-        body = tk.Frame(w, bg=C["panel"])
+        pb = C["panel"]
+        if getattr(app, "glass", False):
+            try:
+                from .mac_glass import WindowGlass
+                self._glass = WindowGlass(w, "zukko-glass-update")
+                pb = "systemTransparent"
+            except Exception:
+                pass
+        body = tk.Frame(w, bg=pb)
         body.pack(fill="both", expand=True, padx=24, pady=22)
         try:
             self._img = tk.PhotoImage(file=str(ASSETS / "icon-128.png")).subsample(2, 2)
-            tk.Label(body, image=self._img, bg=C["panel"]).pack(side="left", anchor="n", padx=(0, 20))
+            tk.Label(body, image=self._img, bg=pb).pack(side="left", anchor="n", padx=(0, 20))
         except tk.TclError:
             pass
-        col = self.col = tk.Frame(body, bg=C["panel"])
+        col = self.col = tk.Frame(body, bg=pb)
         col.pack(side="left", fill="both", expand=True)
         self.head = tk.Label(col, text=t("up_ready_title") if ready else t("up_head", v=up.version),
-                             font=F("title", "bold"), fg=C["text"], bg=C["panel"], anchor="w", justify="left")
+                             font=F("title", "bold"), fg=C["text"], bg=pb, anchor="w", justify="left")
         self.head.pack(anchor="w")
         self.sub = tk.Label(col, text=t("up_ready_text", new=up.version) if ready else t("up_text", new=up.version, old=VERSION),
-                            font=F("small"), fg=C["muted"], bg=C["panel"], justify="left", wraplength=360, anchor="w")
+                            font=F("small"), fg=C["muted"], bg=pb, justify="left", wraplength=360, anchor="w")
         self.sub.pack(anchor="w", pady=(4, 0))
         notes = [l.strip(" -*").replace("**", "").replace("`", "") for l in up.notes.splitlines()
                  if l.strip().startswith(("-", "*"))][:4]
@@ -702,13 +735,13 @@ class UpdateDialog:
         self.notes = None
         if notes and not ready:
             text = "\n".join("•  " + (n if len(n) < 110 else n[:107] + "…") for n in notes)
-            self.notes = tk.Label(col, text=text, font=F("small"), fg=C["text"], bg=C["panel"], justify="left",
+            self.notes = tk.Label(col, text=text, font=F("small"), fg=C["text"], bg=pb, justify="left",
                                   wraplength=360, anchor="w")
             self.notes.pack(anchor="w", pady=(10, 0))
         self.bar = progress_bar(col, width=360, height=8)
-        self.prog = tk.Frame(col, bg=C["panel"])
-        self.status = tk.Label(self.prog, text="", font=F("body"), fg=C["text"], bg=C["panel"], anchor="w")
-        self.buttons = tk.Frame(col, bg=C["panel"])
+        self.prog = tk.Frame(col, bg=pb)
+        self.status = tk.Label(self.prog, text="", font=F("body"), fg=C["text"], bg=pb, anchor="w")
+        self.buttons = tk.Frame(col, bg=pb)
         self.buttons.pack(fill="x", pady=(16, 0))
         can_auto = bool(up.url) and updater.frozen()
         if can_auto:
@@ -719,7 +752,7 @@ class UpdateDialog:
         FlatButton(self.buttons, t("up_later"), self.later, kind="secondary", font=F("body"), padx=14, pady=7).pack(side="right", padx=8)
         FlatButton(self.buttons, t("up_skip"), self.skip, kind="ghost", font=F("small")).pack(side="left")
         self.safe = tk.Label(w, text=t("up_safe"), font=F("caption"), fg=C["muted"],
-                             bg=C["panel"], wraplength=self.W - 48, justify="left")
+                             bg=pb, wraplength=self.W - 48, justify="left")
         self.safe.pack(anchor="w", padx=24, pady=(0, 14))
         if not can_auto:
             self.sub.configure(text=t("up_source") if not updater.frozen() else t("up_manual"))

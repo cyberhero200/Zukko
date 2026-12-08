@@ -40,6 +40,7 @@ DEFAULTS = {
     "ui_mode": "orb",        # "orb" (floating glass orb) or "window" (classic chat window)
     "orb_position": "top",   # "top" (under the notch) or "bottom"
     "animations": True,
+    "glass": True,             # macOS: Liquid Glass (macOS 26) / frosted glass window backgrounds
     "air_mouse": True,
     "air_mouse_speed": 1.0,    # 0.75 slow · 1.0 normal · 1.4 fast         # Vision mode: index finger moves the cursor, pinch clicks
     "wake_word": True,         # "Zukko" opens the mic in every mode, like "Hey Siri"

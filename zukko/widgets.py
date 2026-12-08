@@ -316,8 +316,8 @@ class IconButton(tk.Canvas):
 class ChatView(tk.Canvas):
     """iMessage-style rounded chat bubbles on a canvas (scroll with the wheel / trackpad)."""
 
-    def __init__(self, parent, font, small_font, you_label, bot_label):
-        super().__init__(parent, bg=C["bg"], highlightthickness=0, bd=0)
+    def __init__(self, parent, font, small_font, you_label, bot_label, bg=None):
+        super().__init__(parent, bg=bg or C["bg"], highlightthickness=0, bd=0)
         self.font, self.small = font, small_font
         self.you_label, self.bot_label = you_label, bot_label
         self.items = []

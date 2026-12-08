@@ -1069,3 +1069,7 @@ EN.update({
     "up_installing_head": "Installing…", "up_failed_head": "Update didn't finish",
     "up_mb": "{done} MB of {total} MB", "up_cancel": "Cancel",
 })
+UZ.update({"set_glass": "Liquid Glass (shaffof oyna)",
+           "set_glass_hint": "Oyna, yon panel va orb orqasidagi ish stoli xira shisha ortidan ko'rinadi (macOS 26 da haqiqiy Liquid Glass). Qayta ochilganda kuchga kiradi."})
+EN.update({"set_glass": "Liquid Glass (see-through window)",
+           "set_glass_hint": "The desktop shows through the window, sidebar and orb like frosted glass (real Liquid Glass on macOS 26). Applies after restart."})
