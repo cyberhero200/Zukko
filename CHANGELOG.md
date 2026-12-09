@@ -1,8 +1,8 @@
 # O'zgarishlar · Changelog
 
-## 2.8.0 — 2026-12-09 · Notch yonidagi tugmalar
+## 2.8.1 — 2026-12-09 · Notch yonidagi tugmalar
 
-- 🔘 **Notch panelining ikki yonida dumaloq tugmalar paydo bo'ldi** (2.7.2'dagi tezlik, tiniqlik va Liquid Glass ham shu versiyada):
+- 🔘 **Notch panelining ikki yonida tugmalar paydo bo'ldi.** Ularning orqasida fon yo'q, shaffof: faqat belgining o'zi turadi, har qanday fon rasmida ko'rinishi uchun atrofida ingichka qora hoshiya bor (2.7.2'dagi tezlik, tiniqlik va Liquid Glass ham shu versiyada):
   - Kamera rejimi — bitta bosishda yoqiladi yoki o'chadi
   - Eslatma — "Nimani va qachon eslatay?" deb so'raydi. "soat 18:30 da dorini" yoki "10 daqiqadan keyin choyni" deb yozasiz
   - Vazifa, Qidiruv, Telegram, Qayd — avval nima kerakligini so'raydi, keyin bajaradi

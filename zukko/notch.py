@@ -368,6 +368,28 @@ def today_info(now=None):
     return info
 
 
+HALO = "#050506"
+
+
+def halo_icon(cv, name, cx, cy, s, col, tags=()):
+    """An icon with a dark outline drawn under it (readable on light and dark wallpapers alike; the outline
+    is also what catches the click, since fully transparent pixels let clicks through on macOS)."""
+    mark = "_halo_tmp"
+    icon(cv, name, cx, cy, s, HALO, tags=tuple(tags) + (mark,))
+    for item in cv.find_withtag(mark):
+        kind = cv.type(item)
+        try:
+            if kind == "line":
+                cv.itemconfigure(item, width=float(cv.itemcget(item, "width")) + 5)
+            else:
+                w = float(cv.itemcget(item, "width") or 1)
+                cv.itemconfigure(item, outline=HALO, width=w + 5)
+        except (tk.TclError, ValueError):
+            pass
+        cv.dtag(item, mark)
+    icon(cv, name, cx, cy, s, col, tags=tags)
+
+
 def clip(text, font, width):
     """One line, cut with … to fit `width` pixels."""
     if font.measure(text) <= width:
@@ -886,33 +908,32 @@ class Island:
             y = y0 + head + 14 + BUBBLE
             for item in col:
                 tag = "nb_%d" % idx
-                glass = self.native is not None and self._glass_on
-                cv.create_oval(x - BUBBLE, y - BUBBLE, x + BUBBLE, y + BUBBLE, fill="" if glass else BODY,
-                               outline=LINE, width=1, tags=(tag,))
+                # no circle and no background: just the symbol, with a thin dark halo so it reads on any wallpaper
                 if item == "+":
-                    icon(cv, "plus", x, y, 22, SOFT, tags=(tag,))
+                    halo_icon(cv, "plus", x, y, 26, TEXT, tags=(tag,))
                     label = t("nb_add")
                 elif isinstance(item, dict):
-                    cv.create_text(x, y, text=(item.get("label") or "?")[:1].upper(), fill=ACCENT, font=self.f_title,
-                                   tags=(tag,))
+                    letter = (item.get("label") or "?")[:1].upper()
+                    for dx, dy in ((-2, 0), (2, 0), (0, -2), (0, 2), (-1, -1), (1, 1), (-1, 1), (1, -1)):
+                        cv.create_text(x + dx, y + dy, text=letter, fill=HALO, font=self.f_title, tags=(tag,))
+                    cv.create_text(x, y, text=letter, fill=ACCENT, font=self.f_title, tags=(tag,))
                     label = item.get("label", "")
                 else:
                     on = item == "vision" and bool(getattr(self.app, "vision", None))
-                    icon(cv, BUTTONS[item][0], x, y, 22, ACCENT if on else TEXT, tags=(tag,))
+                    halo_icon(cv, BUTTONS[item][0], x, y, 26, ACCENT if on else TEXT, tags=(tag,))
                     label = t(BUTTONS[item][1])
                 cv.tag_bind(tag, "<Button-1>", lambda e, it=item: (self._press(it), "break")[1])
                 for seq in ("<Button-3>", "<Button-2>", "<Control-Button-1>"):
                     cv.tag_bind(tag, seq, lambda e, i=idx: (self._remove_button(i), "break")[1])
                 cv.tag_bind(tag, "<Enter>", lambda e, lx=x, ly=y, lb=label: self._tip(lx, ly, lb))
                 cv.tag_bind(tag, "<Leave>", lambda e: self.cv.delete("tip"))
-                self.bubbles.append((x - BUBBLE, y - BUBBLE, BUBBLE * 2, BUBBLE * 2, BUBBLE))
                 y += BUBBLE * 2 + 12
                 idx += 1
         if self.native is not None and self._glass_on:
             try:
                 x0_, y0_, x1_, y1_, r = self.shape
                 lift = r if self.notch else 0
-                self.native.set_shapes([(x0_, y0_ - lift, x1_ - x0_, (y1_ - y0_) + lift, r)] + self.bubbles)
+                self.native.set_shapes([(x0_, y0_ - lift, x1_ - x0_, (y1_ - y0_) + lift, r)])
             except Exception:
                 pass
 
@@ -921,6 +942,7 @@ class Island:
         cv.delete("tip")
         tw = self.f_small.measure(label) + 18
         ty = y + BUBBLE + 6
+        x = min(max(x, tw / 2 + 4), self.box[0] - tw / 2 - 4)     # keep the label inside the window
         cv.create_polygon(island_polygon(x - tw / 2, ty, x + tw / 2, ty + 24, 12, False), fill=TILE, outline=LINE,
                           tags=("tip",))
         cv.create_text(x, ty + 12, text=label, fill=TEXT, font=self.f_small, tags=("tip",))
