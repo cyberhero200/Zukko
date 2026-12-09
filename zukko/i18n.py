@@ -33,6 +33,7 @@ UZ = {
     "timer_ask": "Necha daqiqaga qo'yay? Masalan: besh daqiqaga taymer qo'y.",
     "timer_set": "Taymer qo'yildi: {dur}.",
     "timer_done": "Diqqat! Taymer vaqti tugadi.",
+    "timer_done_label": "Eslatma: {what}!",
     "hours": "{n} soat", "minutes": "{n} daqiqa", "seconds": "{n} soniya",
     # notes
     "note_ask": "Nimani yozib qo'yay?",
@@ -137,6 +138,7 @@ EN = {
     "timer_ask": "For how long? For example: set a timer for five minutes.",
     "timer_set": "Timer set for {dur}.",
     "timer_done": "Attention! Your timer is done.",
+    "timer_done_label": "Reminder: {what}!",
     "hours": "{n} hours", "minutes": "{n} minutes", "seconds": "{n} seconds",
     "note_ask": "What should I write down?",
     "note_saved": "Noted: {text}.",
@@ -1281,4 +1283,47 @@ EN.update({
     "hub_free": "Free day — relax", "hub_tasks": "{n} open tasks", "hub_no_tasks": "No open tasks",
     "hub_plan_hint": "Try \u201cmake a 15 day study plan\u201d",
     "hub_meet_start_cmd": "start meeting mode", "hub_meet_stop_cmd": "stop meeting",
+})
+
+
+# --- v2.8 notch shortcut buttons -------------------------------------------------------------------
+UZ.update({
+    "nb_vision": "Kamera rejimi", "nb_remind": "Eslatma", "nb_task": "Vazifa", "nb_search": "Qidiruv",
+    "nb_dictate": "Diktovka", "nb_tg": "Telegram", "nb_note": "Qayd", "nb_lock": "Ekranni qulflash",
+    "nb_weather": "Ob-havo", "nb_write": "Yozib ber", "nb_add": "Tugma qo'shish",
+    "nb_remind_q": "Nimani va qachon eslatay? Masalan: soat 18:30 da dorini · 10 daqiqadan keyin choyni",
+    "nb_remind_cmd": "{} eslat",
+    "nb_task_q": "Qanday vazifa? Masalan: ertaga hisobot topshirish", "nb_task_cmd": "vazifa qo'sh: {}",
+    "nb_search_q": "Nimani qidiray?", "nb_search_cmd": "google'da {} qidir",
+    "nb_tg_q": "Kimga va nima yozay? Masalan: Aliga yoz: ertaga kelaman", "nb_tg_cmd": "{}",
+    "nb_note_q": "Nimani yozib qo'yay?", "nb_note_cmd": "eslab qol: {}",
+    "nb_write_q": "Nima yozib beray? Masalan: ekologiya haqida insho yoz",
+    "nb_lock_cmd": "ekranni qulfla", "nb_weather_cmd": "ob-havo qanday",
+    "nb_add_q": "Yangi tugma qanday buyruqni bajarsin? Masalan: Spotifyni och · bugungi dars · ovozni pasaytir",
+    "nb_custom_q": "{label}: nimani?",
+    "nb_added": "“{label}” tugmasi qo'shildi. O'chirish uchun tugmani o'ng tugma bilan bosing.",
+    "nb_removed": "“{label}” tugmasi olib tashlandi.",
+    "nb_type_hint": "Pastga yozib Enter bosing · bekor qilish: shu yerni bosing",
+    "set_notch_buttons": "Notch tugmalari", "set_notch_buttons_hint": "Panel yonidagi dumaloq tugmalar. “+” bilan qo'shiladi, o'ng tugma bilan o'chiriladi.",
+    "set_reset": "Asl holiga qaytarish",
+})
+EN.update({
+    "nb_vision": "Camera mode", "nb_remind": "Reminder", "nb_task": "Task", "nb_search": "Search",
+    "nb_dictate": "Dictation", "nb_tg": "Telegram", "nb_note": "Note", "nb_lock": "Lock screen",
+    "nb_weather": "Weather", "nb_write": "Write for me", "nb_add": "Add a button",
+    "nb_remind_q": "What should I remind you of, and when? e.g. at 18:30 to take the pills · in 10 minutes tea",
+    "nb_remind_cmd": "remind me {}",
+    "nb_task_q": "What's the task? e.g. hand in the report tomorrow", "nb_task_cmd": "add task {}",
+    "nb_search_q": "What should I search for?", "nb_search_cmd": "search google for {}",
+    "nb_tg_q": "To whom and what? e.g. message Ali on telegram: I'll be late", "nb_tg_cmd": "{}",
+    "nb_note_q": "What should I note down?", "nb_note_cmd": "remember {}",
+    "nb_write_q": "What should I write? e.g. write an essay about climate change",
+    "nb_lock_cmd": "lock the screen", "nb_weather_cmd": "what's the weather",
+    "nb_add_q": "Which command should the new button run? e.g. open Spotify · today's lesson · volume down",
+    "nb_custom_q": "{label}: what?",
+    "nb_added": "Added the “{label}” button. Right-click a button to remove it.",
+    "nb_removed": "Removed the “{label}” button.",
+    "nb_type_hint": "Type below and press Enter · click here to cancel",
+    "set_notch_buttons": "Notch buttons", "set_notch_buttons_hint": "Round buttons beside the panel. Add with “+”, remove with a right-click.",
+    "set_reset": "Reset",
 })

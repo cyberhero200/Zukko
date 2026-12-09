@@ -377,7 +377,14 @@ def _parse_uz(t: str):
             mult = 1
         elif _has(r"\bsoat\w*", t):
             mult = 3600
-        return Intent("timer", {"seconds": n * mult})
+        args = {"seconds": n * mult}
+        if _has(r"\beslat\w*", t):     # "10 daqiqadan keyin choy ichishni eslat" → say what, not just "time's up"
+            label = re.sub(r"^.*?\b(dan keyin|keyin|dan so'ng|dan song)\s+", "", t)
+            label = re.sub(r"\s*\b(ni\s+)?eslat\w*.*$", "", label).strip()
+            label = re.sub(r"ni$", "", label).strip()
+            if label and label != t and not re.search(r"\d", label):
+                args["label"] = label
+        return Intent("timer", args)
 
     # --- Time & date ------------------------------------------------------
     if _has(r"\b(soat necha|soat nechchi|soat nechi|hozir soat|vaqt necha|vaqtni ayt|soat qancha)\b", t) or t in ("vaqt", "soat"):
@@ -572,7 +579,11 @@ def _parse_en(t: str):
         if n is None:
             return Intent("timer", {"seconds": None})
         mult = 1 if _has(r"\bsecond", t) else 3600 if _has(r"\bhour", t) else 60
-        return Intent("timer", {"seconds": n * mult})
+        args = {"seconds": n * mult}
+        m = re.search(r"\b(?:minutes?|hours?|seconds?)\s+(?:to|that|about)\s+(.+)$", t)
+        if m:
+            args["label"] = m.group(1).strip()
+        return Intent("timer", args)
     if _has(r"\b(what time|the time|current time|time is it)\b", t) or t == "time":
         return Intent("time")
     if _has(r"\b(what day|todays date|the date|what date|date today)\b", t):

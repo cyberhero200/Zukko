@@ -794,7 +794,7 @@ class Brain:
                 secs = int(a.get("seconds") or 0) or None
             except (TypeError, ValueError):
                 secs = None
-            return self._tool("timer", lambda: s.timer(secs))
+            return self._tool("timer", lambda: s.timer(secs, a.get("label")))
         if n == "note_add":
             return self._tool("note_add", lambda: s.note_add(a.get("text", "")))
         if n == "calc":

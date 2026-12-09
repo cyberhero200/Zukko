@@ -266,6 +266,46 @@ def icon(cv, name, cx, cy, s, col, tags=()):
             cv.create_line(x, y, x - sx * c, y, **ln)
             cv.create_line(x, y, x, y - sy * c, **ln)
         cv.create_line(cx - s * .2, cy, cx + s * .2, cy, **ln)
+    elif name == "camera":
+        cv.create_rectangle(cx - s * .4, cy - s * .22, cx + s * .4, cy + s * .3, outline=col, width=ln["width"], tags=tags)
+        cv.create_line(cx - s * .14, cy - s * .22, cx - s * .08, cy - s * .34, cx + s * .08, cy - s * .34,
+                       cx + s * .14, cy - s * .22, **ln)
+        r = s * .15
+        cv.create_oval(cx - r, cy + s * .04 - r, cx + r, cy + s * .04 + r, outline=col, width=ln["width"], tags=tags)
+    elif name == "bell":
+        cv.create_arc(cx - s * .3, cy - s * .38, cx + s * .3, cy + s * .3, start=0, extent=180, style="arc",
+                      outline=col, width=ln["width"], tags=tags)
+        cv.create_line(cx - s * .3, cy - s * .04, cx - s * .3, cy + s * .2, cx - s * .4, cy + s * .26, cx + s * .4,
+                       cy + s * .26, cx + s * .3, cy + s * .2, cx + s * .3, cy - s * .04, **ln)
+        cv.create_oval(cx - s * .08, cy + s * .3, cx + s * .08, cy + s * .44, **k)
+    elif name == "check":
+        r = s * .38
+        cv.create_oval(cx - r, cy - r, cx + r, cy + r, outline=col, width=ln["width"], tags=tags)
+        cv.create_line(cx - s * .18, cy, cx - s * .04, cy + s * .14, cx + s * .2, cy - s * .14, **ln)
+    elif name == "search":
+        r = s * .24
+        cv.create_oval(cx - s * .1 - r, cy - s * .1 - r, cx - s * .1 + r, cy - s * .1 + r, outline=col,
+                       width=ln["width"], tags=tags)
+        cv.create_line(cx + s * .08, cy + s * .08, cx + s * .36, cy + s * .36, **ln)
+    elif name == "pen":
+        cv.create_line(cx - s * .3, cy + s * .3, cx + s * .26, cy - s * .26, fill=col, width=s * .16, capstyle="round",
+                       tags=tags)
+        cv.create_line(cx - s * .36, cy + s * .38, cx - s * .1, cy + s * .38, **ln)
+    elif name == "plane":
+        cv.create_polygon(cx - s * .4, cy - s * .02, cx + s * .4, cy - s * .34, cx + s * .2, cy + s * .36,
+                          cx - s * .02, cy + s * .1, outline=col, fill="", width=ln["width"], tags=tags)
+        cv.create_line(cx - s * .02, cy + s * .1, cx + s * .4, cy - s * .34, **ln)
+    elif name == "pin":
+        cv.create_rectangle(cx - s * .3, cy - s * .36, cx + s * .3, cy + s * .36, outline=col, width=ln["width"], tags=tags)
+        for dy in (-s * .14, 0, s * .14):
+            cv.create_line(cx - s * .16, cy + dy, cx + s * .16, cy + dy, **ln)
+    elif name == "lock":
+        cv.create_rectangle(cx - s * .3, cy - s * .04, cx + s * .3, cy + s * .36, **k)
+        cv.create_arc(cx - s * .2, cy - s * .38, cx + s * .2, cy + s * .14, start=0, extent=180, style="arc",
+                      outline=col, width=ln["width"], tags=tags)
+    elif name == "plus":
+        cv.create_line(cx - s * .3, cy, cx + s * .3, cy, **ln)
+        cv.create_line(cx, cy - s * .3, cx, cy + s * .3, **ln)
     elif name == "gear":
         r = s * .3
         for i in range(8):
@@ -274,6 +314,36 @@ def icon(cv, name, cx, cy, s, col, tags=()):
                            cy + math.sin(a) * r * 1.38, fill=col, width=s * .14, capstyle="butt", tags=tags)
         cv.create_oval(cx - r, cy - r, cx + r, cy + r, outline=col, width=s * .12, tags=tags)
         cv.create_oval(cx - r * .35, cy - r * .35, cx + r * .35, cy + r * .35, outline=col, width=ln["width"], tags=tags)
+
+
+SIDE = 70                  # room beside the panel for the round shortcut buttons
+BUBBLE = 22                # their radius
+MAX_BUTTONS = 8
+# built-in shortcut buttons: id → (icon, label key, kind, payload)
+#   fn: an app/assistant method · cmd: a command · ask: ask a question first, then run the template with the answer
+BUTTONS = {
+    "vision": ("camera", "nb_vision", "fn", "toggle_vision"),
+    "remind": ("bell", "nb_remind", "ask", ("nb_remind_q", "nb_remind_cmd")),
+    "task": ("check", "nb_task", "ask", ("nb_task_q", "nb_task_cmd")),
+    "search": ("search", "nb_search", "ask", ("nb_search_q", "nb_search_cmd")),
+    "dictate": ("pen", "nb_dictate", "fn", "start_dictation"),
+    "telegram": ("plane", "nb_tg", "ask", ("nb_tg_q", "nb_tg_cmd")),
+    "note": ("pin", "nb_note", "ask", ("nb_note_q", "nb_note_cmd")),
+    "lock": ("lock", "nb_lock", "cmd", "nb_lock_cmd"),
+    "weather": ("sun", "nb_weather", "cmd", "nb_weather_cmd"),
+    "write": ("book", "nb_write", "ask", ("nb_write_q", "{}")),
+}
+DEFAULT_BUTTONS = ["vision", "remind", "task", "search", "dictate", "telegram", "note"]
+
+
+def buttons_of(cfg):
+    """The user's buttons: built-in ids and {"label", "cmd"} customs, plus "+" while there is room."""
+    raw = cfg.get("notch_buttons")
+    items = [b for b in (raw if isinstance(raw, list) else DEFAULT_BUTTONS)
+             if (isinstance(b, str) and b in BUTTONS) or (isinstance(b, dict) and b.get("cmd"))][:MAX_BUTTONS]
+    if len(items) < MAX_BUTTONS:
+        items.append("+")
+    return items
 
 
 def today_info(now=None):
@@ -376,6 +446,8 @@ class Island:
         self.today = {}
         self.hub_answer = ""
         self.timer_pick = False
+        self.ask_tpl = None            # a shortcut button asked a question: run this template with the answer
+        self.bubbles = []              # glass shapes of the round buttons
         self.entry = None
         self._np_busy = False
         self._np_at = 0.0
@@ -393,8 +465,8 @@ class Island:
             cv.tag_bind(tag, "<Button-1>", lambda e, f=fn: (f(), "break")[1])
         for i, n in enumerate((1, 5, 10, 25)):
             cv.tag_bind("t_%d" % n, "<Button-1>", lambda e, m=n: (self._set_timer(m), "break")[1])
-        cv.tag_bind("b_clear", "<Button-1>", lambda e: (setattr(self, "hub_answer", ""),
-                                                         setattr(self, "_drawn_mode", None), "break")[2])
+        cv.tag_bind("b_clear", "<Button-1>", lambda e: (setattr(self, "hub_answer", ""), setattr(self, "ask_tpl", None),
+                                                         setattr(self, "_drawn_mode", None), "break")[3])
         cv.tag_bind("t_x", "<Button-1>", lambda e: (self._timer(), "break")[1])
         for name in ("vol", "bright"):
             cv.tag_bind("s_" + name, "<Button-1>", lambda e, n=name: self._slide(n, e.x, False))
@@ -440,13 +512,17 @@ class Island:
         every frame is what made it slow."""
         w = max(self.cur[0], self.target[0]) * 1.12
         h = max(self.cur[1], self.target[1]) * 1.12
-        W, H = int(w + GLOW * 2), int(h + GLOW * (1 if self.notch else 2))
+        W, H = int(w + GLOW * 2 + 2 * self._side()), int(h + GLOW * (1 if self.notch else 2))
         if W > self.box[0] or H > self.box[1]:
-            self._place(max(w, self.box[0] - GLOW * 2), max(h, self.box[1] - GLOW * (1 if self.notch else 2)))
+            self._place(max(w, self.box[0] - GLOW * 2 - 2 * self._side()),
+                        max(h, self.box[1] - GLOW * (1 if self.notch else 2)))
+
+    def _side(self):
+        return SIDE if self.mode == "hub" else 0
 
     def _place(self, w, h):
         """Window big enough for the island + glow, centred at the top of the screen."""
-        W, H = int(w + GLOW * 2), int(h + GLOW * (1 if self.notch else 2))
+        W, H = int(w + GLOW * 2 + 2 * self._side()), int(h + GLOW * (1 if self.notch else 2))
         if (W, H) == self.box:
             return
         self.box = (W, H)
@@ -565,6 +641,7 @@ class Island:
     def open_hub(self):
         self.mode = "hub"
         self.hub_answer = ""
+        self.ask_tpl = None
         self.timer_pick = False
         self.away_since = 0.0
         self.until = time.time() + 10 ** 6
@@ -581,6 +658,7 @@ class Island:
             self.mode = "closing"
             self.target = list(self._collapsed())
             self.action = None
+            self.ask_tpl = None
             self._drop_entry()
 
     def _open(self):
@@ -719,10 +797,133 @@ class Island:
         text = self.entry.get().strip()
         if text:
             self.entry.delete_text()
+            tpl, self.ask_tpl = self.ask_tpl, None
+            if tpl == "__add__":
+                self._add_button(text)
+                return "break"
             self.hub_answer = "…"
             self._drawn_mode = None
-            self.assistant.handle(text)
+            self.assistant.handle(tpl.replace("{}", text) if tpl else text)
         return "break"
+
+    # --- shortcut buttons ------------------------------------------------------------------------------
+    def _press(self, item):
+        if item == "+":
+            self._question(t("nb_add_q"), "__add__")
+            return
+        if isinstance(item, dict):
+            cmd = item["cmd"]
+            if "{}" in cmd:
+                self._question(item.get("ask") or t("nb_custom_q", label=item.get("label", "")), cmd)
+            else:
+                self._ask(cmd)
+            return
+        _icon, _label, kind, payload = BUTTONS[item]
+        if kind == "fn":
+            target = self.app if hasattr(self.app, payload) else self.assistant
+            self.hide()
+            try:
+                getattr(target, payload)()
+            except Exception:
+                pass
+        elif kind == "cmd":
+            self._ask(t(payload))
+        else:
+            question, tpl = payload
+            self._question(t(question), t(tpl) if tpl != "{}" else "{}")
+
+    def _question(self, text, tpl):
+        """Ask in the panel; the answer typed in the field completes the command."""
+        self.hub_answer = text
+        self.ask_tpl = tpl
+        self._asked_at = time.time()
+        self.timer_pick = False
+        self._drawn_mode = None
+        self.app.root.after(120, self._focus_entry)
+
+    def _focus_entry(self):
+        if self.entry is not None:
+            try:
+                self.win.focus_force()
+                self.entry.entry.focus_force()
+            except tk.TclError:
+                pass
+
+    def _save_buttons(self, items):
+        self.cfg["notch_buttons"] = [b for b in items if b != "+"]
+        try:
+            from . import config
+            config.save(self.cfg)
+        except Exception:
+            pass
+        self._drawn_mode = None
+
+    def _add_button(self, text):
+        text = " ".join(text.split())[:80]
+        items = buttons_of(self.cfg)
+        items.insert(len(items) - 1 if items and items[-1] == "+" else len(items), {"label": text[:20], "cmd": text})
+        self._save_buttons(items)
+        self.hub_answer = t("nb_added", label=text[:20])
+
+    def _remove_button(self, index):
+        items = buttons_of(self.cfg)
+        if 0 <= index < len(items) and items[index] != "+":
+            gone = items.pop(index)
+            self._save_buttons(items)
+            name = gone["label"] if isinstance(gone, dict) else t(BUTTONS[gone][1])
+            self.hub_answer = t("nb_removed", label=name)
+
+    def _draw_bubbles(self, x0, y0, x1, y1):
+        """Round shortcut buttons beside the panel: half on the left, half on the right."""
+        cv = self.cv
+        items = buttons_of(self.cfg)
+        head = self.top_h if self.notch else 48
+        left = items[:(len(items) + 1) // 2]
+        right = items[(len(items) + 1) // 2:]
+        self.bubbles = []
+        idx = 0
+        for col, x in ((left, x0 - 14 - BUBBLE), (right, x1 + 14 + BUBBLE)):
+            y = y0 + head + 14 + BUBBLE
+            for item in col:
+                tag = "nb_%d" % idx
+                glass = self.native is not None and self._glass_on
+                cv.create_oval(x - BUBBLE, y - BUBBLE, x + BUBBLE, y + BUBBLE, fill="" if glass else BODY,
+                               outline=LINE, width=1, tags=(tag,))
+                if item == "+":
+                    icon(cv, "plus", x, y, 22, SOFT, tags=(tag,))
+                    label = t("nb_add")
+                elif isinstance(item, dict):
+                    cv.create_text(x, y, text=(item.get("label") or "?")[:1].upper(), fill=ACCENT, font=self.f_title,
+                                   tags=(tag,))
+                    label = item.get("label", "")
+                else:
+                    on = item == "vision" and bool(getattr(self.app, "vision", None))
+                    icon(cv, BUTTONS[item][0], x, y, 22, ACCENT if on else TEXT, tags=(tag,))
+                    label = t(BUTTONS[item][1])
+                cv.tag_bind(tag, "<Button-1>", lambda e, it=item: (self._press(it), "break")[1])
+                for seq in ("<Button-3>", "<Button-2>", "<Control-Button-1>"):
+                    cv.tag_bind(tag, seq, lambda e, i=idx: (self._remove_button(i), "break")[1])
+                cv.tag_bind(tag, "<Enter>", lambda e, lx=x, ly=y, lb=label: self._tip(lx, ly, lb))
+                cv.tag_bind(tag, "<Leave>", lambda e: self.cv.delete("tip"))
+                self.bubbles.append((x - BUBBLE, y - BUBBLE, BUBBLE * 2, BUBBLE * 2, BUBBLE))
+                y += BUBBLE * 2 + 12
+                idx += 1
+        if self.native is not None and self._glass_on:
+            try:
+                x0_, y0_, x1_, y1_, r = self.shape
+                lift = r if self.notch else 0
+                self.native.set_shapes([(x0_, y0_ - lift, x1_ - x0_, (y1_ - y0_) + lift, r)] + self.bubbles)
+            except Exception:
+                pass
+
+    def _tip(self, x, y, label):
+        cv = self.cv
+        cv.delete("tip")
+        tw = self.f_small.measure(label) + 18
+        ty = y + BUBBLE + 6
+        cv.create_polygon(island_polygon(x - tw / 2, ty, x + tw / 2, ty + 24, 12, False), fill=TILE, outline=LINE,
+                          tags=("tip",))
+        cv.create_text(x, ty + 12, text=label, fill=TEXT, font=self.f_small, tags=("tip",))
 
     def _drop_entry(self):
         if self.entry is not None:
@@ -894,6 +1095,9 @@ class Island:
             cv.create_polygon(island_polygon(cx0, top, cx1, top + ch, 22, False), fill=CARD, outline=LINE, width=1,
                               tags=("b_clear",))
             draw_mark(cv, cx0 + 30, top + 30, 26, star=True)
+            if self.ask_tpl:
+                cv.create_text(cx0 + 56, top + ch - 22, text=clip(t("nb_type_hint"), self.f_small, cx1 - cx0 - 76), fill=ACCENT, font=self.f_small,
+                               anchor="w", tags=("b_clear",))
             lines, _cut = wrap(self.hub_answer, self.f_text, cx1 - cx0 - 84, 4)
             lh = self.f_text.metrics("linespace")
             yy = top + 18
@@ -954,6 +1158,7 @@ class Island:
         for tag, cx in (("b_gear", x1 - 40), ("b_window", x1 - 84)):
             cv.create_oval(cx - 18, ey + 2, cx + 18, ey + 38, fill=TILE, outline="", tags=(tag,))
         icon(cv, "gear", x1 - 40, ey + 20, 22, SOFT, tags=("b_gear",))
+        self._draw_bubbles(x0, y0, x1, y1)
         bx = x1 - 84         # the chat window: a speech bubble
         cv.create_polygon(island_polygon(bx - 10, ey + 12, bx + 10, ey + 26, 6, False), fill=SOFT, outline="", tags=("b_window",))
         cv.create_polygon(bx - 6, ey + 25, bx - 8, ey + 31, bx, ey + 25, fill=SOFT, outline="", tags=("b_window",))
@@ -1085,7 +1290,8 @@ class Island:
                 self.hot_since = 0.0
         if self.mode == "hub":
             typing = self.entry is not None and self.entry.get().strip()
-            if self._inside() or typing or self.hub_answer == "…":
+            asking = self.ask_tpl and now - getattr(self, "_asked_at", 0) < 25
+            if self._inside() or typing or self.hub_answer == "…" or asking:
                 self.away_since = 0.0
             else:
                 self.away_since = self.away_since or now

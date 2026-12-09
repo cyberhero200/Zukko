@@ -302,6 +302,8 @@ class Settings:
                      [("auto", t("set_cap_auto")), ("dark", t("set_cap_dark")), ("light", t("set_cap_light"))])
         self._toggle(t("set_notch"), "notch", t("set_notch_hint"))
         self._toggle(t("set_notch_hub"), "notch_hub", t("set_notch_hub_hint"), icon=("▭", GRAY))
+        self._button_row(t("set_notch_buttons"), t("set_notch_buttons_hint"), t("set_reset"),
+                         lambda: (self._put(("notch_buttons",), None), self.app.cfg.pop("notch_buttons", None)), ("◉", GRAY))
         self._group(t("set_g_updates"))
         self._toggle(t("set_updates"), "auto_update", t("set_updates_hint"))
         texts, right = self._row(t("set_version", v=VERSION), t("set_version_hint"), ("i", GRAY))

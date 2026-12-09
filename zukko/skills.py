@@ -523,10 +523,11 @@ class Skills(MoreSkills):
         d = _dt.date.today()
         return t("date", d=d.day, month=raw("months")[d.month - 1], weekday=raw("weekdays")[d.weekday()])
 
-    def timer(self, seconds) -> str:
+    def timer(self, seconds, label=None) -> str:
         if not seconds:
             return t("timer_ask")
-        th = threading.Timer(seconds, lambda: self.notify(t("timer_done")))
+        done = t("timer_done_label", what=label) if label else t("timer_done")
+        th = threading.Timer(seconds, lambda: self.notify(done))
         th.daemon = True
         th.start()
         return t("timer_set", dur=_duration(seconds))

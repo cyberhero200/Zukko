@@ -98,3 +98,20 @@ def test_keep_awake_toggles_without_crashing(monkeypatch):
     monkeypatch.setattr(sysctl.shutil, "which", lambda name: None)    # no caffeinate here: still flips state
     k = sysctl.KeepAwake()
     assert k.toggle() is True and k.toggle() is False
+
+
+def test_notch_buttons_defaults_custom_and_limit():
+    assert notch.buttons_of({})[:3] == ["vision", "remind", "task"] and notch.buttons_of({})[-1] == "+"
+    cfg = {"notch_buttons": ["vision", {"label": "Spotify", "cmd": "Spotifyni och"}, "nonsense", {"label": "x"}]}
+    assert notch.buttons_of(cfg) == ["vision", {"label": "Spotify", "cmd": "Spotifyni och"}, "+"]
+    full = {"notch_buttons": ["vision"] * 12}
+    assert len(notch.buttons_of(full)) == notch.MAX_BUTTONS and "+" not in notch.buttons_of(full)
+
+
+def test_button_templates_parse_to_real_commands():
+    from zukko import intents
+    from zukko.i18n import t
+    assert intents.parse(t("nb_remind_cmd").replace("{}", "soat 18:30 da dorini")).name == "remind_at"
+    assert intents.parse(t("nb_note_cmd").replace("{}", "non olish")).args["text"] == "non olish"
+    timer = intents.parse(t("nb_remind_cmd").replace("{}", "10 daqiqadan keyin choy ichishni"))
+    assert timer.args == {"seconds": 600, "label": "choy ichish"}

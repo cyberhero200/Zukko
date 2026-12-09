@@ -1,5 +1,16 @@
 # O'zgarishlar · Changelog
 
+## 2.8.0 — 2026-12-09 · Notch yonidagi tugmalar
+
+- 🔘 **Notch panelining ikki yonida dumaloq tugmalar paydo bo'ldi** (2.7.2'dagi tezlik, tiniqlik va Liquid Glass ham shu versiyada):
+  - Kamera rejimi — bitta bosishda yoqiladi yoki o'chadi
+  - Eslatma — "Nimani va qachon eslatay?" deb so'raydi. "soat 18:30 da dorini" yoki "10 daqiqadan keyin choyni" deb yozasiz
+  - Vazifa, Qidiruv, Telegram, Qayd — avval nima kerakligini so'raydi, keyin bajaradi
+  - Diktovka — bosgan zahoti boshlanadi
+  - Sichqonchani tugma ustiga olib borsangiz, nomi chiqadi
+- ➕ **O'z tugmangiz:** "+" ni bosing va buyruqni yozing (masalan, "Spotifyni och" yoki "bugungi dars"). Tugma qo'shiladi, 8 tagacha bo'lishi mumkin. O'chirish uchun tugmani o'ng tugma bilan bosing. Asl holiga qaytarish: Sozlamalar → Umumiy → Notch tugmalari
+- ⏰ "10 daqiqadan keyin choy ichishni eslat" endi vaqt kelganda "Eslatma: choy ichish!" deydi, oddiy "taymer tugadi" emas
+
 ## 2.7.2 — 2026-12-09 · Notch: tez, tiniq, Liquid Glass
 
 - ⚡ **Notch ancha tezlashdi:**
