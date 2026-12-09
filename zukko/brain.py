@@ -27,6 +27,7 @@ class Reply:
     feedback: bool = False  # open a prefilled GitHub issue
     point: tuple = ()       # (fx, fy, label): ring this spot on the screen
     path: str = ""          # a file Zukko just made: the notch shows an "Open" button
+    quiet: bool = False     # show the answer but don't speak it (meetings)
 
 
 # Intents whose skill takes no arguments.
@@ -54,6 +55,7 @@ class Brain:
         from .context import Context
         self.ctx = Context()  # what Zukko just showed: "ikkinchisini och", "Google'da shuni och"
         self.on_file = None   # UI callback(path) when Studio saved a document
+        self.on_meeting = None  # assistant callback(action) → Reply for Meeting Copilot
 
     @property
     def name(self) -> str:
@@ -94,9 +96,19 @@ class Brain:
                     return self._run(pending[1])
                 if isinstance(pending, tuple) and pending[0] == "plan_reminder":
                     return self._plan_reminder(pending[1])
+                if isinstance(pending, tuple) and pending[0] == "tg_send":
+                    return self._tg_send_now(*pending[1:])
                 return self._tool(pending.name, lambda: getattr(self.skills, pending.name)(), confirmed=True)
-            return Reply(t("cancelled"))
+            if len(intents.normalize(text).split()) > 2 and not re.search(
+                    r"^(yo'q|yoq|kerak emas|bekor|no|nope|don't|cancel)\b", intents.normalize(text)):
+                pass    # a new command instead of an answer: drop the question and do the new thing
+            else:
+                return Reply(t("cancelled"))
 
+        from . import meeting as _meeting
+        mt = _meeting.parse(text)
+        if mt and self.on_meeting:
+            return self.on_meeting(mt)
         from .context import parse_followup
         self._sync_files()
         follow = parse_followup(text)
@@ -105,7 +117,7 @@ class Brain:
         power_reply = self._power(text)
         if power_reply:
             return power_reply
-        made = self._planner(text) or self._studio(text)
+        made = self._planner(text) or self._telegram(text) or self._studio(text)
         if made:
             return made
         multi = self._multi(text)
@@ -218,6 +230,53 @@ class Brain:
             except Exception:
                 pass
         return Reply(t("studio_remind_set", at=at))
+
+    # --- Telegram ---------------------------------------------------------------------------------
+    def _telegram(self, text):
+        from . import telegram as tgm
+        p = tgm.parse(text)
+        if not p:
+            return None
+        tg = tgm.Telegram.get(self.cfg)
+        if not tg.configured() or not tg.authorized():
+            if p[0] == "send":
+                tgm.open_app_with_clipboard(p[2])
+                return Reply(t("tg_fallback", who=p[1]))
+            return Reply(t("tg_setup"))
+        try:
+            if p[0] == "unread":
+                items = tg.unread()
+                if not items:
+                    return Reply(t("tg_no_unread"))
+                total = sum(n for _, n, _ in items)
+                lines = ["%s (%d): %s" % (name, n, (last[:70] + "…") if len(last) > 70 else last) for name, n, last in items[:6]]
+                self.ctx.remember("chats", [(name, name) for name, _, _ in items[:6]], "telegram")
+                return Reply(t("tg_unread", n=total, chats=len(items)) + "\n" + "\n".join(lines))
+            hits = tg.find(p[1])
+            if not hits:
+                return Reply(t("tg_not_found", who=p[1]))
+            _score, did, name = hits[0]
+            if p[0] == "read":
+                msgs = tg.recent(did, 5)
+                if not msgs:
+                    return Reply(t("tg_empty", who=name))
+                return Reply(t("tg_last", who=name) + "\n" + "\n".join("%s: %s" % m for m in msgs))
+            self.pending = ("tg_send", did, name, p[2])
+            other = [h[2] for h in hits[1:3] if h[0] >= hits[0][0] - 0.03 and h[2] != name]
+            extra = (" " + t("tg_also", names=", ".join(other))) if other else ""
+            return Reply(t("tg_confirm", who=name, text=p[2]) + extra)
+        except tgm.NeedSetup:
+            return Reply(t("tg_setup"))
+        except Exception as e:
+            return Reply(t("tg_error", e=str(e)[:120] or type(e).__name__))
+
+    def _tg_send_now(self, did, name, text) -> Reply:
+        from . import telegram as tgm
+        try:
+            tgm.Telegram.get(self.cfg).send(did, text)
+            return Reply(t("tg_sent", who=name))
+        except Exception as e:
+            return Reply(t("tg_error", e=str(e)[:120] or type(e).__name__))
 
     # --- tasks & calendar ------------------------------------------------------------------------
     def _plan_line(self):

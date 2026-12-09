@@ -20,3 +20,5 @@ mediapipe>=0.10.14,<0.11; python_version >= "3.9"
 ctranslate2>=4.3; python_version >= "3.9"
 tokenizers>=0.15; python_version >= "3.9"
 numpy; python_version >= "3.9"
+# Telegram from your own account (official MTProto API, pure Python). Used only after you log in
+telethon>=1.36

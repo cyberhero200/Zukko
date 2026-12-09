@@ -725,6 +725,7 @@ class Settings:
              lambda rid: self.draft.__setitem__("routines", [r for r in rs if r["id"] != rid]), t("set_routines_empty"),
              ("⏱", BLUE))
         self._studio_rows()
+        self._telegram_rows()
         self._phone_rows()
         learned = routines.load_learned()
         rows(t("set_g_learned"), [(k, "“%s” — %d×" % (v.get("said", k), v.get("n", 1))) for k, v in learned.items()],
@@ -739,6 +740,104 @@ class Settings:
                      [(h, h) for h in ("07:00", "08:00", "09:00", "16:00", "19:00", "21:00")], t("set_plan_time_hint"))
         if OS == "Darwin":
             self._toggle(t("set_calendar_app"), "calendar_app", t("set_calendar_app_hint"))
+        self._toggle(t("set_meeting_audio"), "meeting_keep_audio", t("set_meeting_audio_hint"))
+
+    def _telegram_rows(self):
+        from . import telegram as tgm
+        self._group(t("set_g_telegram"))
+        tg = tgm.Telegram.get(self.app.cfg)
+        if tg.configured() and not getattr(self, "_tg_checked", False):
+            self._tg_checked = True
+
+            def check():      # network: never on the UI thread
+                if tg.authorized():
+                    try:
+                        self._tg_me = tg.me()
+                        self.win.after(0, self.render)
+                    except Exception:
+                        pass
+            threading.Thread(target=check, daemon=True).start()
+        on = tg.configured() and getattr(self, "_tg_ok", None) is not False and getattr(self, "_tg_me", None)
+        texts, right = self._row(t("set_tg_status_on", me=self._tg_me) if on else t("set_tg_status_off"),
+                                 None if on else t("set_tg_help"), ("✈", BLUE))
+        if on:
+            FlatButton(right, t("set_tg_logout"), self._tg_logout, kind="secondary", font=F("small", "bold"),
+                       padx=14, pady=7).pack()
+            return
+        FlatButton(right, t("set_tg_get"), lambda: webbrowser.open("https://my.telegram.org/apps"), kind="secondary",
+                   font=F("small", "bold"), padx=14, pady=7).pack()
+        grid = tk.Frame(texts, bg=C["panel"])
+        grid.pack(anchor="w", pady=(8, 0))
+        fields = [("api_id", False), ("api_hash", True), ("phone", False)]
+        for i, (field, secret) in enumerate(fields):
+            tk.Label(grid, text=field, font=self.small, fg=C["muted"], bg=C["panel"]).grid(row=i, column=0, sticky="w", padx=(0, 10))
+            self._entry(grid, ("telegram", field), secret=secret, width=24).grid(row=i, column=1, sticky="w", pady=2)
+        self._tg_code = tk.StringVar()
+        self._tg_pw = tk.StringVar()
+        from .widgets import RoundEntry
+        tk.Label(grid, text=t("set_tg_code"), font=self.small, fg=C["muted"], bg=C["panel"]).grid(row=3, column=0, sticky="w")
+        RoundEntry(grid, width=12 * 9, height=34, font=self.font, fill=C["bot"], textvariable=self._tg_code).grid(
+            row=3, column=1, sticky="w", pady=2)
+        tk.Label(grid, text=t("set_tg_password"), font=self.small, fg=C["muted"], bg=C["panel"]).grid(row=4, column=0, sticky="w")
+        RoundEntry(grid, width=24 * 9, height=34, font=self.font, fill=C["bot"], textvariable=self._tg_pw, show="•").grid(
+            row=4, column=1, sticky="w", pady=2)
+        status = tk.Label(texts, text="", font=self.small, fg=C["accent"], bg=C["panel"], wraplength=420, justify="left")
+        status.pack(anchor="w", pady=(6, 0))
+        bar = tk.Frame(texts, bg=C["panel"])
+        bar.pack(anchor="w", pady=(6, 0))
+        FlatButton(bar, t("set_tg_send_code"), lambda: self._tg_step("code", status), kind="secondary",
+                   font=F("small", "bold"), padx=14, pady=7).pack(side="left")
+        FlatButton(bar, t("set_tg_login"), lambda: self._tg_step("login", status), kind="primary",
+                   font=F("small", "bold"), padx=14, pady=7).pack(side="left", padx=(8, 0))
+
+    def _tg_step(self, step, status):
+        from . import config
+        from . import telegram as tgm
+        conf = self.draft.get("telegram") or {}
+        if not (conf.get("api_id") and conf.get("api_hash") and conf.get("phone")):
+            status.configure(text=t("set_tg_save_first"))
+            return
+        self.app.cfg["telegram"] = dict(conf)      # the keys are needed right away, Save keeps the rest
+        try:
+            config.save(self.app.cfg)
+        except Exception:
+            pass
+        tg = tgm.Telegram.get(self.app.cfg)
+        code, pw = self._tg_code.get().strip(), self._tg_pw.get()
+
+        def say(key, **kw):
+            try:
+                self.win.after(0, lambda: status.winfo_exists() and status.configure(text=t(key, **kw)))
+            except (tk.TclError, RuntimeError):
+                pass
+
+        def work():
+            try:
+                if step == "code":
+                    tg.send_code(conf.get("phone"))
+                    say("set_tg_code_sent")
+                    return
+                if getattr(self, "_tg_need_pw", False) and pw:
+                    tg.sign_in(password=pw)
+                else:
+                    tg.sign_in(code=code)
+                self._tg_me = tg.me()
+                self._tg_ok = True
+                say("set_tg_done")
+                self.win.after(0, self.render)
+            except tgm.NeedPassword:
+                self._tg_need_pw = True
+                say("set_tg_need_pw")
+            except Exception as e:
+                say("set_tg_failed", e=str(e)[:120] or type(e).__name__)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _tg_logout(self):
+        from . import telegram as tgm
+        threading.Thread(target=tgm.Telegram.get(self.app.cfg).logout, daemon=True).start()
+        self._tg_me, self._tg_ok = None, False
+        self.render()
 
     def _phone_rows(self):
         from . import phone
@@ -778,7 +877,8 @@ class Settings:
 
         cat_icons = {"basic": ("☀", ORANGE), "money": ("$", GREEN), "apps": ("▣", BLUE), "media": ("♫", PINK),
                      "files": ("▤", TEAL), "pc": ("⌘", GRAY), "fun": ("☺", YELLOW), "smart": ("✦", PURPLE),
-                     "auto": ("⟳", INDIGO), "study": ("✎", ORANGE), "plan": ("▦", RED)}
+                     "auto": ("⟳", INDIGO), "study": ("✎", ORANGE), "plan": ("▦", RED),
+                     "tg": ("✈", BLUE), "meet": ("●", RED)}
 
         def fill(*_):
             from .widgets import RoundCard

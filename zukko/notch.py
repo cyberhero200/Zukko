@@ -216,6 +216,8 @@ class Island:
         nw, nh = self._collapsed()
         if mode == "thinking":
             return (nw + 96, nh) if self.notch else (150, 36)
+        if mode == "rec":
+            return (nw + 150, nh) if self.notch else (170, 36)
         if mode == "short":
             w = self.f_text.measure(self.text) + 56
             return (max(w, nw + 110), nh + 40) if self.notch else (max(w, 180), 44)
@@ -283,6 +285,12 @@ class Island:
             self.until = time.time() + 60
             self._open()
 
+    def recording(self):
+        """Meeting Copilot is listening: a red dot and the running time beside the notch (also a consent cue)."""
+        self.mode = "rec"
+        self.until = time.time() + 10 ** 6
+        self._open()
+
     def hide(self):
         if self.mode != "hidden":
             self.mode = "closing"
@@ -300,6 +308,9 @@ class Island:
 
     # --- interaction --------------------------------------------------------------------------------
     def _click(self, e):
+        if self.mode == "rec":
+            self.app.show_window()
+            return
         btn = getattr(self, "btn_box", None)
         if btn and btn[0] <= e.x <= btn[2] and btn[1] <= e.y <= btn[3]:
             label, cb = self.action if self.action else (None, None)
@@ -353,6 +364,11 @@ class Island:
             self.dot = cv.create_oval(lx - 7, cy - 7, lx + 7, cy + 7, fill=SIRI[0], outline="")
             self.wave = [cv.create_line(rx - 14 + k * 7, cy - 4, rx - 14 + k * 7, cy + 4, width=3, capstyle="round",
                                         fill=TEXT) for k in range(5 if not nw else 4)]
+        elif self.mode == "rec":
+            cy = y0 + h / 2
+            lx = x0 + 22
+            self.dot = cv.create_oval(lx - 5, cy - 5, lx + 5, cy + 5, fill="#FF453A", outline="")
+            self.rec_text = cv.create_text(x1 - 18, cy, text="00:00", fill=TEXT, font=self.f_small, anchor="e")
         elif self.mode == "short" and settled:
             cv.create_text((x0 + x1) / 2, top + (h - self.top_h) / 2, text=self.lines[0], fill=TEXT, font=self.f_text)
         elif self.mode == "card" and settled:
@@ -374,7 +390,7 @@ class Island:
         """Move the Siri colours along the edge; strong while working, a quiet rim while reading."""
         now = time.time()
         working = self.mode == "thinking" or self.assistant.state() in ("thinking", "speaking")
-        if self.mode == "closing":
+        if self.mode in ("closing", "rec"):
             strength = 0.0
         elif working:
             strength = 1.0
@@ -402,10 +418,14 @@ class Island:
         state = self.assistant.state()
         now = time.time()
         if self.mode == "hidden":
-            if state == "thinking" and self.cfg.get("notch", True) and not self.app.root.winfo_viewable():
+            if getattr(self.assistant, "meeting", None) is not None:
+                self.recording()
+            elif state == "thinking" and self.cfg.get("notch", True) and not self.app.root.winfo_viewable():
                 self.thinking()
             else:
                 return 150
+        if self.mode == "rec" and getattr(self.assistant, "meeting", None) is None:
+            self.hide()
         if self.mode == "thinking" and state != "thinking" and now > self.until - 58:
             if state == "idle":
                 self.hide()
@@ -438,9 +458,22 @@ class Island:
             self._recolor()
             if self.mode == "thinking":
                 self._animate_thinking(now)
+            elif self.mode == "rec":
+                self._animate_rec(now)
+                return 250
             elif state not in ("thinking", "speaking") and now - self.shown_at > 1.8:
                 return 90 if self.animate else 200   # reading: the rim drifts slowly
         return 33 if self.animate else 120
+
+    def _animate_rec(self, now):
+        m = getattr(self.assistant, "meeting", None)
+        try:
+            if m is not None:
+                from .meeting import clock
+                self.cv.itemconfigure(self.rec_text, text=clock(m.seconds))
+            self.cv.itemconfigure(self.dot, fill="#FF453A" if int(now * 2) % 2 == 0 else "#B3261E")
+        except (tk.TclError, AttributeError):
+            pass
 
     def _animate_thinking(self, now):
         cv = self.cv

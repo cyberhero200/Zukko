@@ -98,6 +98,12 @@ CATALOG = [
     ("plan", "Bugungi rejam", "What's on my schedule today", "Bugungi uchrashuv, vazifa va dars", "Today's meetings, tasks, lesson", True),
     ("plan", "Ertangi reja", "Tomorrow's plan", "Ertangi kun", "Tomorrow", True),
     ("plan", "Vazifalarim", "My tasks", "Ochiq vazifalar ro'yxati", "Open tasks", True),
+    ("tg", "Aliga yoz: ertaga kelaman", "Send a message to Ali saying I'll be late", "Telegram xabar (tasdiqlab yuboradi)", "Telegram message (asks first)", False),
+    ("tg", "Yangi xabarlar bormi?", "Any new messages?", "O'qilmagan Telegram xabarlari", "Unread Telegram messages", True),
+    ("tg", "Onam nima yozdi?", "What did Ali write?", "Chatdagi oxirgi xabarlar", "Latest messages in a chat", True),
+    ("meet", "Zukko, uchrashuvni yozib ol", "Start meeting mode", "Uchrashuvni eshitib, matnga o'giradi", "Listens and transcribes", False),
+    ("meet", "Zukko, nima deb javob beray?", "What should I say?", "Ekranda 3 ta javob varianti (AI)", "3 reply ideas on screen (AI)", False),
+    ("meet", "Zukko, uchrashuvni tugat", "Stop meeting", "Xulosa, qarorlar, vazifalar → hujjat", "Summary, decisions, tasks → doc", False),
     ("plan", "Birinchi vazifani bajardim", "Done buy milk", "Vazifani yopish", "Complete a task", False),
 ]
 
@@ -106,5 +112,6 @@ CATEGORIES = {
     "apps": ("Dasturlar va internet", "Apps & web"), "media": ("Musiqa, ovoz, ekran", "Media & screen"),
     "files": ("Fayllar", "Files"), "pc": ("Kompyuter", "Computer"), "fun": ("Ko'ngilochar", "Fun"),
     "smart": ("Aqlli", "Smart"), "auto": ("Avtomatlashtirish", "Automation"),
-    "study": ("O'qish va yozish", "Study & writing"), "plan": ("Kalendar va vazifalar", "Calendar & tasks"),
+    "study": ("O'qish va yozish", "Study & writing"), "tg": ("Telegram", "Telegram"),
+    "meet": ("Meeting Copilot", "Meeting Copilot"), "plan": ("Kalendar va vazifalar", "Calendar & tasks"),
 }

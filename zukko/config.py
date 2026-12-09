@@ -60,6 +60,8 @@ DEFAULTS = {
     "phone_link": False,       # control Zukko from a phone browser on the same Wi-Fi (off until you switch it on)
     "phone_port": 8765,
     "phone_pin": "",           # generated when the phone link is switched on
+    "telegram": {"api_id": "", "api_hash": "", "phone": ""},   # your own app keys from my.telegram.org
+    "meeting_keep_audio": False,   # Meeting Copilot: delete the .wav once the transcript is written
     "caption_style": "auto",   # auto (follows dark/light mode) | dark | light
     "hud": platform.system() != "Linux",  # JARVIS-style HUD in the screen corners (needs transparency)      # turn off for very old PCs / reduced motion
     "auto_update": True,     # check GitHub for a new version on start (asks before installing)

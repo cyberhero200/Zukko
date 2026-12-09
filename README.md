@@ -126,6 +126,8 @@ Modelni boshqa kompyuterda <a href="https://alphacephei.com/vosk/models/vosk-mod
 | *15 kunlik IELTS reja tuz* · *Bugungi dars* | Kunma-kun reja hujjatini tuzadi, har kuni eslatadi |
 | *Ekologiya haqida insho yoz* · *Fizikadan 10 ta test tuz* | Tayyor hujjat qilib Hujjatlar/Zukko'ga saqlaydi (AI) |
 | *Ertaga soat 3 da Ali bilan uchrashuv qo'sh* · *Bugungi rejam* | Kalendar, vazifalar, 10 daqiqa oldin eslatma |
+| *Aliga yoz: ertaga kelaman* · *Yangi xabarlar bormi?* | Telegram: tasdiqlab yuboradi, yangi xabarlarni o'qiydi |
+| *Uchrashuvni yozib ol* · *Nima deb javob beray?* | Meeting Copilot: matn, xulosa, vazifalar |
 | *Ovozni ko'tar* · *pasaytir* · *o'chir* | Ovozni boshqaradi |
 | *Skrinshot ol* | Ekran rasmini saqlaydi |
 | *Kompyuterni qulfla* · *o'chir* · *qayta yukla* | Tizimni boshqaradi (o'chirishdan oldin so'raydi!) |
@@ -235,7 +237,7 @@ def coffee(self):
 - [x] Kamera rejimi: yuz va qo'l ishoralari, havo sichqonchasi
 - [x] Shaxsiy agent: o'qish rejasi, insho, test, xat; kalendar va vazifalar; notchdan chiquvchi javoblar
 - [x] 📱 Telefon brauzeridan boshqarish (Wi-Fi)
-- [ ] Telegram bilan ishlash, Meeting Copilot
+- [x] Telegram bilan ishlash, Meeting Copilot
 - [ ] Aqlli uy (Home Assistant)
 - [ ] To'liq oflayn tabiiy o'zbek ovozi (yengil neyron TTS)
 - [ ] Plaginlar: o'z buyruqlaringizni kodsiz qo'shish

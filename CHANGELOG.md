@@ -1,5 +1,23 @@
 # O'zgarishlar · Changelog
 
+## 2.6.0 — 2026-12-09 · Telegram va Meeting Copilot
+
+- ✈️ **Telegram:**
+  - "Aliga yoz: ertaga kelaman", "Telegramda onamga yoz men yo'ldaman", "send a message to John saying I'll be late". Yuborishdan oldin xabarni o'qib beradi va "ha"ni kutadi
+  - "Yangi xabarlar bormi?" — qaysi chatda nechta xabar borligini aytadi. "Onam nima yozdi?" — oxirgi xabarlarni o'qiydi
+  - Kontaktlardagi kirill yozuvli ismlarni ham topadi ("Али" = Ali)
+  - Sozlash bir marta qilinadi: Sozlamalar → Avtomatlashtirish → Telegram (my.telegram.org'dan api_id/api_hash, telefon raqam va kod). Sessiya faqat sizning kompyuteringizda saqlanadi
+  - Ulanmagan bo'lsa, xabarni nusxalab Telegram'ni ochadi
+- 🎧 **Meeting Copilot:**
+  - "Zukko, uchrashuvni yozib ol" — Zoom, Meet yoki dars paytida eshitib, matnga o'giradi. Bu vaqtda Zukko jim turadi, notch yonida qizil nuqta va vaqt ko'rinib turadi
+  - "Zukko, nima deb javob beray?" — oxirgi daqiqalardan kelib chiqib 3 ta javob variantini ekranda ko'rsatadi, ovoz chiqarmaydi (AI)
+  - "Zukko, uchrashuvni tugat":
+    - o'zbekcha Whisper o'rnatilgan bo'lsa, butun yozuvni qaytadan aniq matnga o'giradi
+    - AI xulosa yozadi: asosiy fikrlar, qarorlar, vazifalar, ishtirokchilarga yuborish uchun xabar
+    - vazifalar ro'yxatingizga qo'shiladi, hujjat Hujjatlar/Zukko papkasiga saqlanadi
+    - ovoz fayli o'chiriladi (saqlab qolish mumkin)
+- 🐛 Zukko savol bergandan keyin (masalan, "eslatib turaymi?") boshqa buyruq bersangiz, endi "Bekor qilindi" deb yutib yubormaydi — yangi buyruqni bajaradi
+
 ## 2.5.0 — 2026-12-09 · Shaxsiy agent, notch, kalendar, telefon
 
 - 🧑‍🏫 **Zukko Studio — tayyor hujjat qilib beradi:**

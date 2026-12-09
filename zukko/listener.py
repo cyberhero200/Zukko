@@ -65,6 +65,8 @@ class Listener:
         self.choose = choose            # bilingual: choose(main_text, other_text, other_confidence)
         self.on_rejected = on_rejected  # a phrase in someone else's voice was ignored
         self.last_audio = b""           # raw 16 kHz audio of the last phrase (for optional cloud refine)
+        self.tap = None                 # callback(bytes) getting all microphone audio (meeting recording)
+        self.accept_all = False         # meetings: hear every voice, not only the owner's
         self.pick = pick                # choose among recognition alternatives
         self.flush_requested = False    # drop buffered audio (e.g. the tail of Zukko's own voice)
         self.on_text = on_text
@@ -175,6 +177,12 @@ class Listener:
                     data = samples.tobytes()
             except Exception:
                 pass
+            tap = self.tap
+            if tap is not None:
+                try:
+                    tap(data)
+                except Exception:
+                    pass
             if not self.paused and (self.gate() or kws is not None):
                 try:
                     audio.put_nowait(data)
@@ -249,7 +257,7 @@ class Listener:
                     if rec.AcceptWaveform(data):
                         result = json.loads(rec.Result())
                         text = _best(result, self.pick)
-                        if owner and text:   # only the owner's voice
+                        if owner and text and not self.accept_all:   # only the owner's voice
                             from .speaker_id import matches
                             ok, sim = matches(self.cfg.get("owner_voice"), result.get("spk"),
                                               result.get("spk_frames", 0), self.cfg.get("owner_level", "normal"))

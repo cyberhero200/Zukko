@@ -31,6 +31,8 @@ class Assistant:
         self.brain = Brain(cfg, notify=self._notify)
         self.brain.on_progress = lambda n, total, what: self.emit("status", t("agent_step", n=n, what=what))
         self.brain.on_file = lambda path: self.emit("file", path)
+        self.brain.on_meeting = self.meeting_command
+        self.meeting = None       # Meeting Copilot: an open meeting.Meeting while recording
         self.speaker = Speaker(cfg)
         self.listener = None
         self.awake_until = 0.0
@@ -80,7 +82,7 @@ class Assistant:
 
     def _gate(self) -> bool:
         """Shortcut-only mode: audio is dropped unless the shortcut/orb click opened a window."""
-        return self.cfg.get("listen_mode", "wake") == "wake" or time.time() < self.awake_until
+        return self.cfg.get("listen_mode", "wake") == "wake" or time.time() < self.awake_until or self.meeting is not None
 
     _STOP_WORDS = {"toxta", "toxtat", "jim", "bas", "boldi", "yetarli", "stop", "enough", "cancel", "bekor"}
 
@@ -135,6 +137,15 @@ class Assistant:
 
     def on_heard(self, text: str) -> None:
         words = normalize(text).split()
+        if self.meeting is not None:      # Meeting Copilot: everything goes to the transcript, "Zukko, …" is a command
+            idx = self._find_wake(words)
+            command = " ".join(words[:idx] + words[idx + 1:]) if idx >= 0 else ""
+            if idx >= 0 and command:
+                self.handle(command)
+            elif idx < 0:
+                self.meeting.add_text(text)
+                self.emit("status", t("mt_live", time=self._meeting_clock(), text=text[-60:]))
+            return
         awake = time.time() < self.awake_until
         if not self.speaking and time.time() < self.echo_until and self._is_echo(words):
             return  # the tail of Zukko's own sentence, heard after it finished
@@ -305,6 +316,88 @@ class Assistant:
                 self.thinking = False
             self._answer(reply)
 
+    # --- Meeting Copilot --------------------------------------------------------------
+    def _meeting_clock(self):
+        from .meeting import clock
+        return clock(self.meeting.seconds) if self.meeting else "00:00"
+
+    def meeting_command(self, action: str) -> Reply:
+        from . import meeting
+        if action == "start":
+            if self.meeting is not None:
+                return Reply(t("mt_already", time=self._meeting_clock()))
+            if not self.listener:
+                return Reply(t("mt_no_mic"))
+            self.meeting = meeting.Meeting(record_audio=True)
+            self.listener.accept_all = True
+            self.listener.tap = self.meeting.add_audio
+            self.emit("meeting", "on")
+            return Reply(t("mt_started"))
+        if action == "suggest":
+            if self.meeting is None:
+                return Reply(t("mt_none"))
+            if not self.brain.ai.enabled:
+                return Reply(t("studio_need_ai"), quiet=True)
+            recent = self.meeting.transcript(last_seconds=240)
+            if not recent.strip():
+                return Reply(t("mt_nothing_yet"), quiet=True)
+            try:
+                text = self.brain.ai.complete(self.brain.ai.brain, [{"role": "user", "content": meeting.reply_prompt(
+                    recent, self.cfg.get("language") == "en")}], "You are a discreet meeting assistant.", max_tokens=300,
+                    timeout=40)
+                return Reply(text.strip(), quiet=True)
+            except Exception as e:
+                return Reply(t("ai_failed", p=self.brain.ai.brain, e=str(e)[:80]), quiet=True)
+        if action == "stop":
+            m, self.meeting = self.meeting, None
+            if m is None:
+                return Reply(t("mt_none"))
+            if self.listener:
+                self.listener.tap = None
+                self.listener.accept_all = False
+            self.emit("meeting", "off")
+            wav = m.stop()
+            minutes = max(1, int(round(m.seconds / 60)))
+            threading.Thread(target=self._write_up, args=(m, wav, minutes), daemon=True).start()
+            return Reply(t("mt_stopping", m=minutes))
+        return Reply(t("mt_none"))
+
+    def _write_up(self, m, wav, minutes):
+        from . import meeting, planner, studio
+        en = self.cfg.get("language") == "en"
+        try:
+            text = meeting.refine(wav, self._hotwords()) or m.transcript()
+            if not text.strip():
+                self._notify(t("mt_empty"))
+                return
+            md = None
+            if self.brain.ai.enabled:
+                try:
+                    md = self.brain.ai.complete(self.brain.ai.brain, [{"role": "user", "content": meeting.summary_prompt(
+                        text, m.title, minutes, en)}], meeting.summary_system(en), max_tokens=2500, timeout=240)
+                    md = (md or "").strip() + "\n\n## %s\n" % ("Transcript" if en else "To'liq matn") + \
+                        "\n".join("- " + line for line in text.splitlines())
+                except Exception:
+                    md = None
+            md = md or meeting.offline_notes(text, m.title, minutes, en)
+            path, title = studio.save(md, t("mt_title"))
+            tasks = meeting.action_items(md)
+            for item in tasks:
+                planner.add(item, "task")
+            studio.open_path(path)
+            self.brain.skills.last_files = [str(path)]
+            self.emit("file", str(path))
+            self._notify(t("mt_done", title=title, n=len(tasks)))
+        except Exception as e:
+            self._notify(t("error", e=e))
+        finally:
+            if wav and not self.cfg.get("meeting_keep_audio", False):
+                try:
+                    import os
+                    os.remove(str(wav))
+                except OSError:
+                    pass
+
     def ask_remote(self, text: str) -> str:
         """A command from the phone link: run it like a typed one and return the answer text."""
         self.speaker.stop()
@@ -343,6 +436,8 @@ class Assistant:
         if reply.path:
             self.emit("file", reply.path)
         self.emit("bot", reply.text)
+        if reply.quiet or self.meeting is not None:
+            return                      # never talk over a meeting: the answer is on screen
         self._say(reply.text)
         if reply.exit:
             self.emit("exit", "")
@@ -377,7 +472,8 @@ class Assistant:
     def _notify(self, text: str) -> None:
         """Something finished in the background (timer, AI task): show it and say it."""
         self.emit("bot", text)
-        self._say(self._summary(text))
+        if self.meeting is None:
+            self._say(self._summary(text))
 
     @staticmethod
     def _summary(text: str) -> str:
