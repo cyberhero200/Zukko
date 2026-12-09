@@ -37,7 +37,8 @@ DEFAULTS = {
     "name": "Zukko",
     "language": "uz",        # "uz" (main) or "en"
     "onboarded": False,      # first-run welcome guide shown?
-    "ui_mode": "orb",        # "orb" (floating glass orb) or "window" (classic chat window)
+    "ui_mode": "notch",      # "notch" (Zukko lives in the notch), "orb" (floating glass orb) or "window" (chat window)
+    "notch_hub": True,       # pointer on the notch opens the panel (volume, music, timer, ask Zukko)
     "orb_position": "top",   # "top" (under the notch) or "bottom"
     "animations": True,
     "glass": True,             # macOS: Liquid Glass (macOS 26) / frosted glass window backgrounds
@@ -111,6 +112,9 @@ def load() -> dict:
         except (ValueError, OSError):
             pass
     else:
+        save(cfg)
+    if cfg.get("ui_mode") == "orb" and not cfg.get("ui_v27"):   # 2.7: the notch replaces the top orb, once
+        cfg["ui_mode"], cfg["ui_v27"] = "notch", True
         save(cfg)
     if cfg.pop("wake_word_enabled", None) is False:  # old setting from 0.1-0.4
         cfg["listen_mode"] = "hotkey"

@@ -84,3 +84,17 @@ def test_phone_server_roundtrip(monkeypatch):
         assert fa.got == ["bugungi rejam"]
     finally:
         link.stop()
+
+
+def test_clip_keeps_short_and_cuts_long():
+    f = FakeFont()
+    assert notch.clip("salom", f, 100) == "salom"
+    out = notch.clip("juda uzun sarlavha matni", f, 80)
+    assert out.endswith("…") and f.measure(out) <= 80
+
+
+def test_keep_awake_toggles_without_crashing(monkeypatch):
+    from zukko import sysctl
+    monkeypatch.setattr(sysctl.shutil, "which", lambda name: None)    # no caffeinate here: still flips state
+    k = sysctl.KeepAwake()
+    assert k.toggle() is True and k.toggle() is False

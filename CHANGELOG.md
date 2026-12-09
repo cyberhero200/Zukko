@@ -1,5 +1,20 @@
 # O'zgarishlar · Changelog
 
+## 2.7.0 — 2026-12-09 · Zukko notchda yashaydi
+
+- 🏝 **Tepadagi shar o'rniga notch:**
+  - Gapirganingizda notchdan qora kapsula yengil "prujina" bilan chiqadi. Unda 🎙 va aytayotgan so'zlaringiz jonli ko'rinadi, chetida Siri ranglaridagi nur aylanadi
+  - So'ng o'ylash animatsiyasi, keyin javob chiqadi: qisqasi kapsulada, uzuni kartada. Javob tugagach, notchga qaytib yo'qoladi
+  - Notchi yo'q ekranda (Windows) ham tepada xuddi shunday qora kapsula
+- 🎛 **Notch paneli:** sichqonchani notchga olib borsangiz, panel ochiladi:
+  - ovoz va yorqinlik slayderlari (ovoz belgisini bossangiz, o'chadi), mikrofon tugmasi
+  - "Hozir o'ynayapti" kartasi: Spotify yoki Music'dagi qo'shiq, ⏮ ⏯ ⏭ tugmalari
+  - tugmalar: Ovoz (sozlamalar), Uyg'oq tut (kompyuter uxlab qolmaydi), Taymer (1/5/10/25 daqiqa), Bugun (bugungi reja)
+  - "Zukko'dan so'rang…" maydoni: yozgan savolingizga javob shu panelning o'zida chiqadi
+  - Sichqoncha chiqib ketsa, panel yopiladi
+- Eski sharni qaytarish uchun: Sozlamalar → Umumiy → Ko'rinish → "Shar (Orb)"
+- 🐛 Yozish maydonlaridagi kulrang ko'rsatma yozuvi ("Zukko'dan so'rang…") endi haqiqatan ko'rinadi
+
 ## 2.6.0 — 2026-12-09 · Telegram va Meeting Copilot
 
 - ✈️ **Telegram:**

@@ -1249,3 +1249,22 @@ EN.update({
     "set_tg_save_first": "Fill in api_id, api_hash and phone number first.",
     "set_meeting_audio": "Keep meeting audio", "set_meeting_audio_hint": "When off, the audio file is deleted once the transcript is ready.",
 })
+
+
+# --- v2.7 notch panel ------------------------------------------------------------------------------
+UZ.update({
+    "hub_listening": "Tinglayapman…", "hub_nothing": "Musiqa o'ynamayapti",
+    "hub_nothing_hint": "Qo'shiq qo'ysangiz, shu yerda chiqadi.",
+    "hub_sound": "Ovoz", "hub_awake": "Uyg'oq tut", "hub_timer": "Taymer", "hub_today": "Bugun",
+    "hub_ask": "Zukko'dan so'rang…", "hub_timer_cmd": "{n} daqiqaga taymer qo'y", "hub_today_cmd": "bugungi rejam",
+    "set_look_notch": "Notch", "set_notch_hub": "Notchga olib borganda panel ochilsin",
+    "set_notch_hub_hint": "Ovoz, yorqinlik, musiqa, taymer va Zukko'ga yozish — bitta joyda.",
+})
+EN.update({
+    "hub_listening": "Listening…", "hub_nothing": "Nothing playing",
+    "hub_nothing_hint": "Your music and playback controls appear here.",
+    "hub_sound": "Sound", "hub_awake": "Keep awake", "hub_timer": "Timer", "hub_today": "Today",
+    "hub_ask": "Ask Zukko…", "hub_timer_cmd": "set a timer for {n} minutes", "hub_today_cmd": "what's on my schedule today",
+    "set_look_notch": "Notch", "set_notch_hub": "Open the panel when the pointer reaches the notch",
+    "set_notch_hub_hint": "Volume, brightness, music, timer and asking Zukko — in one place.",
+})

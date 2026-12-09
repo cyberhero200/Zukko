@@ -146,6 +146,9 @@ class App:
 
     def _retranslate(self):
         self.root.title(t("ui_title", name=self.name))
+        if self.entry_box._ph_on:
+            self.entry.delete(0, "end")
+            self.entry_box._ph_on = False
         self.entry_box.placeholder = t("orb_hint")
         self.entry_box._placeholder()
         self.chat.you_label = t("ui_you")
@@ -164,7 +167,7 @@ class App:
                     self._pending_file = text
                     continue
                 if kind == "bot" and self.island is not None and self.cfg.get("notch", True) \
-                        and not self.root.winfo_viewable():
+                        and (not self.root.winfo_viewable() or self.island.mode == "hub"):
                     path, self._pending_file = getattr(self, "_pending_file", None), None
                     action = None
                     if path:
@@ -184,6 +187,8 @@ class App:
                     self.partial.configure(text=("… " + text) if text else "")
                     if self.orb:
                         self.orb.on_partial(text)
+                    elif self.island_primary() and text:
+                        self.island.partial(text)
                 elif kind == "status":
                     self.status.configure(text=text)
                 elif kind == "open_settings":
@@ -254,8 +259,12 @@ class App:
         if self.cfg.get("_safe_mode"):
             self.add("bot", t("safe_mode"))
         self.start_island()
-        if self.cfg.get("ui_mode", "orb") == "orb":
+        mode = self.cfg.get("ui_mode", "notch")
+        if mode == "orb" or (mode == "notch" and self.island is None):
             self.start_orb()
+        elif mode == "notch":
+            self.root.withdraw()
+            self.root.after(900, lambda: self.island and self.island.show(t("orb_ready")))
         self.hud = None
         self.vision = None
         if self.cfg.get("hud", True):
@@ -490,10 +499,11 @@ class App:
             self._prepare_voice()
         if cfg.get("ui_mode") == "orb" and not self.orb:
             self.start_orb()
-        elif cfg.get("ui_mode") == "window" and self.orb:
+        elif cfg.get("ui_mode") in ("window", "notch") and self.orb:
             self.orb.win.destroy()
             self.orb = None
-            self.show_window()
+            if cfg.get("ui_mode") == "window":
+                self.show_window()
         if self.orb:
             self.orb.animate = cfg.get("animations", True)
             self.orb._layout(force=True)
@@ -520,6 +530,11 @@ class App:
         except Exception as e:  # the app works without it
             self.island = None
             self.add("bot", "Notch: %s" % e)
+
+    def island_primary(self) -> bool:
+        """Zukko lives in the notch (no orb): the island shows listening, thinking and answers."""
+        return self.island is not None and self.orb is None and self.cfg.get("notch", True) \
+            and self.cfg.get("ui_mode", "notch") == "notch"
 
     def start_phone(self):
         if not self.cfg.get("phone_link"):
@@ -666,7 +681,7 @@ class App:
 
     # --- Controls ---------------------------------------------------------------
     def on_send(self):
-        text = self.entry.get().strip()
+        text = self.entry_box.get().strip()
         if text:
             self._sent.append(text)
             self.entry_box.delete_text()

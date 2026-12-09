@@ -290,7 +290,8 @@ class Settings:
         texts = self._label(t("set_city"), t("set_city_hint"), ICONS["city"])
         self._entry(texts, ("city",), width=24).pack(anchor="w", pady=(8, 0))
         self._group(t("set_g_look"))
-        self._choice(t("set_look"), ("ui_mode",), [("orb", t("set_look_orb")), ("window", t("set_look_window"))])
+        self._choice(t("set_look"), ("ui_mode",), [("notch", t("set_look_notch")), ("orb", t("set_look_orb")),
+                                                          ("window", t("set_look_window"))])
         self._choice(t("set_orb_pos"), ("orb_position",), [("top", t("set_top")), ("bottom", t("set_bottom"))])
         self._toggle(t("set_hud"), "hud", t("set_hud_hint"))
         if OS == "Darwin":
@@ -300,6 +301,7 @@ class Settings:
         self._choice(t("set_caption_style"), ("caption_style",),
                      [("auto", t("set_cap_auto")), ("dark", t("set_cap_dark")), ("light", t("set_cap_light"))])
         self._toggle(t("set_notch"), "notch", t("set_notch_hint"))
+        self._toggle(t("set_notch_hub"), "notch_hub", t("set_notch_hub_hint"), icon=("▭", GRAY))
         self._group(t("set_g_updates"))
         self._toggle(t("set_updates"), "auto_update", t("set_updates_hint"))
         texts, right = self._row(t("set_version", v=VERSION), t("set_version_hint"), ("i", GRAY))

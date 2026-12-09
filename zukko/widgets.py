@@ -135,6 +135,8 @@ class RoundEntry(tk.Canvas):
                               bd=0, highlightthickness=0, relief="flat", **entry_kw)
         self._win = None
         self._ph = None
+        self._ph_on = False
+        self._var = "textvariable" in entry_kw
         self.bind("<Configure>", lambda e: self._draw(e.width, e.height))
         self.entry.bind("<FocusIn>", lambda e: self._focus(True), add="+")
         self.entry.bind("<FocusOut>", lambda e: self._focus(False), add="+")
@@ -153,7 +155,7 @@ class RoundEntry(tk.Canvas):
             self.coords(self._win, pad, h / 2)
             self.itemconfigure(self._win, width=w - pad * 2, height=h - 12)
         self.tag_lower("shape")
-        self._placeholder()
+        self.after_idle(self._placeholder)
 
     def _focus(self, on):
         if self.ring:
@@ -161,24 +163,30 @@ class RoundEntry(tk.Canvas):
         self._placeholder()
 
     def _placeholder(self):
-        if self._ph:
-            self.delete(self._ph)
-            self._ph = None
-        if self.placeholder and not self.entry.get() and self.focus_get() != self.entry:
-            h = int(self["height"])
-            self._ph = self.create_text(max(12, h // 2) + 2, h / 2, text=self.placeholder, anchor="w",
-                                        fill=C["muted"], font=self.entry.cget("font"))
-            self.tag_bind(self._ph, "<Button-1>", lambda e: self.entry.focus_force())
-            self.tag_raise(self._ph)
+        """Grey hint text inside the empty field (drawn in the Entry itself: canvas text would sit under it)."""
+        if not self.placeholder or self._var:
+            return
+        try:
+            focused = self.focus_get() == self.entry
+        except (KeyError, tk.TclError):
+            focused = False
+        if self._ph_on and focused:
+            self.entry.delete(0, "end")
+            self.entry.configure(fg=C["text"])
+            self._ph_on = False
+        elif not self._ph_on and not focused and not self.entry.get():
+            self.entry.insert(0, self.placeholder)
+            self.entry.configure(fg=C["muted"])
+            self._ph_on = True
 
     # convenience pass-throughs
     def get(self):
-        return self.entry.get()
+        return "" if self._ph_on else self.entry.get()
 
     def delete_text(self):
-        self.entry.delete(0, "end")
+        if not self._ph_on:
+            self.entry.delete(0, "end")
         self._placeholder()
-
 
 def draw_mark(canvas, cx, cy, size, tags=None, star=True):
     """The Zukko mark (Z made of a voice wave + gold star) as crisp vector lines."""

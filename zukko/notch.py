@@ -1,8 +1,13 @@
-"""Zukko Island: answers come out of the top of the screen, like Siri on macOS Tahoe.
+"""Zukko Island: Zukko lives in the notch.
+
+Move the pointer to the notch (or the top centre of a screen without one) and a black panel drops
+out of it: volume and brightness sliders, the mic, what's playing with its controls, four quick
+tiles (sound, keep awake, timer, today) and a field to type to Zukko.
 
 On a MacBook with a notch the black island grows out of the notch itself (its top edge hides behind
 the bezel). Elsewhere it is a black pill under the top edge of the screen.
 
+  listening a capsule under the notch with what you are saying, Siri glow running along its edge
   thinking  the island widens into two "ears" around the notch: a breathing dot and a small wave,
             with a soft Siri-coloured glow running along its edge
   short     a capsule with the answer in one line
@@ -148,6 +153,93 @@ def island_polygon(x0, y0, x1, y1, r, open_top):
     return [c for p in pts for c in p]
 
 
+LINE = "#3A3A3C"            # the panel's hairline edge
+TILE = "#1C1C1E"
+CARD = "#121214"
+ORANGE = "#FF9F0A"
+RED = "#FF453A"
+HUB_W = 600
+
+
+# --- icons, drawn so they look the same on every computer -------------------------------------------
+def icon(cv, name, cx, cy, s, col, tags=()):
+    k = dict(fill=col, outline="", tags=tags)
+    ln = dict(fill=col, width=max(1.6, s * 0.09), capstyle="round", joinstyle="round", tags=tags)
+    if name in ("speaker", "muted", "mixer"):
+        cv.create_polygon(cx - s * .45, cy - s * .16, cx - s * .22, cy - s * .16, cx + s * .04, cy - s * .4,
+                          cx + s * .04, cy + s * .4, cx - s * .22, cy + s * .16, cx - s * .45, cy + s * .16, **k)
+        if name == "muted":
+            cv.create_line(cx + s * .18, cy - s * .16, cx + s * .46, cy + s * .16, **ln)
+            cv.create_line(cx + s * .18, cy + s * .16, cx + s * .46, cy - s * .16, **ln)
+        else:
+            for r in (s * .22, s * .4):
+                cv.create_arc(cx + s * .04 - r, cy - r, cx + s * .04 + r, cy + r, start=-50, extent=100, style="arc",
+                              outline=col, width=ln["width"], tags=tags)
+    elif name == "sun":
+        r = s * .2
+        cv.create_oval(cx - r, cy - r, cx + r, cy + r, **k)
+        for i in range(8):
+            a = math.pi / 4 * i
+            cv.create_line(cx + math.cos(a) * r * 1.6, cy + math.sin(a) * r * 1.6, cx + math.cos(a) * r * 2.3,
+                           cy + math.sin(a) * r * 2.3, **ln)
+    elif name == "mic":
+        w = s * .26
+        cv.create_line(cx, cy - s * .32, cx, cy - s * .02, fill=col, width=w, capstyle="round", tags=tags)
+        cv.create_arc(cx - s * .3, cy - s * .38, cx + s * .3, cy + s * .2, start=200, extent=140, style="arc",
+                      outline=col, width=ln["width"], tags=tags)
+        cv.create_line(cx, cy + s * .2, cx, cy + s * .38, **ln)
+    elif name == "play":
+        cv.create_polygon(cx - s * .3, cy - s * .4, cx + s * .4, cy, cx - s * .3, cy + s * .4, **k)
+    elif name == "pause":
+        for dx in (-s * .17, s * .17):
+            cv.create_line(cx + dx, cy - s * .34, cx + dx, cy + s * .34, fill=col, width=s * .2, capstyle="round", tags=tags)
+    elif name in ("next", "prev"):
+        d = 1 if name == "next" else -1
+        for ox in (-s * .22, s * .22):
+            x = cx + ox * d
+            cv.create_polygon(x - d * s * .24, cy - s * .3, x + d * s * .24, cy, x - d * s * .24, cy + s * .3, **k)
+    elif name == "note":
+        cv.create_oval(cx - s * .32, cy + s * .08, cx - s * .02, cy + s * .34, **k)
+        cv.create_line(cx - s * .04, cy + s * .2, cx - s * .04, cy - s * .36, **ln)
+        cv.create_line(cx - s * .04, cy - s * .36, cx + s * .26, cy - s * .22, **ln)
+    elif name == "cup":
+        cv.create_arc(cx - s * .32, cy - s * .38, cx + s * .32, cy + s * .26, start=180, extent=180, style="chord", **k)
+        cv.create_line(cx - s * .32, cy - s * .06, cx + s * .32, cy - s * .06, **ln)
+        cv.create_arc(cx + s * .2, cy - s * .12, cx + s * .48, cy + s * .12, start=-90, extent=180, style="arc",
+                      outline=col, width=ln["width"], tags=tags)
+        cv.create_line(cx - s * .42, cy + s * .34, cx + s * .42, cy + s * .34, **ln)
+    elif name == "timer":
+        r = s * .36
+        cv.create_oval(cx - r, cy - r + s * .06, cx + r, cy + r + s * .06, outline=col, width=ln["width"], tags=tags)
+        cv.create_line(cx, cy + s * .06, cx + s * .16, cy - s * .12, **ln)
+        cv.create_line(cx - s * .1, cy - s * .44, cx + s * .1, cy - s * .44, **ln)
+    elif name == "calendar":
+        x0, y0, x1, y1 = cx - s * .38, cy - s * .34, cx + s * .38, cy + s * .36
+        cv.create_rectangle(x0, y0, x1, y1, outline=col, width=ln["width"], tags=tags)
+        cv.create_rectangle(x0, y0, x1, y0 + s * .16, **k)
+        for i in range(3):
+            for j in range(4):
+                px, py = x0 + s * .14 + j * s * .16, y0 + s * .3 + i * s * .13
+                cv.create_oval(px - 1.3, py - 1.3, px + 1.3, py + 1.3, **k)
+    elif name == "gear":
+        r = s * .3
+        for i in range(8):
+            a = math.pi / 4 * i
+            cv.create_line(cx + math.cos(a) * r, cy + math.sin(a) * r, cx + math.cos(a) * r * 1.38,
+                           cy + math.sin(a) * r * 1.38, fill=col, width=s * .14, capstyle="butt", tags=tags)
+        cv.create_oval(cx - r, cy - r, cx + r, cy + r, outline=col, width=s * .12, tags=tags)
+        cv.create_oval(cx - r * .35, cy - r * .35, cx + r * .35, cy + r * .35, outline=col, width=ln["width"], tags=tags)
+
+
+def clip(text, font, width):
+    """One line, cut with … to fit `width` pixels."""
+    if font.measure(text) <= width:
+        return text
+    while text and font.measure(text + "…") > width:
+        text = text[:-1]
+    return text.rstrip() + "…"
+
+
 class Island:
     def __init__(self, app):
         self.app = app
@@ -180,25 +272,56 @@ class Island:
         fam = F("body")[0]
         self.f_text = tkfont.Font(root=self.win, family=fam, size=14)
         self.f_bold = tkfont.Font(root=self.win, family=fam, size=14, weight="bold")
+        self.f_title = tkfont.Font(root=self.win, family=fam, size=16, weight="bold")
         self.f_small = tkfont.Font(root=self.win, family=fam, size=12)
+        self.f_label = tkfont.Font(root=self.win, family=fam, size=13, weight="bold")
+        from .sysctl import KeepAwake
+        self.keep = KeepAwake()
         self.ns_window = None
-        self.mode = "hidden"          # hidden | thinking | short | card
+        self.mode = "hidden"   # hidden | listening | thinking | short | card | rec | hub | closing
         self.text = ""
+        self.partial_text = ""
         self.lines, self.truncated = [], False
         self.action = None            # (label, callback)
         self.until = 0.0
         self.shown_at = 0.0
         self.hover = False
+        self.hot_since = 0.0          # pointer resting on the notch
+        self.away_since = 0.0         # pointer left the open panel
         self.cur = list(self._collapsed())   # animated size [w, h]
         self.target = list(self.cur)
+        self.vel = [0.0, 0.0]
         self.box = (0, 0)             # window size
         self.glow_items = []
         self.phase = 0.0
         self.animate = self.cfg.get("animations", True)
+        # panel state
+        self.vol, self.muted = None, False
+        self.bright = 70
+        self.np = None
+        self.hub_answer = ""
+        self.timer_pick = False
+        self.entry = None
+        self._np_busy = False
+        self._np_at = 0.0
+        self._drag = None
+        self._drawn_mode = None
         cv = self.cv
         cv.bind("<Button-1>", self._click)
         cv.bind("<Button-3>", lambda e: self.hide())
         cv.bind("<Button-2>", lambda e: self.hide())
+        for tag, fn in (("b_mute", self._mute), ("b_mic", self._mic), ("b_prev", lambda: self._media("prev")),
+                        ("b_play", lambda: self._media("play")), ("b_next", lambda: self._media("next")),
+                        ("b_mixer", self._mixer), ("b_awake", self._awake), ("b_timer", self._timer),
+                        ("b_today", self._today), ("b_gear", self._gear), ("b_window", self._window)):
+            cv.tag_bind(tag, "<Button-1>", lambda e, f=fn: (f(), "break")[1])
+        for i, n in enumerate((1, 5, 10, 25)):
+            cv.tag_bind("t_%d" % n, "<Button-1>", lambda e, m=n: (self._set_timer(m), "break")[1])
+        cv.tag_bind("t_x", "<Button-1>", lambda e: (self._timer(), "break")[1])
+        for name in ("vol", "bright"):
+            cv.tag_bind("s_" + name, "<Button-1>", lambda e, n=name: self._slide(n, e.x, False))
+            cv.tag_bind("s_" + name, "<B1-Motion>", lambda e, n=name: self._slide(n, e.x, False))
+            cv.tag_bind("s_" + name, "<ButtonRelease-1>", lambda e, n=name: self._slide(n, e.x, True))
         self.win.bind("<Enter>", lambda e: setattr(self, "hover", True))
         self.win.bind("<Leave>", lambda e: setattr(self, "hover", False))
         self._tick()
@@ -218,6 +341,10 @@ class Island:
             return (nw + 96, nh) if self.notch else (150, 36)
         if mode == "rec":
             return (nw + 150, nh) if self.notch else (170, 36)
+        if mode == "listening":
+            w = self.f_bold.measure(self.partial_text or t("hub_listening")) + 80
+            w = min(max(w, nw + 140, 260), 560)
+            return (w, nh + 44) if self.notch else (w, 46)
         if mode == "short":
             w = self.f_text.measure(self.text) + 56
             return (max(w, nw + 110), nh + 40) if self.notch else (max(w, 180), 44)
@@ -225,6 +352,9 @@ class Island:
             body = len(self.lines) * self.f_text.metrics("linespace")
             extra = 44 if (self.action or self.truncated) else 0
             return (CARD_W, self.top_h + 46 + body + extra + 18)
+        if mode == "hub":
+            head = self.top_h if self.notch else 48
+            return (HUB_W, head + 16 + 96 + 18 + 82 + 14 + 40 + 18)
         return (nw, nh)
 
     def _place(self, w, h):
@@ -254,16 +384,42 @@ class Island:
                         w.setCollectionBehavior_(1 | 16 | 256)  # all Spaces, stationary, over full-screen apps
                         w.setHasShadow_(False)
                         break
-            if self.ns_window is not None:
+            if self.ns_window:
                 top = NSScreen.mainScreen().frame().size.height
                 self.ns_window.setFrameTopLeftPoint_((x, top))
         except Exception:
             self.ns_window = False
 
+    def _hot(self):
+        """Is the pointer resting on the notch / the top centre of the screen?"""
+        try:
+            px, py = self.app.root.winfo_pointerxy()
+            sw = self.win.winfo_screenwidth()
+        except tk.TclError:
+            return False
+        nw, nh = self._collapsed()
+        half = nw / 2 + 12
+        top = (nh + 2) if self.notch else (40 if OS == "Darwin" else 6)
+        return abs(px - sw / 2) <= half and 0 <= py <= top
+
+    def _inside(self, margin=24):
+        try:
+            px, py = self.app.root.winfo_pointerxy()
+            x, y = self.win.winfo_rootx(), self.win.winfo_rooty()
+        except tk.TclError:
+            return False
+        W, H = self.box
+        return x - margin <= px <= x + W + margin and y - margin <= py <= y + H + margin
+
     # --- public ----------------------------------------------------------------------------------
     def show(self, text, action=None):
         text = " ".join((text or "").replace("\r", "").split(" ")).strip()
         if not text:
+            return
+        if self.mode == "hub":          # typed in the panel: answer inside it
+            self.hub_answer = text
+            self.action = action
+            self._open()
             return
         self.text = text
         self.action = action
@@ -279,8 +435,16 @@ class Island:
         self.shown_at = time.time()
         self._open()
 
+    def partial(self, text):
+        """Live words while you speak."""
+        self.partial_text = (text or "").strip()[-70:]
+        if self.mode in ("hidden", "listening", "thinking", "closing", "rec"):
+            self.mode = "listening"
+            self.until = time.time() + 8
+            self._open()
+
     def thinking(self):
-        if self.mode in ("hidden", "thinking"):
+        if self.mode in ("hidden", "thinking", "listening", "closing"):
             self.mode = "thinking"
             self.until = time.time() + 60
             self._open()
@@ -291,25 +455,168 @@ class Island:
         self.until = time.time() + 10 ** 6
         self._open()
 
+    def open_hub(self):
+        self.mode = "hub"
+        self.hub_answer = ""
+        self.timer_pick = False
+        self.away_since = 0.0
+        self.until = time.time() + 10 ** 6
+        self._refresh_system()
+        self._open()
+
     def hide(self):
         if self.mode != "hidden":
+            if self.mode == "hub" and self.entry is not None:
+                try:
+                    self.app.root.focus_set()
+                except tk.TclError:
+                    pass
             self.mode = "closing"
             self.target = list(self._collapsed())
             self.action = None
+            self._drop_entry()
 
     def _open(self):
         self._drawn_mode = None
         self.target = list(self._size_for(self.mode))
         if not self.win.winfo_viewable():
             self.cur = list(self._collapsed())
+            self.vel = [0.0, 0.0]
             self.win.deiconify()
             self.win.lift()
         self._place(max(self.cur[0], self.target[0]), max(self.cur[1], self.target[1]))
 
+    # --- panel actions -------------------------------------------------------------------------------
+    def _bg(self, fn, *a):
+        import threading
+        threading.Thread(target=fn, args=a, daemon=True).start()
+
+    def _refresh_system(self):
+        from . import sysctl
+
+        def work():
+            v, m = sysctl.get_volume()
+            if v is not None:
+                self.vol = v
+            if m is not None:
+                self.muted = m
+            self.np = sysctl.now_playing()
+            self._np_at = time.time()
+            self._drawn_mode = None
+        self._bg(work)
+
+    def _poll_np(self):
+        if self._np_busy or time.time() - self._np_at < 2.5:
+            return
+        self._np_busy = True
+        from . import sysctl
+
+        def work():
+            try:
+                old = self.np
+                self.np = sysctl.now_playing()
+                self._np_at = time.time()
+                if old != self.np:
+                    self._drawn_mode = None
+            finally:
+                self._np_busy = False
+        self._bg(work)
+
+    def _mute(self):
+        from . import sysctl
+        self.muted = not self.muted
+        self._drawn_mode = None
+        self._bg(sysctl.toggle_mute)
+
+    def _mic(self):
+        if self.assistant.listener:
+            self.assistant.wake()
+            self.hide()
+        else:
+            self.app.events.put(("restart_voice", ""))
+
+    def _media(self, action):
+        if self.np:
+            self.np["playing"] = not self.np["playing"] if action == "play" else self.np["playing"]
+        self._drawn_mode = None
+        self._bg(self.assistant.brain.skills.media, action)
+        self._np_at = time.time() - 1.8       # look again shortly
+
+    def _mixer(self):
+        from . import sysctl
+        sysctl.open_sound_settings()
+        self.hide()
+
+    def _awake(self):
+        self.keep.toggle()
+        self._drawn_mode = None
+
+    def _timer(self):
+        self.timer_pick = not self.timer_pick
+        self._drawn_mode = None
+
+    def _set_timer(self, minutes):
+        self.timer_pick = False
+        self.assistant.handle(t("hub_timer_cmd", n=minutes))
+
+    def _today(self):
+        self.assistant.handle(t("hub_today_cmd"))
+
+    def _gear(self):
+        self.hide()
+        self.app.open_settings()
+
+    def _window(self):
+        self.hide()
+        self.app.show_window()
+
+    def _slide(self, name, x, done):
+        track = getattr(self, "_track_" + name, None)
+        if not track:
+            return
+        x0, x1 = track
+        v = int(round(max(0, min(1, (x - x0) / float(x1 - x0))) * 100))
+        if name == "vol":
+            self.vol, self.muted = v, False
+        else:
+            prev = self._drag if self._drag is not None else self.bright
+            if self._drag is None:
+                self._drag = self.bright
+            self.bright = v
+            if done:
+                from . import sysctl
+                self._bg(sysctl.set_brightness, v, prev)
+                self._drag = None
+        if done and name == "vol":
+            from . import sysctl
+            self._bg(sysctl.set_volume, v)
+        self._draw_sliders()
+
+    def _send(self, _e=None):
+        if self.entry is None:
+            return "break"
+        text = self.entry.get().strip()
+        if text:
+            self.entry.delete_text()
+            self.hub_answer = "…"
+            self._drawn_mode = None
+            self.assistant.handle(text)
+        return "break"
+
+    def _drop_entry(self):
+        if self.entry is not None:
+            try:
+                self.entry.destroy()
+            except tk.TclError:
+                pass
+            self.entry = None
+
     # --- interaction --------------------------------------------------------------------------------
     def _click(self, e):
+        if self.mode == "hub":
+            return
         if self.mode == "rec":
-            self.app.show_window()
+            self.open_hub()
             return
         btn = getattr(self, "btn_box", None)
         if btn and btn[0] <= e.x <= btn[2] and btn[1] <= e.y <= btn[3]:
@@ -328,18 +635,23 @@ class Island:
         self.hide()
 
     # --- drawing ------------------------------------------------------------------------------------
-    def _draw(self):
-        cv = self.cv
-        cv.delete("all")
-        self.btn_box = None
+    def _geom(self):
         W, H = self.box
         w, h = self.cur
         x0 = (W - w) / 2
         y0 = 0 if self.notch else GLOW
-        x1, y1 = x0 + w, y0 + h
-        r = min(h / 2, 22) if self.mode in ("card", "closing") and h > 60 else h / 2
+        return x0, y0, x0 + w, y0 + h
+
+    def _draw(self):
+        cv = self.cv
+        cv.delete("all")
+        self.btn_box = None
+        x0, y0, x1, y1 = self._geom()
+        w, h = x1 - x0, y1 - y0
+        big = self.mode in ("card", "hub", "closing") and h > 60
+        r = min(h / 2, 30 if self.mode == "hub" else 22) if big else h / 2
         if self.notch:
-            r = min(r, max(8, h - self.top_h + 8), 22)
+            r = min(r, max(8, h - self.top_h + 8), 30 if self.mode == "hub" else 22)
         self.shape = (x0, y0, x1, y1, r)
         # glow: a soft wide line + a crisp thin one, coloured along the edge
         pts = outline(x0, y0, x1, y1, r, bool(self.notch))
@@ -350,25 +662,30 @@ class Island:
             soft = cv.create_line(ax, ay, bx, by, width=7, capstyle="round", fill=BODY)
             sharp = cv.create_line(ax, ay, bx, by, width=2, capstyle="round", fill=BODY)
             self.glow_items.append((soft, sharp, i / n))
-        cv.create_polygon(island_polygon(x0, y0, x1, y1, r, bool(self.notch)), fill=BODY, outline="", smooth=False)
+        cv.create_polygon(island_polygon(x0, y0, x1, y1, r, bool(self.notch)), fill=BODY,
+                          outline=LINE if self.mode not in ("closing",) else "", width=1, smooth=False)
         self._recolor()
         top = y0 + self.top_h
         settled = abs(self.cur[0] - self.target[0]) < 2 and abs(self.cur[1] - self.target[1]) < 2
+        if self.mode != "hub":
+            self._drop_entry()
         if self.mode == "thinking":
             nw = self.notch[0] if self.notch else 0
             cy = y0 + h / 2
-            if self.notch:
-                lx, rx = x0 + 22, x1 - 22
-            else:
-                lx, rx = x0 + 24, x1 - 40
+            lx, rx = (x0 + 22, x1 - 22) if self.notch else (x0 + 24, x1 - 40)
             self.dot = cv.create_oval(lx - 7, cy - 7, lx + 7, cy + 7, fill=SIRI[0], outline="")
             self.wave = [cv.create_line(rx - 14 + k * 7, cy - 4, rx - 14 + k * 7, cy + 4, width=3, capstyle="round",
                                         fill=TEXT) for k in range(5 if not nw else 4)]
         elif self.mode == "rec":
             cy = y0 + h / 2
             lx = x0 + 22
-            self.dot = cv.create_oval(lx - 5, cy - 5, lx + 5, cy + 5, fill="#FF453A", outline="")
+            self.dot = cv.create_oval(lx - 5, cy - 5, lx + 5, cy + 5, fill=RED, outline="")
             self.rec_text = cv.create_text(x1 - 18, cy, text="00:00", fill=TEXT, font=self.f_small, anchor="e")
+        elif self.mode == "listening" and settled:
+            cy = top + (h - self.top_h) / 2
+            icon(cv, "mic", x0 + 30, cy, 22, ORANGE)
+            cv.create_text(x0 + 52, cy, text=clip(self.partial_text or t("hub_listening"), self.f_bold, w - 76),
+                           fill=TEXT if self.partial_text else SOFT, font=self.f_bold, anchor="w")
         elif self.mode == "short" and settled:
             cv.create_text((x0 + x1) / 2, top + (h - self.top_h) / 2, text=self.lines[0], fill=TEXT, font=self.f_text)
         elif self.mode == "card" and settled:
@@ -385,12 +702,129 @@ class Island:
                 self.btn_box = (bx0, by0, bx0 + bw, by0 + 30)
                 cv.create_polygon(island_polygon(bx0, by0, bx0 + bw, by0 + 30, 15, False), fill=BLUE, outline="")
                 cv.create_text(bx0 + bw / 2, by0 + 15, text=label, fill="#FFFFFF", font=self.f_bold)
+        elif self.mode == "hub" and settled:
+            self._draw_hub(x0, y0, x1, y1)
+
+    def _draw_hub(self, x0, y0, x1, y1):
+        cv = self.cv
+        # top row: volume (left of the notch), brightness + mic (right of it)
+        head = self.top_h if self.notch else 48
+        cy = y0 + head / 2 + (0 if self.notch else 4)
+        mid = (x0 + x1) / 2
+        gap = (self.notch[0] / 2 + 22) if self.notch else 14
+        icon(cv, "muted" if self.muted else "speaker", x0 + 34, cy, 18, RED if self.muted else SOFT, tags=("b_mute",))
+        cv.create_rectangle(x0 + 22, cy - 14, x0 + 46, cy + 14, outline="", fill="", tags=("b_mute",))
+        self._track_vol = (x0 + 60, mid - gap)
+        icon(cv, "sun", mid + gap + 12, cy, 18, SOFT)
+        self._track_bright = (mid + gap + 32, x1 - 78)
+        listening = self.assistant.state() == "listening"
+        cv.create_polygon(island_polygon(x1 - 66, cy - 15, x1 - 18, cy + 15, 15, False),
+                          fill=ORANGE if listening or self.assistant.listener else TILE, outline="", tags=("b_mic",))
+        icon(cv, "mic", x1 - 42, cy, 20, "#FFFFFF", tags=("b_mic",))
+        self._draw_sliders()
+
+        # now playing / Zukko's answer
+        top = y0 + head + 16
+        cx0, cx1 = x0 + 22, x1 - 22
+        cv.create_polygon(island_polygon(cx0, top, cx1, top + 96, 20, False), fill=CARD, outline=LINE, width=1)
+        if self.hub_answer:
+            lines, _cut = wrap(self.hub_answer, self.f_text, cx1 - cx0 - 40, 3)
+            lh = self.f_text.metrics("linespace")
+            yy = top + 48 - len(lines) * lh / 2
+            for line in lines:
+                cv.create_text(cx0 + 20, yy, text=line, fill=TEXT, font=self.f_text, anchor="nw")
+                yy += lh
+            if self.action:
+                label, cb = self.action
+                bw = self.f_bold.measure(label) + 28
+                cv.create_polygon(island_polygon(cx1 - 14 - bw, top + 60, cx1 - 14, top + 86, 13, False), fill=BLUE,
+                                  outline="", tags=("b_file",))
+                cv.create_text(cx1 - 14 - bw / 2, top + 73, text=label, fill="#FFFFFF", font=self.f_bold, tags=("b_file",))
+                cv.tag_bind("b_file", "<Button-1>", lambda e, f=cb: (f(), "break")[1])
+        else:
+            ax, ay = cx0 + 12, top + 12
+            cv.create_polygon(island_polygon(ax, ay, ax + 72, ay + 72, 14, False), fill=TILE, outline="")
+            icon(cv, "note", ax + 36, ay + 36, 30, SOFT)
+            np = self.np
+            title = np["title"] if np else t("hub_nothing")
+            sub = ("%s · %s" % (np["artist"], np["app"]) if np and np.get("artist") else (np or {}).get("app", "")) \
+                if np else t("hub_nothing_hint")
+            tx = ax + 90
+            width = cx1 - 160 - tx
+            cv.create_text(tx, top + 38, text=clip(title, self.f_title, width), fill=TEXT, font=self.f_title, anchor="w")
+            cv.create_text(tx, top + 62, text=clip(sub, self.f_small, width), fill=SOFT, font=self.f_small, anchor="w")
+            bx = cx1 - 124
+            playing = bool(np and np.get("playing"))
+            for name, tag, dx in (("prev", "b_prev", 0), ("pause" if playing else "play", "b_play", 46), ("next", "b_next", 92)):
+                cv.create_oval(bx + dx - 18, top + 30, bx + dx + 18, top + 66, fill=CARD, outline="", tags=(tag,))
+                icon(cv, name, bx + dx, top + 48, 24 if tag == "b_play" else 22, TEXT, tags=(tag,))
+
+        # tiles
+        ty = top + 96 + 18
+        tiles = [("mixer", t("hub_sound"), "b_mixer", False), ("cup", t("hub_awake"), "b_awake", self.keep.on),
+                 ("timer", t("hub_timer"), "b_timer", self.timer_pick), ("calendar", t("hub_today"), "b_today", False)]
+        if self.timer_pick:
+            labels = [(1, "1 daq" if self.cfg.get("language") != "en" else "1 min"), (5, "5"), (10, "10"), (25, "25")]
+            unit = " min" if self.cfg.get("language") == "en" else " daq"
+            px = x0 + 40
+            for n, _lab in labels:
+                text = "%d%s" % (n, unit)
+                bw = self.f_label.measure(text) + 34
+                cv.create_polygon(island_polygon(px, ty + 14, px + bw, ty + 50, 18, False), fill=TILE, outline="",
+                                  tags=("t_%d" % n,))
+                cv.create_text(px + bw / 2, ty + 32, text=text, fill=TEXT, font=self.f_label, tags=("t_%d" % n,))
+                px += bw + 12
+            cv.create_oval(x1 - 76, ty + 14, x1 - 40, ty + 50, fill=TILE, outline="", tags=("t_x",))
+            cv.create_text(x1 - 58, ty + 31, text="✕", fill=SOFT, font=self.f_label, tags=("t_x",))
+        else:
+            span = (x1 - x0 - 44) / len(tiles)
+            for i, (ic, label, tag, on) in enumerate(tiles):
+                cx = x0 + 22 + span * (i + 0.5)
+                cv.create_oval(cx - 26, ty, cx + 26, ty + 52, fill=BLUE if on else TILE, outline="", tags=(tag,))
+                icon(cv, ic, cx, ty + 26, 26, "#FFFFFF" if on else TEXT, tags=(tag,))
+                cv.create_text(cx, ty + 68, text=label, fill=TEXT, font=self.f_label, tags=(tag,))
+
+        # ask Zukko
+        ey = ty + 82 + 14
+        if self.entry is None:
+            from .widgets import RoundEntry
+            self.entry = RoundEntry(self.win, width=int(x1 - x0 - 44 - 96), height=40, fill=TILE, font=self.f_text,
+                                    placeholder=t("hub_ask"), bg=BODY)
+            self.entry.entry.bind("<Return>", self._send)
+            self.entry.entry.bind("<Escape>", lambda e: self.hide())
+            self.entry.entry.bind("<Button-1>", lambda e: (self.win.focus_force(), self.entry.entry.focus_force()), add="+")
+        cv.create_window(x0 + 22, ey + 20, window=self.entry, anchor="w")
+        for name, tag, cx in (("gear", "b_gear", x1 - 44), ("calendar", "b_window", x1 - 88)):
+            cv.create_oval(cx - 18, ey + 2, cx + 18, ey + 38, fill=TILE, outline="", tags=(tag,))
+        icon(cv, "gear", x1 - 44, ey + 20, 22, SOFT, tags=("b_gear",))
+        # the chat window: a speech bubble
+        bx = x1 - 88
+        cv.create_polygon(island_polygon(bx - 10, ey + 12, bx + 10, ey + 26, 6, False), fill=SOFT, outline="", tags=("b_window",))
+        cv.create_polygon(bx - 6, ey + 25, bx - 8, ey + 31, bx, ey + 25, fill=SOFT, outline="", tags=("b_window",))
+
+    def _draw_sliders(self):
+        cv = self.cv
+        cv.delete("slider")
+        head = self.top_h if self.notch else 48
+        x0, y0, _x1, _y1 = self._geom()
+        cy = y0 + head / 2 + (0 if self.notch else 4)
+        for name, value in (("vol", 0 if self.muted else (self.vol if self.vol is not None else 50)), ("bright", self.bright)):
+            track = getattr(self, "_track_" + name, None)
+            if not track or track[1] - track[0] < 30:
+                continue
+            a, b = track
+            tags = ("slider", "s_" + name)
+            cv.create_line(a, cy, b, cy, width=10, capstyle="round", fill=LINE, tags=tags)
+            fx = a + (b - a) * value / 100.0
+            if value > 0:
+                cv.create_line(a, cy, max(a + 1, fx), cy, width=10, capstyle="round", fill="#F5F5F7", tags=tags)
+            cv.create_rectangle(a - 6, cy - 12, b + 6, cy + 12, outline="", fill="", tags=tags)
 
     def _recolor(self):
         """Move the Siri colours along the edge; strong while working, a quiet rim while reading."""
         now = time.time()
-        working = self.mode == "thinking" or self.assistant.state() in ("thinking", "speaking")
-        if self.mode in ("closing", "rec"):
+        working = self.mode in ("thinking", "listening") or self.assistant.state() in ("thinking", "speaking")
+        if self.mode in ("closing", "rec", "hub"):
             strength = 0.0
         elif working:
             strength = 1.0
@@ -417,30 +851,65 @@ class Island:
     def _frame(self):
         state = self.assistant.state()
         now = time.time()
+        enabled = self.cfg.get("notch", True)
+        # the panel opens when the pointer rests on the notch, closes when it has left for a moment
+        if enabled and self.cfg.get("notch_hub", True) and self.mode != "hub":
+            if self._hot():
+                self.hot_since = self.hot_since or now
+                if now - self.hot_since > 0.18:
+                    self.hot_since = 0.0
+                    self.open_hub()
+            else:
+                self.hot_since = 0.0
+        if self.mode == "hub":
+            typing = self.entry is not None and self.entry.get().strip()
+            if self._inside() or typing or self.hub_answer == "…":
+                self.away_since = 0.0
+            else:
+                self.away_since = self.away_since or now
+                if now - self.away_since > 0.6:
+                    self.hide()
+            self._poll_np()
         if self.mode == "hidden":
             if getattr(self.assistant, "meeting", None) is not None:
                 self.recording()
-            elif state == "thinking" and self.cfg.get("notch", True) and not self.app.root.winfo_viewable():
+            elif not enabled:
+                return 150
+            elif state == "listening" and self.app.island_primary():
+                self.partial("")
+            elif state == "thinking" and (self.app.island_primary() or not self.app.root.winfo_viewable()):
                 self.thinking()
             else:
                 return 150
         if self.mode == "rec" and getattr(self.assistant, "meeting", None) is None:
             self.hide()
+        if self.mode == "listening":
+            if state == "thinking":
+                self.mode = "thinking"
+                self._open()
+            elif state == "idle" and now > self.until - 6:
+                self.hide()
         if self.mode == "thinking" and state != "thinking" and now > self.until - 58:
             if state == "idle":
                 self.hide()
         if self.mode in ("short", "card") and now > self.until and not self.hover and state != "speaking":
             self.hide()
-        # spring towards the target size
-        k = 0.32 if self.animate else 1.0
+        # spring towards the target size: a little bounce when it opens, a calm ease when it closes
         moving = False
         for i in (0, 1):
             d = self.target[i] - self.cur[i]
-            if abs(d) > 0.5:
-                self.cur[i] += d * k
+            if not self.animate:
+                self.cur[i], self.vel[i] = self.target[i], 0.0
+                continue
+            if self.mode == "closing":
+                self.vel[i] = d * 0.3
+            else:
+                self.vel[i] = self.vel[i] * 0.58 + d * 0.26
+            if abs(d) > 0.5 or abs(self.vel[i]) > 0.5:
+                self.cur[i] += self.vel[i]
                 moving = True
             else:
-                self.cur[i] = self.target[i]
+                self.cur[i], self.vel[i] = self.target[i], 0.0
         if moving:
             self._place(max(self.cur[0], self.target[0]), max(self.cur[1], self.target[1]))
             self._draw()
@@ -450,7 +919,7 @@ class Island:
             self.box = (0, 0)
             return 150
         else:
-            if not self.glow_items or getattr(self, "_drawn_mode", None) != self.mode:
+            if not self.glow_items or self._drawn_mode != self.mode:
                 self._place(*self.target)
                 self._draw()
                 self._drawn_mode = self.mode
@@ -461,7 +930,9 @@ class Island:
             elif self.mode == "rec":
                 self._animate_rec(now)
                 return 250
-            elif state not in ("thinking", "speaking") and now - self.shown_at > 1.8:
+            elif self.mode == "hub":
+                return 60
+            elif state not in ("thinking", "speaking") and now - self.shown_at > 1.8 and self.mode != "listening":
                 return 90 if self.animate else 200   # reading: the rim drifts slowly
         return 33 if self.animate else 120
 
@@ -471,7 +942,7 @@ class Island:
             if m is not None:
                 from .meeting import clock
                 self.cv.itemconfigure(self.rec_text, text=clock(m.seconds))
-            self.cv.itemconfigure(self.dot, fill="#FF453A" if int(now * 2) % 2 == 0 else "#B3261E")
+            self.cv.itemconfigure(self.dot, fill=RED if int(now * 2) % 2 == 0 else "#B3261E")
         except (tk.TclError, AttributeError):
             pass
 
