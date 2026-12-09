@@ -1,5 +1,16 @@
 # O'zgarishlar · Changelog
 
+## 2.7.2 — 2026-12-09 · Notch: tez, tiniq, Liquid Glass
+
+- ⚡ **Notch ancha tezlashdi:**
+  - animatsiya vaqtida oyna har kadrda qayta o'lchanmaydi, shakl qaytadan qurilmaydi, faqat joyidan suriladi
+  - kadr ~2 ms va 60 fps; panel ~0.3 soniyada to'liq ochiladi
+  - sichqonchani notchga olib borganda darhol javob beradi
+- 🔍 **Tiniqroq:**
+  - chetdagi xira keng nur olib tashlandi, o'rniga ingichka aniq chiziq qo'yildi; u faqat tinglash, o'ylash va gapirish paytida Zukko ranglarida yonadi
+  - matn sof oq, harflar kattaroq
+- 🧊 **Liquid Glass:** macOS'da panel, javob kartasi va tinglash kapsulasi haqiqiy shisha ustida chiqadi (macOS 26 — Liquid Glass, oldingi versiyalarda muzli shisha). O'qish oson bo'lishi uchun shisha qoraytirilgan. Notch yonidagi kichik "quloqlar" qora bo'lib qoladi, notch bilan qo'shilib ketadi
+
 ## 2.7.1 — 2026-12-09 · Notch — Zukko'ning boshqaruv markazi
 
 - 🎛 Notch paneli endi musiqa pleyeriga o'xshamaydi, Zukko'ning o'zi uchun qurilgan:

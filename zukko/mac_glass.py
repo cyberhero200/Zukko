@@ -110,16 +110,22 @@ class MacGlass:
         self.win.setBackgroundColor_(NSColor.clearColor())
         self.win.setHasShadow_(True)
         self.views = []
+        self.tint = None      # optional NSColor laid over Liquid Glass (darker glass = more readable text)
 
     def set_shapes(self, shapes):
         """shapes: [(x, y, w, h, radius)] in Tk window coordinates (top-left origin)."""
-        from AppKit import NSAppearance, NSMakeRect, NSVisualEffectView
+        from AppKit import NSMakeRect
         content = self.win.contentView()
         frame_view = content.superview() or content
         height = content.frame().size.height
         while len(self.views) < len(shapes):
             v = make_view(NSMakeRect(0, 0, 10, 10), 12)
             v.setWantsLayer_(True)
+            if self.tint is not None:
+                try:
+                    v.setTintColor_(self.tint)
+                except Exception:
+                    pass
             frame_view.addSubview_positioned_relativeTo_(v, -1, content)  # NSWindowBelow Tk's view
             self.views.append(v)
         for i, v in enumerate(self.views):

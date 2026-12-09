@@ -35,8 +35,8 @@ OS = platform.system()
 KEY = "#010203"            # Windows transparent colour
 MARKER = "ZukkoIslandWindow"
 BODY = "#000000"           # the island is black like the notch itself
-TEXT = "#F5F5F7"
-SOFT = "#98989D"
+TEXT = "#FFFFFF"
+SOFT = "#B4B4BA"
 BLUE = "#0A84FF"
 # Siri glow: blue → violet → pink → orange → cyan
 # Zukko's own glow: turquoise → cyan → blue → violet → gold (the colours of the mark)
@@ -147,6 +147,30 @@ def outline(x0, y0, x1, y1, r, open_top, step=9.0):
     return pts
 
 
+RIM_N = 48
+
+
+def outline_n(x0, y0, x1, y1, r, open_top, n=RIM_N):
+    """The outline resampled to exactly n+1 evenly spaced points (so the rim items can just be moved)."""
+    pts = outline(x0, y0, x1, y1, r, open_top, step=3.0)
+    if len(pts) < 2:
+        return [pts[0]] * (n + 1) if pts else [(x0, y0)] * (n + 1)
+    dist = [0.0]
+    for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+        dist.append(dist[-1] + math.hypot(bx - ax, by - ay))
+    total = dist[-1] or 1.0
+    out, j = [], 0
+    for k in range(n + 1):
+        want = total * k / n
+        while j < len(dist) - 2 and dist[j + 1] < want:
+            j += 1
+        seg = (dist[j + 1] - dist[j]) or 1.0
+        f = min(1.0, max(0.0, (want - dist[j]) / seg))
+        (ax, ay), (bx, by) = pts[j], pts[j + 1]
+        out.append((ax + (bx - ax) * f, ay + (by - ay) * f))
+    return out
+
+
 def island_polygon(x0, y0, x1, y1, r, open_top):
     pts = outline(x0, y0, x1, y1, r, open_top, step=4.0)
     if open_top:
@@ -154,7 +178,7 @@ def island_polygon(x0, y0, x1, y1, r, open_top):
     return [c for p in pts for c in p]
 
 
-LINE = "#3A3A3C"            # the panel's hairline edge
+LINE = "#48484C"            # the panel's hairline edge
 TILE = "#1C1C1E"
 CARD = "#121214"
 ORANGE = "#FF9F0A"
@@ -313,10 +337,10 @@ class Island:
         self.cv.pack(fill="both", expand=True)
         from .typography import F
         fam = F("body")[0]
-        self.f_text = tkfont.Font(root=self.win, family=fam, size=14)
-        self.f_bold = tkfont.Font(root=self.win, family=fam, size=14, weight="bold")
-        self.f_title = tkfont.Font(root=self.win, family=fam, size=16, weight="bold")
-        self.f_small = tkfont.Font(root=self.win, family=fam, size=12)
+        self.f_text = tkfont.Font(root=self.win, family=fam, size=15)
+        self.f_bold = tkfont.Font(root=self.win, family=fam, size=15, weight="bold")
+        self.f_title = tkfont.Font(root=self.win, family=fam, size=17, weight="bold")
+        self.f_small = tkfont.Font(root=self.win, family=fam, size=13)
         self.f_label = tkfont.Font(root=self.win, family=fam, size=13, weight="bold")
         from .sysctl import KeepAwake
         self.keep = KeepAwake()
@@ -335,7 +359,14 @@ class Island:
         self.target = list(self.cur)
         self.vel = [0.0, 0.0]
         self.box = (0, 0)             # window size
-        self.glow_items = []
+        self.glow_items = []          # [(line item, position along the edge)]
+        self.body = None
+        self.native = None            # macOS Liquid Glass behind the panel and the answers
+        self._glass_tried = False
+        self._glass_on = False
+        self._keep = set()
+        self._content = False
+        self._rim_strength = -1.0
         self.phase = 0.0
         self.animate = self.cfg.get("animations", True)
         # panel state
@@ -404,6 +435,15 @@ class Island:
             return (HUB_W, head + 14 + 118 + 16 + 80 + 12 + 40 + 18)
         return (nw, nh)
 
+    def _grow(self):
+        """During an animation the window only ever grows (with room for the bounce): resizing a window on
+        every frame is what made it slow."""
+        w = max(self.cur[0], self.target[0]) * 1.12
+        h = max(self.cur[1], self.target[1]) * 1.12
+        W, H = int(w + GLOW * 2), int(h + GLOW * (1 if self.notch else 2))
+        if W > self.box[0] or H > self.box[1]:
+            self._place(max(w, self.box[0] - GLOW * 2), max(h, self.box[1] - GLOW * (1 if self.notch else 2)))
+
     def _place(self, w, h):
         """Window big enough for the island + glow, centred at the top of the screen."""
         W, H = int(w + GLOW * 2), int(h + GLOW * (1 if self.notch else 2))
@@ -415,8 +455,28 @@ class Island:
         y = 0 if self.notch else (32 if OS == "Darwin" else 6)
         self.win.geometry("%dx%d+%d+%d" % (W, H, x, y))
         self.cv.configure(width=W, height=H)
+        self._ensure_glass()
         if self.notch:
             self._pin_to_top(x, W, H)
+
+    def _ensure_glass(self):
+        if self._glass_tried or OS != "Darwin" or self.bg != "systemTransparent" or self.cfg.get("_safe_mode") \
+                or not self.cfg.get("native_glass", self.cfg.get("glass", True)):
+            return
+        self._glass_tried = True
+        try:
+            from .mac_glass import MacGlass
+            self.native = MacGlass(self.win, MARKER)
+            try:
+                from AppKit import NSColor
+                self.native.tint = NSColor.colorWithCalibratedWhite_alpha_(0.0, 0.55)   # dark, readable glass
+            except Exception:
+                pass
+        except Exception:
+            self.native = None
+
+    def _wants_glass(self):
+        return self.native is not None and self.mode in ("listening", "short", "card", "hub")
 
     def _pin_to_top(self, x, W, H):
         """macOS keeps windows under the menu bar; lift this one above it, flush with the notch."""
@@ -703,28 +763,62 @@ class Island:
         y0 = 0 if self.notch else GLOW
         return x0, y0, x0 + w, y0 + h
 
-    def _draw(self):
-        cv = self.cv
-        cv.delete("all")
-        self.btn_box = None
-        x0, y0, x1, y1 = self._geom()
-        w, h = x1 - x0, y1 - y0
+    def _radius(self, w, h):
         big = self.mode in ("card", "hub", "closing") and h > 60
         r = min(h / 2, 30 if self.mode == "hub" else 22) if big else h / 2
         if self.notch:
             r = min(r, max(8, h - self.top_h + 8), 30 if self.mode == "hub" else 22)
+        return r
+
+    def _draw_shape(self):
+        """Create the island once, afterwards only move it."""
+        cv = self.cv
+        x0, y0, x1, y1 = self._geom()
+        r = self._radius(x1 - x0, y1 - y0)
         self.shape = (x0, y0, x1, y1, r)
-        # glow: a soft wide line + a crisp thin one, coloured along the edge
-        pts = outline(x0, y0, x1, y1, r, bool(self.notch))
-        self.glow_items = []
-        n = max(1, len(pts) - 1)
-        for i in range(n):
-            (ax, ay), (bx, by) = pts[i], pts[i + 1]
-            soft = cv.create_line(ax, ay, bx, by, width=7, capstyle="round", fill=BODY)
-            sharp = cv.create_line(ax, ay, bx, by, width=2, capstyle="round", fill=BODY)
-            self.glow_items.append((soft, sharp, i / n))
-        cv.create_polygon(island_polygon(x0, y0, x1, y1, r, bool(self.notch)), fill=BODY,
-                          outline=LINE if self.mode not in ("closing",) else "", width=1, smooth=False)
+        pts = outline_n(x0, y0, x1, y1, r, bool(self.notch))
+        poly = island_polygon(x0, y0, x1, y1, r, bool(self.notch))
+        if self.mode != "closing":
+            self._glass_on = self._wants_glass()
+        if self.native is not None:
+            try:
+                # in the notch the top corners stay square: the rounded rect starts above the window
+                lift = r if self.notch else 0
+                self.native.set_shapes([(x0, y0 - lift, x1 - x0, (y1 - y0) + lift, r)] if self._glass_on else [])
+            except Exception:
+                self.native, self._glass_on = None, False
+        if self.body is None:
+            self.glow_items = []
+            for i in range(RIM_N):
+                (ax, ay), (bx, by) = pts[i], pts[i + 1]
+                item = cv.create_line(ax, ay, bx, by, width=2.5, capstyle="round", fill=LINE)
+                self.glow_items.append((item, i / float(RIM_N)))
+            self.body = cv.create_polygon(poly, fill=BODY, outline="")
+            self._keep = {i for i, _ in self.glow_items} | {self.body}
+        else:
+            for i, (item, _pos) in enumerate(self.glow_items):
+                (ax, ay), (bx, by) = pts[i], pts[i + 1]
+                cv.coords(item, ax, ay, bx, by)
+            cv.coords(self.body, *poly)
+        cv.itemconfigure(self.body, fill="" if self._glass_on else BODY)
+
+    def _clear_content(self):
+        if not self._content and self.entry is None:
+            return
+        for item in self.cv.find_all():
+            if item not in self._keep:
+                self.cv.delete(item)
+        self.btn_box = None
+        self._content = False
+
+    def _draw(self):
+        cv = self.cv
+        self._draw_shape()
+        self._clear_content()
+        self._content = True
+        x0, y0, x1, y1, r = self.shape
+        w, h = x1 - x0, y1 - y0
+        self._rim_strength = -1.0
         self._recolor()
         top = y0 + self.top_h
         settled = abs(self.cur[0] - self.target[0]) < 2 and abs(self.cur[1] - self.target[1]) < 2
@@ -947,21 +1041,23 @@ class Island:
             cv.create_rectangle(a - 6, cy - 12, b + 6, cy + 12, outline="", fill="", tags=tags)
 
     def _recolor(self):
-        """Move the Siri colours along the edge; strong while working, a quiet rim while reading."""
+        """Zukko colours run along the edge while listening/thinking/speaking; otherwise a crisp hairline."""
         now = time.time()
-        working = self.mode in ("thinking", "listening") or self.assistant.state() in ("thinking", "speaking")
+        working = self.mode in ("thinking", "listening") or (
+            self.mode in ("short", "card") and self.assistant.state() == "speaking")
         if self.mode in ("closing", "rec", "hub"):
             strength = 0.0
         elif working:
             strength = 1.0
-        else:   # after an answer: a bright sweep that settles into a faint rim
-            age = now - self.shown_at
-            strength = max(0.18, 1.0 - age / 1.6)
+        else:   # after an answer: one bright sweep that settles into the hairline
+            strength = max(0.0, 1.0 - (now - self.shown_at) / 1.2)
+        if strength == 0.0 and self._rim_strength == 0.0:
+            return                     # nothing changes: don't touch the items
+        self._rim_strength = strength
         cv = self.cv
-        for soft, sharp, pos in self.glow_items:
-            col = siri_color(pos + self.phase)
-            cv.itemconfigure(soft, fill=_mix(BODY, col, 0.38 * strength))
-            cv.itemconfigure(sharp, fill=_mix(BODY, col, 0.95 * strength))
+        for item, pos in self.glow_items:
+            col = siri_color(pos + self.phase) if strength else LINE
+            cv.itemconfigure(item, fill=_mix(LINE, col, strength) if strength else LINE)
 
     # --- animation --------------------------------------------------------------------------------
     def _tick(self):
@@ -972,7 +1068,7 @@ class Island:
             return
         except Exception:
             delay = 250       # never let a drawing error kill the island
-        self.win.after(delay, self._tick)
+        self.win.after(max(10, int(delay)), self._tick)
 
     def _frame(self):
         state = self.assistant.state()
@@ -982,7 +1078,7 @@ class Island:
         if enabled and self.cfg.get("notch_hub", True) and self.mode != "hub":
             if self._hot():
                 self.hot_since = self.hot_since or now
-                if now - self.hot_since > 0.18:
+                if now - self.hot_since > 0.08:
                     self.hot_since = 0.0
                     self.open_hub()
             else:
@@ -1000,13 +1096,13 @@ class Island:
             if getattr(self.assistant, "meeting", None) is not None:
                 self.recording()
             elif not enabled:
-                return 150
+                return 200
             elif state == "listening" and self.app.island_primary():
                 self.partial("")
             elif state == "thinking" and (self.app.island_primary() or not self.app.root.winfo_viewable()):
                 self.thinking()
             else:
-                return 150
+                return 50              # cheap: just the pointer and the state
         if self.mode == "rec" and getattr(self.assistant, "meeting", None) is None:
             self.hide()
         if self.mode == "listening":
@@ -1030,37 +1126,50 @@ class Island:
             if self.mode == "closing":
                 self.vel[i] = d * 0.3
             else:
-                self.vel[i] = self.vel[i] * 0.58 + d * 0.26
+                self.vel[i] = self.vel[i] * 0.36 + d * 0.40
             if abs(d) > 0.5 or abs(self.vel[i]) > 0.5:
                 self.cur[i] += self.vel[i]
                 moving = True
             else:
                 self.cur[i], self.vel[i] = self.target[i], 0.0
         if moving:
-            self._place(max(self.cur[0], self.target[0]), max(self.cur[1], self.target[1]))
-            self._draw()
-        elif self.mode == "closing":
-            self.mode = "hidden"
-            self.win.withdraw()
-            self.box = (0, 0)
-            return 150
-        else:
-            if not self.glow_items or self._drawn_mode != self.mode:
-                self._place(*self.target)
-                self._draw()
-                self._drawn_mode = self.mode
-            self.phase = (self.phase + (0.012 if self.animate else 0)) % 1.0
+            self._grow()
+            if self._content or self.entry is not None:
+                self._drop_entry()
+                self._clear_content()
+            self._draw_shape()
+            self.phase = (self.phase + 0.02) % 1.0
             self._recolor()
-            if self.mode == "thinking":
-                self._animate_thinking(now)
-            elif self.mode == "rec":
-                self._animate_rec(now)
-                return 250
-            elif self.mode == "hub":
-                return 60
-            elif state not in ("thinking", "speaking") and now - self.shown_at > 1.8 and self.mode != "listening":
-                return 90 if self.animate else 200   # reading: the rim drifts slowly
-        return 33 if self.animate else 120
+            return 16                  # 60 fps while it moves: only coordinates change
+        if self.mode == "closing":
+            self.mode = "hidden"
+            if self.native is not None:
+                try:
+                    self.native.set_shapes([])
+                except Exception:
+                    pass
+            self.win.withdraw()
+            self._clear_content()
+            return 50
+        if self.body is None or self._drawn_mode != self.mode or not self._content:
+            self._place(*self.target)  # one exact fit once it has settled
+            self._draw()
+            self._drawn_mode = self.mode
+        self.phase = (self.phase + (0.015 if self.animate else 0)) % 1.0
+        self._recolor()
+        if self.mode == "thinking":
+            self._animate_thinking(now)
+            return 33
+        if self.mode == "listening":
+            return 33
+        if self.mode == "rec":
+            self._animate_rec(now)
+            return 250
+        if self.mode == "hub":
+            return 90
+        if self._rim_strength > 0:
+            return 33
+        return 120
 
     def _animate_rec(self, now):
         m = getattr(self.assistant, "meeting", None)
