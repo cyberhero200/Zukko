@@ -158,10 +158,16 @@ class Orb:
     def on_message(self, who: str, text: str):
         if not text:
             return
+        island = self.cfg.get("notch", True) and getattr(self.app, "island", None) is not None
         if who == "user":
             self._set_caption(text, 4.5)
+            if island and self.card is None:   # the answer comes out of the notch instead
+                self._layout(force=True)
+                return
             self.card = {"user": text, "bot": ""}
         else:
+            if island and self.card is None:
+                return
             self.card = self.card or {"user": "", "bot": ""}
             self.card["bot"] = text
         self.card_until = time.time() + 12 + len(text) / 25.0

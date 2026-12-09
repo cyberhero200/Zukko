@@ -30,6 +30,7 @@ class Assistant:
         self.emit = emit
         self.brain = Brain(cfg, notify=self._notify)
         self.brain.on_progress = lambda n, total, what: self.emit("status", t("agent_step", n=n, what=what))
+        self.brain.on_file = lambda path: self.emit("file", path)
         self.speaker = Speaker(cfg)
         self.listener = None
         self.awake_until = 0.0
@@ -304,6 +305,21 @@ class Assistant:
                 self.thinking = False
             self._answer(reply)
 
+    def ask_remote(self, text: str) -> str:
+        """A command from the phone link: run it like a typed one and return the answer text."""
+        self.speaker.stop()
+        with self._busy:
+            self.emit("user", text)
+            self.thinking = True
+            try:
+                reply = self.brain.handle(text)
+            except Exception as e:  # never crash on a command
+                reply = Reply(t("error", e=e))
+            finally:
+                self.thinking = False
+        self._answer(reply)
+        return reply.text
+
     def _answer(self, reply: Reply, show_user=None) -> None:
         if reply.update:
             self.emit("check_update", "")
@@ -324,6 +340,8 @@ class Assistant:
         if reply.silent:
             self.speaker.stop()
             return
+        if reply.path:
+            self.emit("file", reply.path)
         self.emit("bot", reply.text)
         self._say(reply.text)
         if reply.exit:

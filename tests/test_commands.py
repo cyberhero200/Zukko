@@ -14,7 +14,7 @@ POWER = ("Ikkinchisini", "second one", "Boshqasini", "Next one", "shuni", "Searc
 
 def test_every_catalog_example_is_understood():
     for cat, uz, en, *_ in CATALOG:
-        if cat == "auto" or any(k in uz or k in en for k in POWER):
+        if cat in ("auto", "study", "plan") or any(k in uz or k in en for k in POWER):
             continue          # handled by the brain's power layer: see tests/test_power.py
         for phrase in (uz, en):
             assert parse(phrase).name not in ("unknown",), phrase

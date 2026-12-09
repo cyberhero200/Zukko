@@ -40,6 +40,7 @@ NAV = {   # section → (glyph, colour)
 ICONS = {  # setting key → (glyph, colour)
     "language": ("A", BLUE), "city": ("⌂", ORANGE), "ui_mode": ("◐", INDIGO), "orb_position": ("↕", TEAL),
     "hud": ("◎", TEAL), "animations": ("✦", PURPLE), "captions": ("T", BLUE), "caption_style": ("◑", GRAY),
+    "notch": ("▬", INDIGO), "plan_reminder_at": ("⏰", ORANGE), "calendar_app": ("▦", RED), "phone_link": ("✆", GREEN),
     "auto_update": ("⟳", PURPLE), "listen_mode": ("◉", PINK), "wake_word": ("Z", TEAL), "wake_chime": ("♪", ORANGE),
     "speak": ("♫", PINK), "voice_engine": ("∿", INDIGO), "voice_gender": ("☺", ORANGE), "stt_engine": ("≋", BLUE),
     "bilingual": ("EN", GREEN), "stt_cloud": ("☁", TEAL), "owner_only": ("✓", GREEN), "owner_level": ("≡", GRAY),
@@ -298,6 +299,7 @@ class Settings:
         self._toggle(t("set_captions"), "captions", t("set_captions_hint"))
         self._choice(t("set_caption_style"), ("caption_style",),
                      [("auto", t("set_cap_auto")), ("dark", t("set_cap_dark")), ("light", t("set_cap_light"))])
+        self._toggle(t("set_notch"), "notch", t("set_notch_hint"))
         self._group(t("set_g_updates"))
         self._toggle(t("set_updates"), "auto_update", t("set_updates_hint"))
         texts, right = self._row(t("set_version", v=VERSION), t("set_version_hint"), ("i", GRAY))
@@ -722,9 +724,41 @@ class Settings:
         rows(t("set_g_routines"), [(r["id"], _routine_label(r)) for r in rs],
              lambda rid: self.draft.__setitem__("routines", [r for r in rs if r["id"] != rid]), t("set_routines_empty"),
              ("⏱", BLUE))
+        self._studio_rows()
+        self._phone_rows()
         learned = routines.load_learned()
         rows(t("set_g_learned"), [(k, "“%s” — %d×" % (v.get("said", k), v.get("n", 1))) for k, v in learned.items()],
              lambda k: (learned.pop(k, None), routines.save_learned(learned)), t("set_learned_empty"), ("✦", PURPLE))
+
+    def _studio_rows(self):
+        from . import studio
+        self._group(t("set_g_studio"))
+        self._button_row(t("set_studio_folder"), t("set_studio_folder_hint"), t("set_open"),
+                         lambda: studio.open_path(studio.out_dir()), ("▤", BLUE))
+        self._choice(t("set_plan_time"), ("plan_reminder_at",),
+                     [(h, h) for h in ("07:00", "08:00", "09:00", "16:00", "19:00", "21:00")], t("set_plan_time_hint"))
+        if OS == "Darwin":
+            self._toggle(t("set_calendar_app"), "calendar_app", t("set_calendar_app_hint"))
+
+    def _phone_rows(self):
+        from . import phone
+        from .widgets import Toggle
+        self._group(t("set_g_phone"))
+        on = bool(self.draft.get("phone_link", False))
+
+        def flip(v):
+            self._put(("phone_link",), bool(v))
+            if v and not str(self.draft.get("phone_pin") or "").isdigit():
+                self._put(("phone_pin",), phone.new_pin())
+            self.render()
+
+        _texts, right = self._row(t("set_phone"), t("set_phone_hint"), ICONS["phone_link"])
+        Toggle(right, on, flip).pack()
+        if on:
+            url = "http://%s:%d" % (phone.lan_ip(), int(self.draft.get("phone_port", 8765)))
+            texts, right = self._row(t("set_phone_addr", url=url, pin=self.draft.get("phone_pin", "")), None, ("#", GRAY))
+            FlatButton(right, t("set_phone_new_pin"), lambda: (self._put(("phone_pin",), phone.new_pin()), self.render()),
+                       kind="secondary", font=F("small", "bold"), padx=14, pady=7).pack()
 
     def _tab_commands(self):
         from .commands_catalog import CATALOG, CATEGORIES
@@ -744,7 +778,7 @@ class Settings:
 
         cat_icons = {"basic": ("☀", ORANGE), "money": ("$", GREEN), "apps": ("▣", BLUE), "media": ("♫", PINK),
                      "files": ("▤", TEAL), "pc": ("⌘", GRAY), "fun": ("☺", YELLOW), "smart": ("✦", PURPLE),
-                     "auto": ("⟳", INDIGO)}
+                     "auto": ("⟳", INDIGO), "study": ("✎", ORANGE), "plan": ("▦", RED)}
 
         def fill(*_):
             from .widgets import RoundCard

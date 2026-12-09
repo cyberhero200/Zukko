@@ -26,6 +26,7 @@ class Reply:
     dictate: bool = False   # start dictation into the focused app
     feedback: bool = False  # open a prefilled GitHub issue
     point: tuple = ()       # (fx, fy, label): ring this spot on the screen
+    path: str = ""          # a file Zukko just made: the notch shows an "Open" button
 
 
 # Intents whose skill takes no arguments.
@@ -52,6 +53,7 @@ class Brain:
         self.pending = None  # intent waiting for "yes"
         from .context import Context
         self.ctx = Context()  # what Zukko just showed: "ikkinchisini och", "Google'da shuni och"
+        self.on_file = None   # UI callback(path) when Studio saved a document
 
     @property
     def name(self) -> str:
@@ -90,6 +92,8 @@ class Brain:
                     return self._run_plan(pending[1], pending[2], approved=True)
                 if isinstance(pending, tuple) and pending[0] == "intent":
                     return self._run(pending[1])
+                if isinstance(pending, tuple) and pending[0] == "plan_reminder":
+                    return self._plan_reminder(pending[1])
                 return self._tool(pending.name, lambda: getattr(self.skills, pending.name)(), confirmed=True)
             return Reply(t("cancelled"))
 
@@ -101,6 +105,9 @@ class Brain:
         power_reply = self._power(text)
         if power_reply:
             return power_reply
+        made = self._planner(text) or self._studio(text)
+        if made:
+            return made
         multi = self._multi(text)
         if multi:
             return multi
@@ -129,6 +136,164 @@ class Brain:
             elif routed and routed[0] == "answer":
                 return Reply(routed[1])
         return self._run(it)
+
+    # --- Studio: plans, essays, tests, letters, homework check ---------------------------------
+    def _studio(self, text):
+        from . import studio
+        req = studio.parse(text)
+        if not req:
+            return None
+        kind = req["kind"]
+        ai_on = self.ai.enabled
+        if kind == "explain":
+            if not ai_on:
+                return None          # the normal flow answers what it can
+            try:
+                answer = self.ai.complete(self.ai.brain, [{"role": "user", "content": studio.user_prompt(req)}],
+                                          studio.system_prompt(req["en"]), max_tokens=900, timeout=90)
+                return Reply(re.sub(r"^#+\s*", "", answer, flags=re.M).replace("**", ""))
+            except Exception as e:
+                return Reply(t("ai_failed", p=self.ai.brain, e=str(e)[:100]))
+        extra = ""
+        if kind == "check":
+            extra = self._work_to_check()
+            if not extra.strip():
+                return Reply(t("studio_check_how"))
+        if not ai_on and kind != "plan":
+            return Reply(t("studio_need_ai"))
+        label = t("studio_k_" + kind)
+        if not ai_on:   # offline study plan skeleton
+            return self._studio_finish(req, studio.offline_plan(req), label)
+
+        def work():
+            try:
+                md = self.ai.complete(self.ai.brain, [{"role": "user", "content": studio.user_prompt(req, extra)}],
+                                      studio.system_prompt(req["en"]), max_tokens=3500 if kind == "plan" else 2200,
+                                      timeout=240)
+                if not md or len(md) < 40:
+                    raise ValueError("empty answer")
+                reply = self._studio_finish(req, md, label)
+            except Exception as e:
+                if kind == "plan":
+                    reply = self._studio_finish(req, studio.offline_plan(req), label)
+                else:
+                    reply = Reply(t("ai_failed", p=self.ai.brain, e=str(e)[:100]))
+            if reply.path and self.on_file:
+                self.on_file(reply.path)
+            self.skills.notify(reply.text)
+
+        import threading
+        threading.Thread(target=work, daemon=True).start()
+        return Reply(t("studio_started", what=label))
+
+    def _studio_finish(self, req, md, label) -> Reply:
+        from . import studio
+        path, title = studio.save(md, req.get("topic") or label)
+        self.skills.last_files = [str(path)]
+        self.ctx.remember("files", [(title, str(path))], title)
+        studio.open_path(path)
+        text = t("studio_done", what=label, title=title)
+        if req["kind"] == "plan" and studio.track_plan(title, md, path):
+            self.pending = ("plan_reminder", self.cfg.get("plan_reminder_at", "09:00"))
+            text += " " + t("studio_plan_remind", at=self.cfg.get("plan_reminder_at", "09:00"))
+        return Reply(text, path=str(path))
+
+    def _work_to_check(self) -> str:
+        """The homework to check: files selected in Finder, else the clipboard."""
+        from . import docs, power, studio
+        for f in power.selected_files()[:1]:
+            try:
+                return docs.extract(f)
+            except Exception:
+                continue
+        return studio.read_clipboard()[:12000]
+
+    def _plan_reminder(self, at) -> Reply:
+        from . import config, routines
+        rs = self.cfg.setdefault("routines", [])
+        if not any(r.get("ask") == t("plan_today_cmd") for r in rs):
+            rs.append(routines.new_routine({"kind": "daily", "at": at, "ask": t("plan_today_cmd")}))
+            try:
+                config.save(self.cfg)
+            except Exception:
+                pass
+        return Reply(t("studio_remind_set", at=at))
+
+    # --- tasks & calendar ------------------------------------------------------------------------
+    def _plan_line(self):
+        from . import studio
+        plan = studio.active_plan()
+        if not plan:
+            return ""
+        day = studio.today_of(plan)
+        if not day:
+            return t("plan_day_rest", title=plan["title"])
+        items = "; ".join(day["items"][:5])
+        return t("plan_day", n=day["n"], total=len(plan["days"]), focus=day["focus"], items=items)
+
+    @staticmethod
+    def _when(item):
+        import datetime as _dt
+        if not item.get("date"):
+            return ""
+        d = _dt.date.fromisoformat(item["date"])
+        delta = (d - _dt.date.today()).days
+        day = t("pl_today") if delta == 0 else t("pl_tomorrow") if delta == 1 else d.strftime("%d.%m")
+        return (day + " " + item["time"]) if item.get("time") else day
+
+    def _planner(self, text):
+        import datetime as _dt
+        from . import planner, studio
+        norm = planner._low(text)
+        if re.search(r"^(bugungi (dars\w*|o'qish\w*)|bugun nima o'qishim kerak|today'?s (lesson|study)|"
+                     r"what (do i|should i) study today|plan_today)\b", norm) or norm == planner._low(t("plan_today_cmd")):
+            return Reply(self._plan_line() or t("plan_none"))
+        if re.search(r"\b(bugungi (dars\w*|reja\w*|o'qish\w*)ni|darsni|darsimni)\s+(tugatdim|bajardim|qildim)|"
+                     r"^(done for today|i finished today'?s (lesson|plan|study)|finished today'?s lesson)", norm):
+            plan, day = studio.mark_today_done()
+            if not plan:
+                return Reply(t("plan_none"))
+            if not day:
+                return Reply(t("plan_day_rest", title=plan["title"]))
+            return Reply(t("plan_marked", n=day["n"], done=len(plan.get("done", [])), total=len(plan["days"])))
+        p = planner.parse(text)
+        if not p:
+            return None
+        action, a = p
+        if action == "add_event":
+            item = planner.add(a["text"], "event", a["day"], a["hm"])
+            if item.get("time") and self.cfg.get("calendar_app", True):
+                import threading
+                threading.Thread(target=planner.to_mac_calendar, args=(item,), daemon=True).start()
+            return Reply(t("pl_event_added", what=item["text"], when=self._when(item) or t("pl_no_date")))
+        if action == "add_task":
+            item = planner.add(a["text"], "task", a["day"], a["hm"])
+            when = self._when(item)
+            return Reply(t("pl_task_added", what=item["text"]) + ((" (%s)" % when) if when else ""))
+        if action in ("today", "day"):
+            day = _dt.date.today() + _dt.timedelta(days=a.get("offset", 0))
+            items = planner.for_day(day)
+            parts = ["%s%s" % ((i["time"] + " — ") if i.get("time") else "", i["text"]) for i in items[:8]]
+            head = t("pl_today_head") if not a.get("offset") else t("pl_tomorrow_head")
+            out = head + (("\n• " + "\n• ".join(parts)) if parts else " " + t("pl_free"))
+            if not a.get("offset"):
+                line = self._plan_line()
+                if line:
+                    out += "\n" + line
+            return Reply(out)
+        if action == "tasks":
+            items = planner.open_tasks()
+            if not items:
+                return Reply(t("pl_no_tasks"))
+            lines = ["%d. %s%s" % (n, i["text"], (" (%s)" % self._when(i)) if i.get("date") else "")
+                     for n, i in enumerate(items[:9], 1)]
+            return Reply(t("pl_tasks_head", n=len(items)) + "\n" + "\n".join(lines))
+        if action == "done":
+            hit = planner.mark_done(a["ref"])
+            return Reply(t("pl_done", what=hit["text"]) if hit else t("pl_done_none"))
+        if action == "clear":
+            return Reply(t("pl_cleared", n=planner.clear_done()))
+        return None
 
     def _did_you_mean(self, text):
         """Closest command from the catalog for a sentence Zukko didn't get (offline, no AI)."""

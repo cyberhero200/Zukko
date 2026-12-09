@@ -123,6 +123,9 @@ Modelni boshqa kompyuterda <a href="https://alphacephei.com/vosk/models/vosk-mod
 | *YouTube'da Yulduz Usmonova qo'y* | YouTube'da qidiradi |
 | *Besh daqiqaga taymer qo'y* | Taymer qo'yadi va vaqti kelganda aytadi |
 | *Non olishni eslab qol* · *Eslatmalarimni o'qi* | Eslatma yozadi va o'qib beradi |
+| *15 kunlik IELTS reja tuz* · *Bugungi dars* | Kunma-kun reja hujjatini tuzadi, har kuni eslatadi |
+| *Ekologiya haqida insho yoz* · *Fizikadan 10 ta test tuz* | Tayyor hujjat qilib Hujjatlar/Zukko'ga saqlaydi (AI) |
+| *Ertaga soat 3 da Ali bilan uchrashuv qo'sh* · *Bugungi rejam* | Kalendar, vazifalar, 10 daqiqa oldin eslatma |
 | *Ovozni ko'tar* · *pasaytir* · *o'chir* | Ovozni boshqaradi |
 | *Skrinshot ol* | Ekran rasmini saqlaydi |
 | *Kompyuterni qulfla* · *o'chir* · *qayta yukla* | Tizimni boshqaradi (o'chirishdan oldin so'raydi!) |
@@ -229,11 +232,12 @@ def coffee(self):
 - [x] Zukko Orb, tabiiy ovoz, bir tugmada o'rnatish
 - [x] Global tugmalar, ChatGPT/Claude/Gemini ulash, sozlamalar oynasi
 - [x] Zukko OS: AI agent, ruxsatlar, faollik jurnali, gapini bo'lish, hujjat va ekran tahlili, xotira
-- [ ] Kamera va obyektlarni tanish (ixtiyoriy)
-- [ ] Aqlli uy (Home Assistant), kalendar
-- [ ] 📱 Android ilovasi
+- [x] Kamera rejimi: yuz va qo'l ishoralari, havo sichqonchasi
+- [x] Shaxsiy agent: o'qish rejasi, insho, test, xat; kalendar va vazifalar; notchdan chiquvchi javoblar
+- [x] 📱 Telefon brauzeridan boshqarish (Wi-Fi)
+- [ ] Telegram bilan ishlash, Meeting Copilot
+- [ ] Aqlli uy (Home Assistant)
 - [ ] To'liq oflayn tabiiy o'zbek ovozi (yengil neyron TTS)
-- [ ] Ilova ichida sozlamalar oynasi
 - [ ] Plaginlar: o'z buyruqlaringizni kodsiz qo'shish
 - [ ] Shevalarni yaxshiroq tushunish (Xorazm, Farg'ona, Surxondaryo...)
 

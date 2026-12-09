@@ -1,5 +1,29 @@
 # O'zgarishlar · Changelog
 
+## 2.5.0 — 2026-12-09 · Shaxsiy agent, notch, kalendar, telefon
+
+- 🧑‍🏫 **Zukko Studio — tayyor hujjat qilib beradi:**
+  - "15 kunlik IELTS reja tuz" / "create me a 15 day study plan for GP English": kunma-kun reja, har kuni 3–5 aniq vazifa va vaqti bilan, takrorlash va sinov kunlari
+  - "Ekologiya haqida insho yoz", "Fizikadan 10 ta test tuz" (javoblari bilan), "Direktorga ariza yozib ber", "Telegram uchun post yoz"
+  - "Uy vazifamni tekshir": nusxalangan matnni yoki Finder'da belgilangan faylni tekshiradi (baho, xatolar jadvali, to'g'rilangan variant)
+  - "Nyuton qonunlarini tushuntir": oddiy tushuntirish, misol va o'zini tekshirish savollari
+  - Hujjat chiroyli, chop etiladigan sahifa qilib **Hujjatlar/Zukko** papkasiga saqlanadi (.html + .md) va o'zi ochiladi. Inglizcha so'rasangiz, inglizcha yozadi. Uzun ishlar fonda: bu orada boshqa buyruq berishingiz mumkin
+  - AI ulanmagan bo'lsa ham o'qish rejasining oddiy shabloni tuziladi
+- 📅 **Reja bo'yicha har kuni eslatadi:** reja tuzilgach "Har kuni soat 9 da eslatib turaymi?" → "ha". "Bugungi dars" — bugungi kun vazifalari, "bugungi darsni tugatdim" — kun yopiladi, progress: 3/15
+- 🗓 **Kalendar va vazifalar (internetsiz):**
+  - "Ertaga soat 3 da Ali bilan uchrashuv qo'sh" (soat 3 = 15:00; "ertalab soat 8" = 08:00), "juma kuni 10:30 da majlis", "add a meeting tomorrow at 4pm". 10 daqiqa oldin eslatadi; macOS'da Calendar ilovasiga ham qo'shadi
+  - "Vazifa qo'sh: sut sotib olish", "non olishni vazifalarga qo'sh", "vazifalarim", "birinchi vazifani bajardim"
+  - "Bugungi rejam": bugungi uchrashuvlar, vazifalar va o'qish rejasidagi dars bir javobda. "Ertangi reja" ham bor
+- 🏝 **Javoblar notchdan chiqadi (Siri/Tahoe uslubida):**
+  - MacBook'da qora "orol" notchning o'zidan o'sib chiqadi; notchi yo'q ekranda tepada qora kapsula
+  - O'ylayotganda chetlarida Siri ranglaridagi (ko'k, binafsha, pushti, to'q sariq) yumshoq nur aylanadi
+  - Qisqa javob kapsulada, uzun javob kartaga aylanadi; hujjat tayyor bo'lsa, "Ochish" tugmasi chiqadi
+  - Sichqoncha ustida tursa yopilmaydi. Sozlamalar → Umumiy'da o'chiriladi
+- 📱 **Telefondan boshqarish:** Sozlamalar → Avtomatlashtirish → "Telefon orqali buyruq berish". Telefon brauzerida manzilni ochib, 6 xonali PIN kiritasiz, so'ng buyruqlarni yozasiz yoki klaviatura mikrofonida aytasiz. Tez tugmalar ham bor: "Bugungi rejam", "Musiqani to'xtat"
+  - Faqat uydagi Wi-Fi tarmog'ida ishlaydi
+  - 5 marta noto'g'ri PIN kiritilsa, 1 daqiqaga bloklanadi
+  - Odatda o'chiq turadi
+
 ## 2.4.0 — 2026-12-08 · Sizni tushunadi, gapni davom ettiradi
 
 - 💬 **Davomli suhbat:** Zukko hozirgina ko'rsatgan narsasini eslab qoladi:

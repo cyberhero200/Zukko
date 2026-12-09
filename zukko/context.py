@@ -64,6 +64,18 @@ class Context:
         return query
 
 
+def ordinal(text):
+    """'birinchi', 'ikkinchisini', '2', 'second' → 1-based number (−1 = last) or None."""
+    words = normalize(text or "").split()
+    if len(words) > 3:
+        return None
+    for w in words:
+        for key, n in ORDINALS.items():
+            if w == key or (len(key) > 2 and w.startswith(key)):
+                return n
+    return None
+
+
 def parse_followup(text):
     """→ ("open", index) / ("next",) / None.  index: 1-based, -1 last."""
     t = normalize(text)

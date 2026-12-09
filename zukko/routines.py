@@ -161,8 +161,8 @@ def due(routine, now=None):
 
 
 class Scheduler:
-    def __init__(self, cfg, run):
-        self.cfg, self.run = cfg, run
+    def __init__(self, cfg, run, announce=None):
+        self.cfg, self.run, self.announce = cfg, run, announce
         self._stop = threading.Event()
 
     def start(self):
@@ -173,6 +173,13 @@ class Scheduler:
 
     def _loop(self):
         while not self._stop.wait(20):
+            if self.announce:
+                try:
+                    from . import planner
+                    for item, mins in planner.due_events():
+                        self.announce(item, mins)
+                except Exception:
+                    pass
             changed = False
             for r in list(self.cfg.get("routines", [])):
                 try:

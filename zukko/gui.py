@@ -142,6 +142,7 @@ class App:
         self._sent = []
         self._pending_update = None
         self.orb = None
+        self.island = None
 
     def _retranslate(self):
         self.root.title(t("ui_title", name=self.name))
@@ -159,6 +160,20 @@ class App:
         try:
             while True:
                 kind, text = self.events.get_nowait()
+                if kind == "file":
+                    self._pending_file = text
+                    continue
+                if kind == "bot" and self.island is not None and self.cfg.get("notch", True) \
+                        and not self.root.winfo_viewable():
+                    path, self._pending_file = getattr(self, "_pending_file", None), None
+                    action = None
+                    if path:
+                        from .studio import open_path
+                        action = (t("notch_open"), lambda p=path: open_path(p))
+                    try:
+                        self.island.show(text, action)
+                    except Exception:
+                        pass
                 if kind in ("user", "bot"):
                     self.add(kind, text)
                     if kind == "bot" and self.dashboard is not None:
@@ -238,6 +253,7 @@ class App:
         self.add("bot", t("ui_hello", name=self.name))
         if self.cfg.get("_safe_mode"):
             self.add("bot", t("safe_mode"))
+        self.start_island()
         if self.cfg.get("ui_mode", "orb") == "orb":
             self.start_orb()
         self.hud = None
@@ -248,6 +264,7 @@ class App:
             self.add("bot", t("ui_no_tts"))
         self._prepare_voice()
         self.start_routines()
+        self.start_phone()
         if self.cfg.get("auto_update", True):
             self.root.after(4000, self.check_updates)
             self.root.after(6 * 3600 * 1000, self._periodic_update_check)
@@ -352,7 +369,10 @@ class App:
 
     def start_routines(self):
         from .routines import Scheduler
-        self.scheduler = Scheduler(self.cfg, lambda ask: self.events.put(("routine", ask)))
+        self.scheduler = Scheduler(self.cfg, lambda ask: self.events.put(("routine", ask)),
+                                   announce=lambda item, mins: self.assistant._notify_async(
+                                       t("pl_event_soon", what=item["text"], m=mins) if mins else
+                                       t("pl_event_now", what=item["text"])))
         self.scheduler.start()
 
     def toggle_vision(self, on=None):
@@ -477,6 +497,11 @@ class App:
         if self.orb:
             self.orb.animate = cfg.get("animations", True)
             self.orb._layout(force=True)
+        if self.island is not None:
+            self.island.animate = cfg.get("animations", True)
+        if (cfg.get("phone_link"), cfg.get("phone_pin")) != (old.get("phone_link"), old.get("phone_pin")):
+            self.stop_phone()
+            self.start_phone()
         if cfg.get("hud", True):
             self.start_hud()
         else:
@@ -484,6 +509,34 @@ class App:
         self.add("bot", t("set_saved"))
         if self.orb:
             self.orb.on_message("bot", t("set_saved"))
+
+    # --- Island (answers from the notch) and phone link ----------------------------
+    def start_island(self):
+        if self.island is not None or self.cfg.get("_safe_mode"):
+            return
+        try:
+            from .notch import Island
+            self.island = Island(self)
+        except Exception as e:  # the app works without it
+            self.island = None
+            self.add("bot", "Notch: %s" % e)
+
+    def start_phone(self):
+        if not self.cfg.get("phone_link"):
+            return
+        try:
+            from . import phone
+            self.phone = phone.PhoneLink(self.cfg, self.assistant)
+            url = self.phone.start()
+            self.add("bot", t("phone_started", url=url, pin=self.cfg.get("phone_pin", "")))
+        except Exception as e:
+            self.phone = None
+            self.add("bot", t("phone_failed", e=e))
+
+    def stop_phone(self):
+        if getattr(self, "phone", None):
+            self.phone.stop()
+            self.phone = None
 
     # --- Orb ---------------------------------------------------------------------
     def start_orb(self):

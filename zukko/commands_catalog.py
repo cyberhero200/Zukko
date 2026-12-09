@@ -84,6 +84,21 @@ CATALOG = [
     ("smart", "Ko'rish rejimini yoq", "Vision mode on", "Kamera + qo'l ishoralari", "Camera + hand gestures", False),
     ("smart", "To'xta", "Stop", "Hammasini to'xtatish", "Stop everything", True),
     ("smart", "Sozlamalarni och", "Open settings", "Sozlamalar", "Settings", False),
+
+    ("study", "15 kunlik IELTS reja tuz", "Create a 15 day study plan for IELTS", "O'qish rejasi: fayl + kunlik eslatma", "Study plan: file + daily reminder", False),
+    ("study", "Bugungi dars", "Today's lesson", "Rejadagi bugungi kun", "Today's day of the plan", True),
+    ("study", "Bugungi darsni tugatdim", "Done for today", "Kunni yopish, progress", "Close the day, progress", False),
+    ("study", "Ekologiya haqida insho yoz", "Write an essay about climate change", "Insho (AI)", "Essay (AI)", False),
+    ("study", "Fizikadan 10 ta test tuz", "Make a 10 question quiz on biology", "Test + javoblar (AI)", "Quiz + answers (AI)", False),
+    ("study", "Direktorga ariza yozib ber", "Write me a cover letter", "Xat, ariza (AI)", "Letter (AI)", False),
+    ("study", "Uy vazifamni tekshir", "Check my homework", "Nusxalangan matnni tekshirish (AI)", "Check copied text (AI)", False),
+    ("study", "Nyuton qonunlarini tushuntir", "Explain photosynthesis", "Mavzuni tushuntirish (AI)", "Explain a topic (AI)", True),
+    ("plan", "Ertaga soat 3 da Ali bilan uchrashuv qo'sh", "Add a meeting tomorrow at 4pm with John", "Kalendar + 10 daqiqa oldin eslatma", "Calendar + reminder 10 min before", False),
+    ("plan", "Vazifa qo'sh: sut sotib olish", "Add task buy milk", "Vazifa qo'shish", "Add a task", False),
+    ("plan", "Bugungi rejam", "What's on my schedule today", "Bugungi uchrashuv, vazifa va dars", "Today's meetings, tasks, lesson", True),
+    ("plan", "Ertangi reja", "Tomorrow's plan", "Ertangi kun", "Tomorrow", True),
+    ("plan", "Vazifalarim", "My tasks", "Ochiq vazifalar ro'yxati", "Open tasks", True),
+    ("plan", "Birinchi vazifani bajardim", "Done buy milk", "Vazifani yopish", "Complete a task", False),
 ]
 
 CATEGORIES = {
@@ -91,4 +106,5 @@ CATEGORIES = {
     "apps": ("Dasturlar va internet", "Apps & web"), "media": ("Musiqa, ovoz, ekran", "Media & screen"),
     "files": ("Fayllar", "Files"), "pc": ("Kompyuter", "Computer"), "fun": ("Ko'ngilochar", "Fun"),
     "smart": ("Aqlli", "Smart"), "auto": ("Avtomatlashtirish", "Automation"),
+    "study": ("O'qish va yozish", "Study & writing"), "plan": ("Kalendar va vazifalar", "Calendar & tasks"),
 }

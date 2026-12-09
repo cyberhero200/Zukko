@@ -54,6 +54,12 @@ DEFAULTS = {
     "shortcuts": {},           # "focus mode" -> "slackni yop va eslatmalarni och"
     "routines": [],            # [{"id","kind":"daily|weekdays|interval","at":"HH:MM","every":sec,"ask":"..."}]
     "captions": True,          # big outlined subtitles of what you say, under the orb
+    "notch": True,             # answers come out of the top of the screen (MacBook notch / Dynamic-Island pill)
+    "plan_reminder_at": "09:00",   # daily study-plan reminder time
+    "calendar_app": True,      # macOS: copy meetings into Calendar.app as well
+    "phone_link": False,       # control Zukko from a phone browser on the same Wi-Fi (off until you switch it on)
+    "phone_port": 8765,
+    "phone_pin": "",           # generated when the phone link is switched on
     "caption_style": "auto",   # auto (follows dark/light mode) | dark | light
     "hud": platform.system() != "Linux",  # JARVIS-style HUD in the screen corners (needs transparency)      # turn off for very old PCs / reduced motion
     "auto_update": True,     # check GitHub for a new version on start (asks before installing)
