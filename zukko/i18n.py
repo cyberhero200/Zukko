@@ -1268,3 +1268,17 @@ EN.update({
     "set_look_notch": "Notch", "set_notch_hub": "Open the panel when the pointer reaches the notch",
     "set_notch_hub_hint": "Volume, brightness, music, timer and asking Zukko — in one place.",
 })
+UZ.update({
+    "hub_lesson": "Dars", "hub_meet": "Uchrashuv", "hub_meet_on": "Yozilmoqda", "hub_screen": "Ekran",
+    "hub_awake": "Uyg'oq", "hub_today": "Bugun",
+    "hub_free": "Bo'sh kun — dam oling", "hub_tasks": "{n} ta ochiq vazifa", "hub_no_tasks": "Ochiq vazifa yo'q",
+    "hub_plan_hint": "\u201c15 kunlik reja tuz\u201d deb ko'ring",
+    "hub_meet_start_cmd": "uchrashuvni yozib ol", "hub_meet_stop_cmd": "uchrashuvni tugat",
+})
+EN.update({
+    "hub_lesson": "Lesson", "hub_meet": "Meeting", "hub_meet_on": "Recording", "hub_screen": "Screen",
+    "hub_awake": "Awake", "hub_today": "Today",
+    "hub_free": "Free day — relax", "hub_tasks": "{n} open tasks", "hub_no_tasks": "No open tasks",
+    "hub_plan_hint": "Try \u201cmake a 15 day study plan\u201d",
+    "hub_meet_start_cmd": "start meeting mode", "hub_meet_stop_cmd": "stop meeting",
+})

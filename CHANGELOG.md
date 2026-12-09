@@ -1,5 +1,20 @@
 # O'zgarishlar · Changelog
 
+## 2.7.1 — 2026-12-09 · Notch — Zukko'ning boshqaruv markazi
+
+- 🎛 Notch paneli endi musiqa pleyeriga o'xshamaydi, Zukko'ning o'zi uchun qurilgan:
+  - **Bugun** kartasi: navbatdagi uchrashuv (masalan, 15:00 — Ali bilan uchrashuv), ochiq vazifalar soni va o'qish rejasining oltin rangli progress chizig'i (3/15). Bossangiz, bugungi rejani aytadi
+  - **Musiqa** kartasi ixcham bo'ldi: qo'shiq, ⏮ ⏯ ⏭ tugmalari va ovoz slayderi
+  - **Zukko tugmalari:**
+    - Dars — bugungi dars
+    - Taymer
+    - Uchrashuv — Meeting Copilot; yozilayotganda qizil bo'ladi
+    - Ekran — ekranning bir qismini belgilab so'rash
+    - Uyg'oq — kompyuter uxlab qolmaydi
+  - Tepada Zukko belgisi, soat va sana; o'ng tomonda yorqinlik va firuza mikrofon tugmasi
+  - Javob paneldagi kartada Zukko belgisi bilan chiqadi; kartani bossangiz, yopiladi
+- 🌈 Notch chetidagi nur endi Zukko ranglarida: firuza → ko'k → binafsha → oltin
+
 ## 2.7.0 — 2026-12-09 · Zukko notchda yashaydi
 
 - 🏝 **Tepadagi shar o'rniga notch:**

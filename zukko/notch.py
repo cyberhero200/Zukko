@@ -39,7 +39,8 @@ TEXT = "#F5F5F7"
 SOFT = "#98989D"
 BLUE = "#0A84FF"
 # Siri glow: blue → violet → pink → orange → cyan
-SIRI = ("#2F7CF6", "#8C5CF6", "#F0509C", "#FF8A3D", "#3CC8F0")
+# Zukko's own glow: turquoise → cyan → blue → violet → gold (the colours of the mark)
+SIRI = ("#45E3D3", "#1FB5C8", "#2F7CF6", "#8C5CF6", "#F5BE3D")
 GLOW = 9                   # room around the island for the glow
 SHORT_MAX = 64             # characters that still fit the capsule
 CARD_W = 440
@@ -158,7 +159,10 @@ TILE = "#1C1C1E"
 CARD = "#121214"
 ORANGE = "#FF9F0A"
 RED = "#FF453A"
-HUB_W = 600
+HUB_W = 640
+ACCENT = "#45E3D3"         # Zukko turquoise
+ON_ACCENT = "#06201D"
+GOLD = "#F5BE3D"
 
 
 # --- icons, drawn so they look the same on every computer -------------------------------------------
@@ -221,6 +225,23 @@ def icon(cv, name, cx, cy, s, col, tags=()):
             for j in range(4):
                 px, py = x0 + s * .14 + j * s * .16, y0 + s * .3 + i * s * .13
                 cv.create_oval(px - 1.3, py - 1.3, px + 1.3, py + 1.3, **k)
+    elif name == "book":
+        cv.create_polygon(cx, cy - s * .26, cx - s * .42, cy - s * .36, cx - s * .42, cy + s * .3, cx, cy + s * .4,
+                          outline=col, fill="", width=ln["width"], tags=tags)
+        cv.create_polygon(cx, cy - s * .26, cx + s * .42, cy - s * .36, cx + s * .42, cy + s * .3, cx, cy + s * .4,
+                          outline=col, fill="", width=ln["width"], tags=tags)
+    elif name == "rec":
+        r = s * .38
+        cv.create_oval(cx - r, cy - r, cx + r, cy + r, outline=col, width=ln["width"], tags=tags)
+        r2 = s * .2
+        cv.create_oval(cx - r2, cy - r2, cx + r2, cy + r2, **k)
+    elif name == "scan":
+        e, c = s * .38, s * .16
+        for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+            x, y = cx + sx * e, cy + sy * e
+            cv.create_line(x, y, x - sx * c, y, **ln)
+            cv.create_line(x, y, x, y - sy * c, **ln)
+        cv.create_line(cx - s * .2, cy, cx + s * .2, cy, **ln)
     elif name == "gear":
         r = s * .3
         for i in range(8):
@@ -229,6 +250,28 @@ def icon(cv, name, cx, cy, s, col, tags=()):
                            cy + math.sin(a) * r * 1.38, fill=col, width=s * .14, capstyle="butt", tags=tags)
         cv.create_oval(cx - r, cy - r, cx + r, cy + r, outline=col, width=s * .12, tags=tags)
         cv.create_oval(cx - r * .35, cy - r * .35, cx + r * .35, cy + r * .35, outline=col, width=ln["width"], tags=tags)
+
+
+def today_info(now=None):
+    """What the panel's Today card shows: the next event, open tasks, the study plan's progress."""
+    import datetime as _dt
+    from . import planner, studio
+    now = now or _dt.datetime.now()
+    info = {"next": None, "tasks": 0, "plan": None}
+    try:
+        items = planner.for_day(now.date())
+        hm = now.strftime("%H:%M")
+        timed = [i for i in items if i.get("time")]
+        upcoming = [i for i in timed if i["time"] >= hm] or []
+        if upcoming:
+            info["next"] = (upcoming[0]["time"], upcoming[0]["text"])
+        info["tasks"] = len([i for i in planner.open_tasks() if i.get("kind") == "task"])
+        plan = studio.active_plan()
+        if plan:
+            info["plan"] = (plan["title"], len(plan.get("done", [])), len(plan["days"]))
+    except Exception:
+        pass
+    return info
 
 
 def clip(text, font, width):
@@ -299,6 +342,7 @@ class Island:
         self.vol, self.muted = None, False
         self.bright = 70
         self.np = None
+        self.today = {}
         self.hub_answer = ""
         self.timer_pick = False
         self.entry = None
@@ -310,13 +354,16 @@ class Island:
         cv.bind("<Button-1>", self._click)
         cv.bind("<Button-3>", lambda e: self.hide())
         cv.bind("<Button-2>", lambda e: self.hide())
-        for tag, fn in (("b_mute", self._mute), ("b_mic", self._mic), ("b_prev", lambda: self._media("prev")),
+        for tag, fn in (("b_lesson", lambda: self._ask(t("plan_today_cmd"))), ("b_meet", self._meet),
+                        ("b_screen", self._screen), ("b_mute", self._mute), ("b_mic", self._mic), ("b_prev", lambda: self._media("prev")),
                         ("b_play", lambda: self._media("play")), ("b_next", lambda: self._media("next")),
                         ("b_mixer", self._mixer), ("b_awake", self._awake), ("b_timer", self._timer),
                         ("b_today", self._today), ("b_gear", self._gear), ("b_window", self._window)):
             cv.tag_bind(tag, "<Button-1>", lambda e, f=fn: (f(), "break")[1])
         for i, n in enumerate((1, 5, 10, 25)):
             cv.tag_bind("t_%d" % n, "<Button-1>", lambda e, m=n: (self._set_timer(m), "break")[1])
+        cv.tag_bind("b_clear", "<Button-1>", lambda e: (setattr(self, "hub_answer", ""),
+                                                         setattr(self, "_drawn_mode", None), "break")[2])
         cv.tag_bind("t_x", "<Button-1>", lambda e: (self._timer(), "break")[1])
         for name in ("vol", "bright"):
             cv.tag_bind("s_" + name, "<Button-1>", lambda e, n=name: self._slide(n, e.x, False))
@@ -354,7 +401,7 @@ class Island:
             return (CARD_W, self.top_h + 46 + body + extra + 18)
         if mode == "hub":
             head = self.top_h if self.notch else 48
-            return (HUB_W, head + 16 + 96 + 18 + 82 + 14 + 40 + 18)
+            return (HUB_W, head + 14 + 118 + 16 + 80 + 12 + 40 + 18)
         return (nw, nh)
 
     def _place(self, w, h):
@@ -502,6 +549,7 @@ class Island:
                 self.muted = m
             self.np = sysctl.now_playing()
             self._np_at = time.time()
+            self.today = today_info()
             self._drawn_mode = None
         self._bg(work)
 
@@ -560,7 +608,20 @@ class Island:
         self.assistant.handle(t("hub_timer_cmd", n=minutes))
 
     def _today(self):
-        self.assistant.handle(t("hub_today_cmd"))
+        self._ask(t("hub_today_cmd"))
+
+    def _ask(self, text):
+        self.hub_answer = "…"
+        self._drawn_mode = None
+        self.assistant.handle(text)
+
+    def _meet(self):
+        on = getattr(self.assistant, "meeting", None) is not None
+        self._ask(t("hub_meet_stop_cmd") if on else t("hub_meet_start_cmd"))
+
+    def _screen(self):
+        self.hide()
+        self.app.root.after(350, self.app.pick_region)
 
     def _gear(self):
         self.hide()
@@ -574,7 +635,7 @@ class Island:
         track = getattr(self, "_track_" + name, None)
         if not track:
             return
-        x0, x1 = track
+        x0, x1 = track[0], track[1]
         v = int(round(max(0, min(1, (x - x0) / float(x1 - x0))) * 100))
         if name == "vol":
             self.vol, self.muted = v, False
@@ -706,118 +767,183 @@ class Island:
             self._draw_hub(x0, y0, x1, y1)
 
     def _draw_hub(self, x0, y0, x1, y1):
+        """Zukko's control centre: today, music, Zukko actions, ask."""
         cv = self.cv
-        # top row: volume (left of the notch), brightness + mic (right of it)
         head = self.top_h if self.notch else 48
         cy = y0 + head / 2 + (0 if self.notch else 4)
         mid = (x0 + x1) / 2
-        gap = (self.notch[0] / 2 + 22) if self.notch else 14
-        icon(cv, "muted" if self.muted else "speaker", x0 + 34, cy, 18, RED if self.muted else SOFT, tags=("b_mute",))
-        cv.create_rectangle(x0 + 22, cy - 14, x0 + 46, cy + 14, outline="", fill="", tags=("b_mute",))
-        self._track_vol = (x0 + 60, mid - gap)
-        icon(cv, "sun", mid + gap + 12, cy, 18, SOFT)
-        self._track_bright = (mid + gap + 32, x1 - 78)
-        listening = self.assistant.state() == "listening"
-        cv.create_polygon(island_polygon(x1 - 66, cy - 15, x1 - 18, cy + 15, 15, False),
-                          fill=ORANGE if listening or self.assistant.listener else TILE, outline="", tags=("b_mic",))
-        icon(cv, "mic", x1 - 42, cy, 20, "#FFFFFF", tags=("b_mic",))
-        self._draw_sliders()
+        gap = (self.notch[0] / 2 + 18) if self.notch else 14
+        # left ear: the Zukko mark and the time; right ear: brightness and the mic
+        from .widgets import draw_mark
+        draw_mark(cv, x0 + 36, cy, 24, star=True)
+        clock_text = time.strftime("%H:%M")
+        cv.create_text(x0 + 58, cy, text=clock_text, fill=TEXT, font=self.f_label, anchor="w")
+        dx = x0 + 58 + self.f_label.measure(clock_text) + 10
+        room = (mid - gap) - dx
+        label = self._date_label()
+        if self.f_small.measure(label) > room:
+            label = label.split(", ")[-1]          # just "9-dek" beside a notch
+            label = label[:label.index("-") + 4] if "-" in label else label[:6]
+        cv.create_text(dx, cy, text=clip(label, self.f_small, max(10, room)), fill=SOFT, font=self.f_small, anchor="w")
+        icon(cv, "sun", mid + gap + 10, cy, 16, SOFT)
+        self._track_bright = (mid + gap + 28, x1 - 80, cy)
+        on = bool(self.assistant.listener)
+        cv.create_polygon(island_polygon(x1 - 68, cy - 14, x1 - 20, cy + 14, 14, False),
+                          fill=ACCENT if on else TILE, outline="", tags=("b_mic",))
+        icon(cv, "mic", x1 - 44, cy, 19, ON_ACCENT if on else TEXT, tags=("b_mic",))
 
-        # now playing / Zukko's answer
-        top = y0 + head + 16
-        cx0, cx1 = x0 + 22, x1 - 22
-        cv.create_polygon(island_polygon(cx0, top, cx1, top + 96, 20, False), fill=CARD, outline=LINE, width=1)
+        top = y0 + head + 14
+        cx0, cx1 = x0 + 20, x1 - 20
+        ch = 118
         if self.hub_answer:
-            lines, _cut = wrap(self.hub_answer, self.f_text, cx1 - cx0 - 40, 3)
+            self._track_vol = None
+            cv.create_polygon(island_polygon(cx0, top, cx1, top + ch, 22, False), fill=CARD, outline=LINE, width=1,
+                              tags=("b_clear",))
+            draw_mark(cv, cx0 + 30, top + 30, 26, star=True)
+            lines, _cut = wrap(self.hub_answer, self.f_text, cx1 - cx0 - 84, 4)
             lh = self.f_text.metrics("linespace")
-            yy = top + 48 - len(lines) * lh / 2
+            yy = top + 18
             for line in lines:
-                cv.create_text(cx0 + 20, yy, text=line, fill=TEXT, font=self.f_text, anchor="nw")
+                cv.create_text(cx0 + 56, yy, text=line, fill=TEXT, font=self.f_text, anchor="nw")
                 yy += lh
             if self.action:
                 label, cb = self.action
                 bw = self.f_bold.measure(label) + 28
-                cv.create_polygon(island_polygon(cx1 - 14 - bw, top + 60, cx1 - 14, top + 86, 13, False), fill=BLUE,
-                                  outline="", tags=("b_file",))
-                cv.create_text(cx1 - 14 - bw / 2, top + 73, text=label, fill="#FFFFFF", font=self.f_bold, tags=("b_file",))
+                cv.create_polygon(island_polygon(cx1 - 14 - bw, top + ch - 40, cx1 - 14, top + ch - 12, 14, False),
+                                  fill=ACCENT, outline="", tags=("b_file",))
+                cv.create_text(cx1 - 14 - bw / 2, top + ch - 26, text=label, fill=ON_ACCENT, font=self.f_bold,
+                               tags=("b_file",))
                 cv.tag_bind("b_file", "<Button-1>", lambda e, f=cb: (f(), "break")[1])
         else:
-            ax, ay = cx0 + 12, top + 12
-            cv.create_polygon(island_polygon(ax, ay, ax + 72, ay + 72, 14, False), fill=TILE, outline="")
-            icon(cv, "note", ax + 36, ay + 36, 30, SOFT)
-            np = self.np
-            title = np["title"] if np else t("hub_nothing")
-            sub = ("%s · %s" % (np["artist"], np["app"]) if np and np.get("artist") else (np or {}).get("app", "")) \
-                if np else t("hub_nothing_hint")
-            tx = ax + 90
-            width = cx1 - 160 - tx
-            cv.create_text(tx, top + 38, text=clip(title, self.f_title, width), fill=TEXT, font=self.f_title, anchor="w")
-            cv.create_text(tx, top + 62, text=clip(sub, self.f_small, width), fill=SOFT, font=self.f_small, anchor="w")
-            bx = cx1 - 124
-            playing = bool(np and np.get("playing"))
-            for name, tag, dx in (("prev", "b_prev", 0), ("pause" if playing else "play", "b_play", 46), ("next", "b_next", 92)):
-                cv.create_oval(bx + dx - 18, top + 30, bx + dx + 18, top + 66, fill=CARD, outline="", tags=(tag,))
-                icon(cv, name, bx + dx, top + 48, 24 if tag == "b_play" else 22, TEXT, tags=(tag,))
+            self._draw_today(cx0, top, mid - 7, top + ch)
+            self._draw_music(mid + 7, top, cx1, top + ch)
+        self._draw_sliders()
 
-        # tiles
-        ty = top + 96 + 18
-        tiles = [("mixer", t("hub_sound"), "b_mixer", False), ("cup", t("hub_awake"), "b_awake", self.keep.on),
-                 ("timer", t("hub_timer"), "b_timer", self.timer_pick), ("calendar", t("hub_today"), "b_today", False)]
+        # Zukko actions
+        ty = top + ch + 16
         if self.timer_pick:
-            labels = [(1, "1 daq" if self.cfg.get("language") != "en" else "1 min"), (5, "5"), (10, "10"), (25, "25")]
             unit = " min" if self.cfg.get("language") == "en" else " daq"
-            px = x0 + 40
-            for n, _lab in labels:
+            px = x0 + 34
+            for n in (1, 5, 10, 25):
                 text = "%d%s" % (n, unit)
                 bw = self.f_label.measure(text) + 34
-                cv.create_polygon(island_polygon(px, ty + 14, px + bw, ty + 50, 18, False), fill=TILE, outline="",
+                cv.create_polygon(island_polygon(px, ty + 12, px + bw, ty + 48, 18, False), fill=TILE, outline="",
                                   tags=("t_%d" % n,))
-                cv.create_text(px + bw / 2, ty + 32, text=text, fill=TEXT, font=self.f_label, tags=("t_%d" % n,))
+                cv.create_text(px + bw / 2, ty + 30, text=text, fill=TEXT, font=self.f_label, tags=("t_%d" % n,))
                 px += bw + 12
-            cv.create_oval(x1 - 76, ty + 14, x1 - 40, ty + 50, fill=TILE, outline="", tags=("t_x",))
-            cv.create_text(x1 - 58, ty + 31, text="✕", fill=SOFT, font=self.f_label, tags=("t_x",))
+            cv.create_oval(x1 - 72, ty + 12, x1 - 36, ty + 48, fill=TILE, outline="", tags=("t_x",))
+            cv.create_text(x1 - 54, ty + 29, text="✕", fill=SOFT, font=self.f_label, tags=("t_x",))
         else:
-            span = (x1 - x0 - 44) / len(tiles)
-            for i, (ic, label, tag, on) in enumerate(tiles):
-                cx = x0 + 22 + span * (i + 0.5)
-                cv.create_oval(cx - 26, ty, cx + 26, ty + 52, fill=BLUE if on else TILE, outline="", tags=(tag,))
-                icon(cv, ic, cx, ty + 26, 26, "#FFFFFF" if on else TEXT, tags=(tag,))
-                cv.create_text(cx, ty + 68, text=label, fill=TEXT, font=self.f_label, tags=(tag,))
+            meeting = getattr(self.assistant, "meeting", None) is not None
+            tiles = [("book", t("hub_lesson"), "b_lesson", False, ACCENT),
+                     ("timer", t("hub_timer"), "b_timer", False, ACCENT),
+                     ("rec", t("hub_meet_on") if meeting else t("hub_meet"), "b_meet", meeting, RED),
+                     ("scan", t("hub_screen"), "b_screen", False, ACCENT),
+                     ("cup", t("hub_awake"), "b_awake", self.keep.on, GOLD)]
+            span = (x1 - x0 - 40) / len(tiles)
+            for i, (ic, label, tag, active, col) in enumerate(tiles):
+                cx = x0 + 20 + span * (i + 0.5)
+                cv.create_oval(cx - 25, ty, cx + 25, ty + 50, fill=col if active else TILE, outline="", tags=(tag,))
+                icon(cv, ic, cx, ty + 25, 25, ON_ACCENT if active else TEXT, tags=(tag,))
+                cv.create_text(cx, ty + 66, text=label, fill=TEXT if not active else col, font=self.f_small, tags=(tag,))
 
         # ask Zukko
-        ey = ty + 82 + 14
+        ey = ty + 80 + 12
         if self.entry is None:
             from .widgets import RoundEntry
-            self.entry = RoundEntry(self.win, width=int(x1 - x0 - 44 - 96), height=40, fill=TILE, font=self.f_text,
+            self.entry = RoundEntry(self.win, width=int(x1 - x0 - 40 - 92), height=40, fill=TILE, font=self.f_text,
                                     placeholder=t("hub_ask"), bg=BODY)
             self.entry.entry.bind("<Return>", self._send)
             self.entry.entry.bind("<Escape>", lambda e: self.hide())
             self.entry.entry.bind("<Button-1>", lambda e: (self.win.focus_force(), self.entry.entry.focus_force()), add="+")
-        cv.create_window(x0 + 22, ey + 20, window=self.entry, anchor="w")
-        for name, tag, cx in (("gear", "b_gear", x1 - 44), ("calendar", "b_window", x1 - 88)):
+        cv.create_window(x0 + 20, ey + 20, window=self.entry, anchor="w")
+        for tag, cx in (("b_gear", x1 - 40), ("b_window", x1 - 84)):
             cv.create_oval(cx - 18, ey + 2, cx + 18, ey + 38, fill=TILE, outline="", tags=(tag,))
-        icon(cv, "gear", x1 - 44, ey + 20, 22, SOFT, tags=("b_gear",))
-        # the chat window: a speech bubble
-        bx = x1 - 88
+        icon(cv, "gear", x1 - 40, ey + 20, 22, SOFT, tags=("b_gear",))
+        bx = x1 - 84         # the chat window: a speech bubble
         cv.create_polygon(island_polygon(bx - 10, ey + 12, bx + 10, ey + 26, 6, False), fill=SOFT, outline="", tags=("b_window",))
         cv.create_polygon(bx - 6, ey + 25, bx - 8, ey + 31, bx, ey + 25, fill=SOFT, outline="", tags=("b_window",))
+
+    def _date_label(self):
+        import datetime as _dt
+        d = _dt.date.today()
+        if self.cfg.get("language") == "en":
+            return d.strftime("%a, %d %b")
+        days = ("Dushanba", "Seshanba", "Chorshanba", "Payshanba", "Juma", "Shanba", "Yakshanba")
+        months = ("yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr")
+        return "%s, %d-%s" % (days[d.weekday()], d.day, months[d.month - 1])
+
+    def _draw_today(self, a, top, b, bottom):
+        cv = self.cv
+        tags = ("b_today",)
+        cv.create_polygon(island_polygon(a, top, b, bottom, 22, False), fill=CARD, outline=LINE, width=1, tags=tags)
+        info = self.today or {}
+        icon(cv, "calendar", a + 26, top + 22, 16, ACCENT, tags=tags)
+        cv.create_text(a + 42, top + 22, text=t("hub_today"), fill=SOFT, font=self.f_small, anchor="w", tags=tags)
+        width = b - a - 36
+        nxt = info.get("next")
+        if nxt:
+            tm, what = nxt
+            cv.create_text(a + 18, top + 52, text=tm, fill=ACCENT, font=self.f_title, anchor="w", tags=tags)
+            off = self.f_title.measure(tm) + 10
+            cv.create_text(a + 18 + off, top + 52, text=clip(what, self.f_bold, width - off), fill=TEXT,
+                           font=self.f_bold, anchor="w", tags=tags)
+        else:
+            cv.create_text(a + 18, top + 52, text=clip(t("hub_free"), self.f_bold, width), fill=TEXT, font=self.f_bold,
+                           anchor="w", tags=tags)
+        n = info.get("tasks", 0)
+        cv.create_text(a + 18, top + 74, text=t("hub_tasks", n=n) if n else t("hub_no_tasks"), fill=SOFT,
+                       font=self.f_small, anchor="w", tags=tags)
+        plan = info.get("plan")
+        if plan:
+            title, done, total = plan
+            label = clip("%s · %d/%d" % (title, done, total), self.f_small, width)
+            cv.create_text(a + 18, top + 94, text=label, fill=SOFT, font=self.f_small, anchor="w", tags=tags)
+            bx0, bx1, by = a + 18, b - 18, top + 106
+            cv.create_line(bx0, by, bx1, by, width=5, capstyle="round", fill=LINE, tags=tags)
+            if done:
+                cv.create_line(bx0, by, bx0 + (bx1 - bx0) * done / float(max(total, 1)), by, width=5, capstyle="round",
+                               fill=GOLD, tags=tags)
+        else:
+            cv.create_text(a + 18, top + 98, text=clip(t("hub_plan_hint"), self.f_small, width), fill=SOFT, font=self.f_small, anchor="w", tags=tags)
+
+    def _draw_music(self, a, top, b, bottom):
+        cv = self.cv
+        cv.create_polygon(island_polygon(a, top, b, bottom, 22, False), fill=CARD, outline=LINE, width=1)
+        np = self.np
+        icon(cv, "note", a + 26, top + 22, 18, GOLD if np else SOFT)
+        width = b - a - 56
+        cv.create_text(a + 42, top + 22, text=clip(np["title"] if np else t("hub_nothing"), self.f_bold, width),
+                       fill=TEXT if np else SOFT, font=self.f_bold, anchor="w")
+        if np and np.get("artist"):
+            cv.create_text(a + 42, top + 42, text=clip(np["artist"], self.f_small, width), fill=SOFT,
+                           font=self.f_small, anchor="w")
+        mx = (a + b) / 2
+        playing = bool(np and np.get("playing"))
+        for name, tag, dx in (("prev", "b_prev", -46), ("pause" if playing else "play", "b_play", 0), ("next", "b_next", 46)):
+            r = 19 if tag == "b_play" else 16
+            cv.create_oval(mx + dx - r, top + 68 - r, mx + dx + r, top + 68 + r, fill=TILE if tag == "b_play" else CARD,
+                           outline="", tags=(tag,))
+            icon(cv, name, mx + dx, top + 68, 20 if tag == "b_play" else 18, TEXT, tags=(tag,))
+        vy = top + 100
+        icon(cv, "muted" if self.muted else "speaker", a + 26, vy, 16, RED if self.muted else SOFT, tags=("b_mute",))
+        cv.create_rectangle(a + 14, vy - 12, a + 38, vy + 12, outline="", fill="", tags=("b_mute",))
+        self._track_vol = (a + 48, b - 22, vy)
 
     def _draw_sliders(self):
         cv = self.cv
         cv.delete("slider")
-        head = self.top_h if self.notch else 48
-        x0, y0, _x1, _y1 = self._geom()
-        cy = y0 + head / 2 + (0 if self.notch else 4)
         for name, value in (("vol", 0 if self.muted else (self.vol if self.vol is not None else 50)), ("bright", self.bright)):
             track = getattr(self, "_track_" + name, None)
             if not track or track[1] - track[0] < 30:
                 continue
-            a, b = track
+            a, b, cy = track
             tags = ("slider", "s_" + name)
-            cv.create_line(a, cy, b, cy, width=10, capstyle="round", fill=LINE, tags=tags)
+            cv.create_line(a, cy, b, cy, width=8, capstyle="round", fill=LINE, tags=tags)
             fx = a + (b - a) * value / 100.0
             if value > 0:
-                cv.create_line(a, cy, max(a + 1, fx), cy, width=10, capstyle="round", fill="#F5F5F7", tags=tags)
+                cv.create_line(a, cy, max(a + 1, fx), cy, width=8, capstyle="round",
+                               fill=ACCENT if name == "vol" else "#F5F5F7", tags=tags)
             cv.create_rectangle(a - 6, cy - 12, b + 6, cy + 12, outline="", fill="", tags=tags)
 
     def _recolor(self):
