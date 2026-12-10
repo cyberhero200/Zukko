@@ -66,4 +66,8 @@ jobs:
         with:
           name: ozbek-dist
           path: dist/
+      # Trusted Publishing (no secret). If the repository's OIDC subject uses GitHub's ID format, which PyPI
+      # can't match yet, add a PyPI API token as the PYPI_API_TOKEN secret and it is used instead.
       - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          password: ${{ secrets.PYPI_API_TOKEN }}
