@@ -1,4 +1,5 @@
 import array
+from datetime import date
 
 import pytest
 
@@ -86,6 +87,13 @@ def test_ordinal_and_find():
     assert ozbek.find_number("menga yigirma beshta olma") == 25
     assert ozbek.words_to_number("salom") is None
     assert ozbek.words_to_number("Бир минг тўққиз юз қирқ беш") == 1945     # Cyrillic too
+
+
+def test_date_to_words():
+    assert hasattr(ozbek, "date_to_words")
+    assert ozbek.date_to_words(date(2026, 12, 15)) == "o'n beshinchi dekabr, seshanba"
+    assert ozbek.date_to_words(date(2024, 1, 1)) == "birinchi yanvar, dushanba"
+    assert ozbek.date_to_words(date(2024, 2, 29)) == "yigirma to'qqizinchi fevral, payshanba"
 
 
 def test_spell_numbers():
