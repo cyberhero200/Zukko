@@ -1,0 +1,16 @@
+LICENSE
+README.md
+pyproject.toml
+src/ozbek/__init__.py
+src/ozbek/__main__.py
+src/ozbek/numbers.py
+src/ozbek/stt.py
+src/ozbek/text.py
+src/ozbek/translit.py
+src/ozbek.egg-info/PKG-INFO
+src/ozbek.egg-info/SOURCES.txt
+src/ozbek.egg-info/dependency_links.txt
+src/ozbek.egg-info/entry_points.txt
+src/ozbek.egg-info/requires.txt
+src/ozbek.egg-info/top_level.txt
+tests/test_ozbek.py

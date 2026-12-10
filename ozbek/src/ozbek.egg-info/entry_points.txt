@@ -1,0 +1,2 @@
+[console_scripts]
+ozbek = ozbek.__main__:main

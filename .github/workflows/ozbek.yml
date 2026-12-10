@@ -1,0 +1,69 @@
+name: ozbek (Uzbek language library)
+
+on:
+  push:
+    paths: ["ozbek/**", ".github/workflows/ozbek.yml"]
+  pull_request:
+    paths: ["ozbek/**"]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish this version to PyPI"
+        type: boolean
+        default: false
+
+jobs:
+  test:
+    strategy:
+      matrix:
+        include:
+          - {os: ubuntu-22.04, python: "3.8"}
+          - {os: ubuntu-latest, python: "3.12"}
+          - {os: windows-latest, python: "3.11"}
+          - {os: macos-latest, python: "3.12"}
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: ozbek
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -e ".[stt]" pytest pyflakes
+      - run: python -m pyflakes src tests
+      - run: python -m pytest -q tests
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ozbek
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install build twine && python -m build && twine check dist/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ozbek-dist
+          path: ozbek/dist/
+
+  # One-time setup on pypi.org → "Publishing" → add a pending trusted publisher:
+  #   project: ozbek · owner: cyberhero200 · repository: zukko · workflow: ozbek.yml · environment: pypi
+  # No password or token is stored anywhere.
+  publish:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ozbek-dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1

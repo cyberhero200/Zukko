@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ozbek"
+version = "0.1.0"
+description = "Python tools for the Uzbek language: Latin⇄Cyrillic, normalization, numbers in words, offline speech recognition"
+readme = "README.md"
+license = {text = "MIT"}
+authors = [{name = "Behruz Rustamov"}]
+requires-python = ">=3.8"
+dependencies = []
+keywords = ["uzbek", "o'zbek", "transliteration", "cyrillic", "latin", "speech recognition", "whisper", "nlp"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Natural Language :: Uzbek",
+    "Topic :: Text Processing :: Linguistic",
+    "Topic :: Multimedia :: Sound/Audio :: Speech",
+    "Intended Audience :: Developers",
+]
+
+[project.optional-dependencies]
+stt = ["numpy>=1.19", "ctranslate2>=3.20", "tokenizers>=0.13"]
+
+[project.scripts]
+ozbek = "ozbek.__main__:main"
+
+[project.urls]
+Homepage = "https://github.com/cyberhero200/zukko/tree/main/ozbek"
+Issues = "https://github.com/cyberhero200/zukko/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]

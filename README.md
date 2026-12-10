@@ -254,7 +254,25 @@ Kod yozmasangiz ham yordam bera olasiz:
 - 😄 **Latifa qo'shing** — `zukko/skills.py` dagi `JOKES` ro'yxatiga.
 - 🌍 **Do'stlaringizga ulashing.**
 
+Dasturchi bo'lsangiz, [good first issue](https://github.com/cyberhero200/zukko/labels/good%20first%20issue) yorlig'idagi oson vazifalardan boshlang.
+
 Batafsil: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+### 🧰 `ozbek` — o'zbek tili uchun Python kutubxonasi
+
+Zukko'dagi o'zbek tiliga oid vositalar alohida kutubxonaga ajratilgan, ulardan istalgan loyihada foydalanish mumkin:
+- lotin ⇄ kirill transliteratsiya;
+- matnni normallashtirish;
+- sonlarni so'z bilan yozish ("ikki ming yigirma olti");
+- internetsiz o'zbekcha nutqni tanish.
+
+```python
+import ozbek
+ozbek.to_cyrillic("O'zbekiston")   # "Ўзбекистон"
+ozbek.num_to_words(2026)           # "ikki ming yigirma olti"
+```
+
+Batafsil: [ozbek/README.md](ozbek/README.md).
 
 ## ☕ Qo'llab-quvvatlash
 

@@ -31,3 +31,6 @@ packages = ["zukko"]
 
 [tool.setuptools.package-data]
 zukko = ["assets/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]          # ozbek/ (the Uzbek language library) has its own tests and workflow
