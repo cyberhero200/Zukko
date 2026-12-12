@@ -59,8 +59,9 @@ class Listener:
     """Background thread that turns microphone audio into text."""
 
     def __init__(self, cfg: dict, on_text, on_partial=None, on_error=None, gate=None, pick=None, on_wake=None, choose=None,
-                 on_rejected=None):
+                 on_rejected=None, incomplete=None):
         self.cfg = cfg
+        self.incomplete = incomplete    # incomplete(text) → True: wait a moment for the rest of the sentence
         self.on_wake = on_wake          # called the instant the wake word is heard (keyword spotter)
         self.choose = choose            # bilingual: choose(main_text, other_text, other_confidence)
         self.on_rejected = on_rejected  # a phrase in someone else's voice was ignored
@@ -194,6 +195,8 @@ class Listener:
                                    channels=1, callback=callback):
                 was_paused = False
                 ring = []            # last ~1.5 s, so "Zukko, soat necha" said in one breath is not cut
+                held = None
+                speaking_now = False
                 utter = []           # audio of the current phrase
                 open_gate = False
                 hits, cool_until = 0, 0.0
@@ -214,7 +217,13 @@ class Listener:
                         while not audio.empty():
                             audio.get_nowait()
                         ring, utter, hits = [], [], 0
+                        held, speaking_now = None, False   # Zukko spoke: don't glue old words to new ones
                         was_paused = False
+                    if held is not None and _clock() > held[2] and not speaking_now:
+                        text_h, audio_h, _d = held      # nothing more came: act on what we have
+                        held = None
+                        self.last_audio = audio_h
+                        self.on_text(text_h)
                     try:
                         data = audio.get(timeout=0.3)
                     except queue.Empty:
@@ -278,13 +287,34 @@ class Listener:
                                     text = self.choose(text, res["text"], conf) or text
                                 except Exception:
                                     pass
-                        self.last_audio = b"".join(utter)
+                        phrase_audio = b"".join(utter)
                         utter = []
+                        speaking_now = False
+                        if held is not None:           # the rest of a sentence that paused in the middle
+                            text = (held[0] + " " + text).strip() if text else held[0]
+                            phrase_audio = held[1] + phrase_audio
+                            held = None
+                        elif text and self.incomplete is not None:
+                            try:
+                                wait = self.incomplete(text)
+                            except Exception:
+                                wait = False
+                            if wait:
+                                held = (text, phrase_audio, _clock() + 1.1)
+                                self.on_partial(text + " …")
+                                continue
+                        self.last_audio = phrase_audio
                         self.on_partial("")
                         if text:
                             self.on_text(text)
                     else:
-                        self.on_partial(json.loads(rec.PartialResult()).get("partial", ""))
+                        partial = json.loads(rec.PartialResult()).get("partial", "")
+                        speaking_now = bool(partial)
+                        if held is not None and partial:
+                            held = (held[0], held[1], max(held[2], _clock() + 0.8))
+                            self.on_partial(held[0] + " " + partial)
+                        else:
+                            self.on_partial(partial)
         except Exception as e:
             self.on_error("Microphone not found / Mikrofon topilmadi: %s" % e)
 

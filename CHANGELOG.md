@@ -1,5 +1,15 @@
 # O'zgarishlar · Changelog
 
+## 2.10.0 — 2026-12-12 · Zukko gapni yaxshiroq eshitadi
+
+- 👂 **Gap ikkiga bo'linmaydi:** "Zukko, Spotifyni… och" deb o'rtada to'xtab olsangiz, Zukko yarim gapni bajarib yubormaydi, davomini 1 soniya kutadi va ikkalasini qo'shib tushunadi. Bu faqat chala qolgan qisqa bo'laklarga taalluqli; to'liq buyruqlar avvalgidek darhol bajariladi
+- 🔇 **Shovqinni gap deb o'ylamaydi:** ventilyator, televizor shitirlashi yoki tinch xonadagi shovqindan Whisper avval gap "o'ylab topardi". Endi ovoz balandligi o'zgarib turmasa (odam gapirmasa), u matnga o'girilmaydi
+- 🎧 **Whisper'ga toza ovoz boradi:**
+  - 80 Hz dan past g'uvillash (elektr tarmog'i, ventilyator) olib tashlanadi
+  - gap oldi va keyingi jimlik kesiladi, uzoqdagi mikrofonning past ovozi tekislanadi
+  - shu tufayli Whisper yo'q so'zlarni kamroq qo'shadi
+- ⚖️ **Ikki "quloq"ning eng yaxshisi tanlanadi:** Zukko gapni ikki usulda eshitadi: tez Vosk va aniq Whisper. Endi Whisper o'z natijasiga qanchalik ishonchini ham aytadi. Agar Whisper ishonchsiz bo'lsa yoki uning matni ma'nosiz chiqsa-yu, Vosk'niki aniq buyruq bo'lsa, Vosk'niki olinadi. Avval har doim Whisper'niki olinardi, adashganda ham
+
 ## 2.9.0 — 2026-12-12 · Zukko yaxshiroq tushunadi, eslatmalar yo'qolmaydi
 
 - 🧠 **Tushunish o'lchab yaxshilandi:** Zukko'ga 129 ta odatiy gap yuborib tekshirildi. Avval 98 tasini to'g'ri tushunardi, endi deyarli hammasini tushunadi. Bu gaplar doimiy testga aylantirildi, keyingi o'zgarishlar ularni buzmaydi. Tuzatilganlar:

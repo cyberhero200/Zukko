@@ -206,21 +206,74 @@ class Whisper:
             prompt += [self._id("<|startofprev|>")] + prev
         prompt += [self._id("<|startoftranscript|>"), self._id("<|%s|>" % lang), self._id("<|transcribe|>"),
                    self._id("<|notimestamps|>")]
-        res = self.model.generate(feats, [prompt], beam_size=3, max_length=128, suppress_blank=True,
-                                  no_repeat_ngram_size=3, repetition_penalty=1.1)[0]
+        try:
+            res = self.model.generate(feats, [prompt], beam_size=3, max_length=128, suppress_blank=True,
+                                      no_repeat_ngram_size=3, repetition_penalty=1.1, return_scores=True,
+                                      return_no_speech_prob=True)[0]
+        except TypeError:          # older CTranslate2 without these options
+            res = self.model.generate(feats, [prompt], beam_size=3, max_length=128, suppress_blank=True,
+                                      no_repeat_ngram_size=3, repetition_penalty=1.1)[0]
         eot = self._id("<|endoftext|>")
         ids = [i for i in res.sequences_ids[0] if i < eot]
+        scores = getattr(res, "scores", None) or []
+        self.last_logprob = float(scores[0]) if scores else 0.0          # average log-probability per token
+        self.last_no_speech = float(getattr(res, "no_speech_prob", 0.0) or 0.0)
         return self.tok.decode(ids).strip()
 
 
+def clean_audio(pcm16: bytes) -> bytes:
+    """Make a phrase easier to read: drop the hum under 80 Hz, cut the silence before and after the words
+    (keeping a little margin), and bring the voice to a steady level. Silence and hum are what make
+    Whisper invent words."""
+    import numpy as np
+    x = np.frombuffer(pcm16, dtype=np.int16).astype(np.float32)
+    if len(x) < SAMPLE_RATE // 4:
+        return pcm16
+    spec = np.fft.rfft(x)                                   # high-pass: zero everything under 80 Hz
+    spec[: int(80 * len(x) / SAMPLE_RATE) + 1] = 0
+    x = np.fft.irfft(spec, n=len(x))
+    frame = SAMPLE_RATE // 50                               # 20 ms frames
+    n = len(x) // frame
+    if n >= 5:
+        energy = np.sqrt((x[: n * frame].reshape(n, frame) ** 2).mean(axis=1))
+        floor = np.percentile(energy, 15)
+        # speech rises and falls (measured 25–35× between loud and quiet frames); steady noise, a fan or the
+        # TV hiss barely changes (~1×). No real change in loudness → no words to read.
+        if np.percentile(energy, 90) < max(floor, 1.0) * 3.0:
+            return b""
+        loud = np.nonzero(energy > max(floor * 3.0, energy.max() * 0.06, 60.0))[0]
+        if len(loud):
+            start = max(0, (loud[0] - 12) * frame)          # 240 ms before the first word
+            end = min(len(x), (loud[-1] + 18) * frame)      # 360 ms after the last
+            x = x[start:end]
+    peak = float(np.abs(x).max()) if len(x) else 0.0
+    if peak > 0:
+        x = x * min(4.0, 0.9 * 32767 / peak)
+    return np.clip(x, -32768, 32767).astype(np.int16).tobytes()
+
+
+last_confidence = 1.0      # of the latest transcription: 0 (a guess) … 1 (sure)
+
+
 def transcribe(pcm16: bytes, lang_hint: str = "uz", hotwords=None):
-    """Text or None. Ignores very short / silent audio."""
+    """Text or None. Ignores very short / silent audio and what is probably not speech."""
+    global last_confidence
     if len(pcm16) < SAMPLE_RATE * 2 * 0.4 or not ready() or not deps_ok():
         return None
     try:
-        text = Whisper.get().transcribe(pcm16, lang_hint, hotwords)
+        pcm16 = clean_audio(pcm16)
+        if len(pcm16) < SAMPLE_RATE * 2 * 0.3:
+            return None
+        model = Whisper.get()
+        text = model.transcribe(pcm16, lang_hint, hotwords)
     except Exception:
         return None
+    logprob = getattr(model, "last_logprob", 0.0)
+    no_speech = getattr(model, "last_no_speech", 0.0)
+    if (no_speech > 0.6 and logprob < -0.7) or logprob < -1.6:
+        return None                     # noise, a cough, the TV: not words
+    import math
+    last_confidence = max(0.0, min(1.0, math.exp(logprob))) if logprob else 1.0
     # Whisper sometimes "hears" a stock phrase in silence: drop the usual ones
     junk = {"", "rahmat.", "rahmat", "thank you.", "thanks for watching!", "продолжение следует...", "..."}
     return None if text.lower() in junk else text

@@ -56,7 +56,7 @@ class Assistant:
         self.listener = Listener(self.cfg, self.on_heard, gate=self._gate, pick=self.pick_alternative,
                                  on_partial=self._on_partial, on_wake=self.on_wake_word,
                                  choose=self.choose_language,
-                                 on_rejected=lambda text, sim: self.emit("status", t("owner_ignored", p=int(sim * 100))),
+                                 incomplete=self._incomplete, on_rejected=lambda text, sim: self.emit("status", t("owner_ignored", p=int(sim * 100))),
                                  on_error=lambda e: self.emit("status", e))
         self.listener.start()
         return True
@@ -191,7 +191,7 @@ class Assistant:
             return main
 
         def known(text):
-            return intents.parse(text).name not in ("unknown", "open_unknown", "empty")
+            return intents.parse(text).name not in ("unknown", "empty")
 
         main_ok = known(main)
         if known(other) and not main_ok:
@@ -286,6 +286,47 @@ class Assistant:
             pass
         return list(dict.fromkeys(w for w in words if w))[:14]
 
+    def _incomplete(self, text: str) -> bool:
+        """A short fragment that is not a command yet ("spotifyni", "ertaga soat", "zukko youtubeda"):
+        the listener waits a moment for the rest instead of acting on half a sentence."""
+        words = normalize(text).split()
+        if self.meeting is not None or self.dictating or not words:
+            return False
+        idx = self._find_wake(words)
+        rest = words[:idx] + words[idx + 1:] if idx >= 0 else words
+        if not rest:
+            return False                       # just "Zukko": that's the wake word, handled at once
+        if idx < 0 and not (time.time() < self.awake_until):
+            return False                       # not talking to Zukko anyway
+        if len(rest) > 4 or self._understood(" ".join(rest)):
+            return False
+        return True
+
+    def _understood(self, text: str) -> bool:
+        """Does this text look like something Zukko can do? (used to choose between two hearings)"""
+        if not text or not text.strip():
+            return False
+        from . import intents, planner, studio, telegram
+        from . import meeting as _meeting
+        try:
+            if _meeting.parse(text) or planner.parse(text) or telegram.parse(text) or studio.parse(text):
+                return True
+            return intents.parse(text).name not in ("unknown", "empty")
+        except Exception:
+            return False
+
+    def choose_hearing(self, vosk_text: str, accurate: str, confidence: float = 1.0) -> str:
+        """Whisper is usually right, but not always: if its version makes no sense (or it was unsure)
+        while the fast recogniser's version is a clear command, keep the fast one."""
+        if not accurate:
+            return vosk_text
+        if not vosk_text:
+            return accurate
+        good_acc, good_vosk = self._understood(accurate), self._understood(vosk_text)
+        if good_vosk and (not good_acc or confidence < 0.35):
+            return vosk_text
+        return accurate
+
     def _dispatch_spoken(self, command: str) -> None:
         """Re-read the phrase with the accurate recogniser, then handle it."""
         def work():
@@ -296,6 +337,8 @@ class Assistant:
                 if idx >= 0:
                     words = words[:idx] + words[idx + 1:]
                     better = " ".join(words)
+                from . import whisper_stt
+                better = self.choose_hearing(command, better, whisper_stt.last_confidence)
             self.handle(better or command)
         threading.Thread(target=work, daemon=True).start()
 
