@@ -83,6 +83,7 @@ def parse(text: str):
         t = s
         for d in drop:
             t = re.sub(d, " ", t)
+        t = re.sub(r"\b(ielts|toefl|sat|gre|gmat|dtm|cefr|gp|ai|it|pdf)\b", lambda m: m.group(1).upper(), t)
         t = re.sub(r"\b(menga|iltimos|please|for me|me|a|an|the|bitta|uchun|bo'yicha|haqida|degan|mavzu\w*|"
                    r"about|on|of|for|zukko|ni|ber|bering|qilib|chiqib|\d+)\b", " ", t)
         return " ".join(t.split()).strip(" :,-")

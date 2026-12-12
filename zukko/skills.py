@@ -313,20 +313,28 @@ class Skills(MoreSkills):
             ok = bool(exe) and _run([exe])
         return t("opening", what=name) if ok else t("app_missing", app=name)
 
-    def remind_at(self, at: str, text: str) -> str:
+    def remind_at(self, at: str, text: str, date: str = "") -> str:
+        """A reminder at a clock time (and optional date). Saved to disk, so it survives restarts and
+        updates; the scheduler announces it on time."""
+        from . import planner
         m = re.match(r"^\s*(\d{1,2})[:.](\d{2})\s*$", at or "")
         if not m:
             return t("remind_bad")
         now = _dt.datetime.now()
-        target = now.replace(hour=int(m.group(1)) % 24, minute=int(m.group(2)), second=0, microsecond=0)
-        if target <= now:
-            target += _dt.timedelta(days=1)
-        delay = (target - now).total_seconds()
-        msg = t("remind_now", text=text or t("timer_done"))
-        th = threading.Timer(delay, lambda: self.notify(msg))
-        th.daemon = True
-        th.start()
-        return t("remind_set", time=target.strftime("%H:%M"), text=text or "")
+        hm = (int(m.group(1)) % 24, int(m.group(2)) % 60)
+        if date:
+            try:
+                day = _dt.date.fromisoformat(date)
+            except ValueError:
+                day = now.date()
+            target = _dt.datetime(day.year, day.month, day.day, hm[0], hm[1])
+        else:
+            target = now.replace(hour=hm[0], minute=hm[1], second=0, microsecond=0)
+            if target <= now:
+                target += _dt.timedelta(days=1)
+        planner.add(text or t("timer_done"), "reminder", target.date(), hm)
+        when = target.strftime("%H:%M") if target.date() == now.date() else target.strftime("%d.%m %H:%M")
+        return t("remind_set", time=when, text=text or "")
 
     def calc_expr(self, expression: str) -> str:
         import ast

@@ -89,7 +89,7 @@ def test_agent_falls_back_to_router_when_model_is_down(monkeypatch):
 
 
 def test_new_intents():
-    assert parse("Soat 17:30 da suv ichishni eslat").args == {"at": "17:30", "text": "suv ichishni"}
+    assert parse("Soat 17:30 da suv ichishni eslat").args == {"at": "17:30", "text": "suv ichish"}
     assert parse("hisobla (12.5*4)^2/3").name == "calc_expr"
     assert parse("internetdan Toshkent aholisi haqida ma'lumot top").args["query"] == "toshkent aholisi"
     assert parse("soat nechi").name == "time"

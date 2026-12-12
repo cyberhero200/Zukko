@@ -99,7 +99,8 @@ def parse(text: str):
     if m:
         who = m.group(1).strip()
         msg = m.group(4).strip().strip('"“”')
-        explicit = tg or m.group(2) or m.group(3).lower() in ("yubor", "jo'nat")
+        explicit = tg or m.group(2) or m.group(3).lower() in ("yubor", "jo'nat") or \
+            bool(re.search(r"(yoz|yubor|jo'nat|ayt)\w*\s*:", raw, flags=re.I))
         short = len(who.split()) <= 3 and who.lower() not in _NOT_A_NAME
         if who and msg and short and (explicit or len(msg.split()) >= 2):
             msg = re.sub(r"\s+(deb|degin|deb yoz|deb yubor)$", "", msg)

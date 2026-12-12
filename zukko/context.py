@@ -79,6 +79,8 @@ def ordinal(text):
 def parse_followup(text):
     """→ ("open", index) / ("next",) / None.  index: 1-based, -1 last."""
     t = normalize(text)
+    if re.search(r"\b(fayllar|videolar|natijalar|qoshiqlar|linklar)\w*", t):
+        return None          # "oxirgi fayllarni ko'rsat" wants a list
     t = re.sub(r"\b(youtube|yutub|google|gugl|internet)\w*\b", " ", t)
     t = " ".join(t.split())
     m = re.match(r"^(?:iltimos |menga )?(birinchi|ikkinchi|uchinchi|tortinchi|beshinchi|oltinchi|oxirgi|songgi|"

@@ -48,6 +48,16 @@ def setup() -> bool:
         log("Uncaught error:\n" + "".join(traceback.format_exception(exc_type, exc, tb)))
         sys.__excepthook__(exc_type, exc, tb)
     sys.excepthook = hook
+    try:   # background work (Studio, meetings, downloads) runs in threads: log their errors too
+        import threading
+
+        def thread_hook(args):
+            if args.exc_type is not SystemExit:
+                log("Error in thread %s:\n" % getattr(args.thread, "name", "?") +
+                    "".join(traceback.format_exception(args.exc_type, args.exc_value, args.exc_traceback)))
+        threading.excepthook = thread_hook
+    except Exception:
+        pass
 
     crashed = FLAG.exists()
     if crashed:

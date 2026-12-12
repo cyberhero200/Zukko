@@ -119,6 +119,8 @@ _ALIASES = [
     (r"\b(yu tub|yu tube|yutup|yutyup|yutube|you tube|yotub|yutib)\b", "youtube"),
     (r"\b(telegirom|telegrom|teligram|telegramma)\b", "telegram"),
     (r"\b(spotifay|spotifi|spatifay|spotfay)\b", "spotify"),
+    (r"\b(balantlat|balandlatir|balandlashtir|balanlat)\w*", "balandlat"),
+    (r"\b(pasaytr|pastlat|pasaytir)\w*", "pasaytir"),
     (r"\b(ach|ac|oc|ochch|oching|ochgin|ochib qoy|ochvor|ochib yubor)\b", "och"),
     (r"\b(notch|noch|och och)\b", "och"),
     (r"\b(otkroy|otkroi|otkroy|zapusti|zapustit|vklyuchi|vkluchi|ochiber|ochvorchi)\b", "och"),
@@ -765,11 +767,24 @@ def _parse_raw(raw: str):
     """Things that need the punctuation normalize() drops: clock times, math, research."""
     low = raw.strip().lower().replace("ʻ", "'").replace("’", "'").replace("‘", "'").replace("ʼ", "'")
     # "soat 17:30 da ... eslat", "17.30 da suv ichishni eslat", "remind me at 9:15 to call mom"
-    m = re.search(r"(\d{1,2})[:.](\d{2})", low)
-    if m and re.search(r"eslat|remind|ogohlantir|напомни", low):
-        text = low[:m.start()] + " " + low[m.end():]
-        text = re.sub(r"\b(soat|da|ga|at|remind me|remind|to|menga|eslatib qo'?y|eslat\w*|iltimos|please|напомни)\b", " ", text)
-        return Intent("remind_at", {"at": "%s:%s" % (m.group(1), m.group(2)), "text": " ".join(text.split())})
+    if re.search(r"eslat|remind|ogohlantir|напомни", low) and re.search(r"\d{1,2}[:.]\d{2}|\bsoat\s+\S+", low) \
+            and not re.search(r"\b(dan|daqiqa\w*|minut\w*|soatdan)\s+(keyin|so'ng)\b", low):
+        # "soat 17:30 da ... eslat", "ertaga soat 9 da onamga qo'ng'iroq qilishni eslat", "juma kuni 10:00 da"
+        from .planner import parse_when
+        day, hm, rest = parse_when(low)
+        if hm:
+            text = re.sub(r"\b(remind me|remind|to|menga|eslatib qo'?y\w*|eslat\w*|iltimos|please|напомни|kuni)\b", " ", rest)
+            text = re.sub(r"\b(\w+?)ni$", r"\1", " ".join(text.split()))
+            args = {"at": "%02d:%02d" % hm, "text": text}
+            import datetime as _dt
+            if day and day != _dt.date.today():
+                args["date"] = day.isoformat()
+            return Intent("remind_at", args)
+    # "remind me at 7pm to call mom", "remind me at 7 to stretch"
+    m = re.search(r"\bremind me (?:at|by) (\d{1,2})\s*(am|pm)?\b(?:\s+(?:to|that|about))?\s*(.*)$", low)
+    if m:
+        h = int(m.group(1)) % 12 + (12 if m.group(2) == "pm" or (not m.group(2) and 1 <= int(m.group(1)) <= 6) else 0)
+        return Intent("remind_at", {"at": "%02d:00" % h, "text": m.group(3).strip()})
     # "hisobla (12.5*4)^2/3", "calculate sqrt(81)+2", "(3+4)*5"
     expr = re.sub(r"^(hisobla\w*|calculate|compute|solve|nechchi|qancha)\s*:?\s*", "", low)
     expr = re.sub(r"\s*(ni hisobla\w*|=\s*\??|nechchi|qancha)\s*$", "", expr)
@@ -784,6 +799,73 @@ def _parse_raw(raw: str):
     return None
 
 
+def _parse_early(t: str):
+    """Phrasings that other rules used to get wrong (found by the understanding audit): checked first."""
+    # "telegramni yop", "spotifyni yopib qo'y", "close spotify" — closing must never open the app
+    m = re.match(r"^(.+?)(?:ni|ni ham)?\s+(yop|yopib qoy|yopib tashla|ochir|ochirib qoy|ochirib tashla)$|^(?:close|quit|exit) (.+)$", t)
+    if m:
+        name = (m.group(1) or m.group(3) or "").strip()
+        if name and not re.search(r"\b(kompyuter|komp|ekran|ovoz|oyna|tab|chiroq|yorqin|kamera|wifi|bluetooth|notch|"
+                                  r"eslatma|qayd|taymer|budilnik|musiqa|qoshiq|window|this|the window|computer|sound|hamma|barcha|va|and)\w*\b", name) \
+                and len(name.split()) <= 3:
+            return Intent("quit_app", {"name": name})
+    # "25 ni 4 ga ko'paytir", "100 ni 4 ga bo'l", "12 plus 30", "what is 15 percent of 200"
+    m = re.match(r"^(\d+(?:[.,]\d+)?)\s*(?:ni)?\s+(\d+(?:[.,]\d+)?)\s*(?:ga)?\s+(kopaytir|bol|qosh|ayir)\w*$", t)
+    if m:
+        a, b = float(m.group(1).replace(",", ".")), float(m.group(2).replace(",", "."))
+        op = {"kopaytir": "*", "bol": "/", "qosh": "+", "ayir": "-"}[m.group(3)]
+        return Intent("calc", {"a": a, "op": op, "b": b})
+    m = re.match(r"^(?:what is |whats |how much is |calculate )?(\d+(?:\.\d+)?) ?(?:percent|foiz|%) (?:of|dan) (\d+(?:\.\d+)?)\??$"
+                 r"|^(\d+(?:\.\d+)?) ?(?:ning|dan) (\d+(?:\.\d+)?) ?(?:foizi|foiz)\w*", t)
+    if m:
+        p_, whole = (m.group(1), m.group(2)) if m.group(1) else (m.group(4), m.group(3))
+        return Intent("calc", {"a": float(whole), "op": "*", "b": float(p_) / 100})
+    m = re.match(r"^(?:what is |whats |calculate )?(-?\d+(?:\.\d+)?) (plus|minus|times|multiplied by|divided by|over) (-?\d+(?:\.\d+)?)\??$", t)
+    if m:
+        op = {"plus": "+", "minus": "-", "times": "*", "multiplied by": "*", "divided by": "/", "over": "/"}[m.group(2)]
+        return Intent("calc", {"a": float(m.group(1)), "op": op, "b": float(m.group(3))})
+    # "salomni inglizchaga tarjima qil", "how do you say thank you in uzbek", "translate hello to russian"
+    m = re.match(r"^(.+?)(?:ni)? (inglizcha|ingliz tili|ozbekcha|ozbek tili|ruscha|rus tili)\w* ?(tarjima qil\w*|tarjima\w*|ayt\w*|qanday)?\w*$", t)
+    if m and m.group(3) or (m and "tarjima" in t):
+        to = "en" if "ingliz" in m.group(2) else "uz" if "ozbek" in m.group(2) else "ru"
+        return Intent("translate", {"text": m.group(1).strip(), "to": to})
+    m = re.match(r"^how (?:do you|do i|to) say (.+?) in (uzbek|english|russian)\??$|^translate (.+?) (?:to|into) (uzbek|english|russian)$", t)
+    if m:
+        text, lang = (m.group(1), m.group(2)) if m.group(1) else (m.group(3), m.group(4))
+        return Intent("translate", {"text": text.strip(), "to": {"uzbek": "uz", "english": "en", "russian": "ru"}[lang]})
+    # rain / snow questions are weather questions
+    if re.search(r"\b(yomgir|qor|dol)\w* (yog|yogadi|yogar|yogmoq)\w*|\b(will it|is it going to) (rain|snow)\b|\b(soyabon|umbrella)\b", t):
+        return Intent("weather", {"city": None, "when": "tomorrow" if re.search(r"\b(ertaga|tomorrow)\b", t) else None})
+    return None
+
+
+def _parse_late(t: str):
+    """Fallbacks for short everyday phrases before giving up."""
+    if re.match(r"^(vaqt|soat) (qancha|necha|nechchi)\w*|^(qancha|necha) vaqt boldi$", t):
+        return Intent("time")
+    if re.match(r"^(sal |biroz |yana )?(balandroq|kattaroq|baland|louder)( qil\w*)?$", t):
+        return Intent("volume", {"action": "up"})
+    if re.match(r"^(sal |biroz |yana )?(pastroq|sekinroq|pasroq|quieter|softer)( qil\w*)?$", t):
+        return Intent("volume", {"action": "down"})
+    if re.match(r"^(mute|unmute|ovozsiz|ovozsiz qil\w*)$", t):
+        return Intent("volume", {"action": "mute"})
+    if re.match(r"^(tinch|tinchlan|jim|ovozingni ochir|bas qil|yetar|shush|quiet)$", t):
+        return Intent("stop")
+    m = re.match(r"^(bomdod|tong|peshin|asr|shom|xufton|hufton|iftor|saharlik)\w* (qachon|nechida|soat nechida|vaqti)\w*", t)
+    if m:
+        return Intent("prayer_times", {"city": None})
+    if re.match(r"^(ertalabki |kunlik |bugungi )?(brifing|xulosa|svodka)\w*$|^(morning |daily )?briefing$|^kun xulosasi$", t):
+        return Intent("briefing")
+    if re.search(r"\b(internet|wifi|tarmoq)\w* (tezlig|tezlik|holat)\w*|\bspeed ?test\b|\binternet speed\b", t):
+        return Intent("system_status")
+    m = re.match(r"^(.{3,60}?) (haqida|togrisida) (malumot|nima bilasan|aytib ber|gapirib ber)?\w*$|^(.{3,60}?) haqida$", t)
+    if m:
+        q = (m.group(1) or m.group(4) or "").strip()
+        if q and len(q.split()) <= 5 and not re.search(r"\b(menga|sen|men|yoz|insho|reja)\b", q):
+            return Intent("wikipedia", {"query": q})
+    return None
+
+
 def parse(raw: str) -> Intent:
     t = normalize(raw)
     if not t:
@@ -791,6 +873,9 @@ def parse(raw: str) -> Intent:
     special = _parse_raw(raw)
     if special:
         return special
+    early = _parse_early(t)
+    if early:
+        return early
     first = _parse_uz(t) or _parse_en(t)
     if first and first.name == "delegate":
         clean = re.sub(r"(?i)^\s*(ask|tell|have)?\s*[\w ]*?(chat ?gpt|claude|gemini|ollama|klod|jemini)[\w'ʻ’`]*\s*"
@@ -813,7 +898,10 @@ def parse(raw: str) -> Intent:
     for text in candidates:
         if text == t:
             continue
-        it = _parse_uz(text) or _parse_en(text)
+        it = _parse_early(text) or _parse_uz(text) or _parse_en(text)
         if it and it.name != "open_unknown":
             return it
+    late = _parse_late(t) or _parse_late(_correct(stripped))
+    if late and (not first or first.name == "open_unknown" and late.name != "wikipedia"):
+        return late
     return first or Intent("unknown", {"text": raw})

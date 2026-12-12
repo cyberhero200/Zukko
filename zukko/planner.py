@@ -131,13 +131,13 @@ def for_day(day, items=None):
 
 def open_tasks(items=None):
     items = load() if items is None else items
-    return [i for i in items if not i.get("done")]
+    return [i for i in items if not i.get("done") and i.get("kind") != "reminder"]
 
 
 def mark_done(ref: str):
     """'birinchi', '2', or words of the task. Returns the item or None."""
     items = load()
-    todo = [i for i in items if not i.get("done")]
+    todo = [i for i in items if not i.get("done") and i.get("kind") != "reminder"]
     if not todo:
         return None
     from .context import ordinal
@@ -170,7 +170,8 @@ def clear_done():
 
 
 def due_events(now=None, before_min=10):
-    """Events starting within `before_min` minutes that were not announced yet (marks them)."""
+    """Events starting within `before_min` minutes, and reminders that are due now, not announced yet
+    (marks them; a reminder is done once announced)."""
     now = now or _dt.datetime.now()
     items = load()
     hits = []
@@ -182,8 +183,11 @@ def due_events(now=None, before_min=10):
         except ValueError:
             continue
         mins = (at - now).total_seconds() / 60
-        if -5 <= mins <= before_min:
+        reminder = i.get("kind") == "reminder"
+        if (-30 <= mins <= 0.34) if reminder else (-5 <= mins <= before_min):
             i["announced"] = True
+            if reminder:
+                i["done"] = True
             hits.append((i, max(0, int(round(mins)))))
     if hits:
         save(items)
@@ -237,7 +241,7 @@ def parse(text: str):
         if ref:
             return ("done", {"ref": ref})
     if re.search(_EVENT, s2) and (re.search(_ADD, s2) or re.search(r"\d{1,2}[:.]\d{2}|\bsoat\b|\bat \d", s2)) \
-            and not re.search(r"\b(boshla|start|join|qo'shil)\w*\b", s2):
+            and not re.search(r"\b(boshla|start|join|qo'shil|eslat|remind)\w*\b", s2):
         day, hm, rest = parse_when(s)
         rest = re.sub(r"\b" + _ADD + r"|\b(menga|iltimos|please|ga|kalendarga|kalendarimga|to my|my|calendar|a|an|the)\b",
                       " ", rest)

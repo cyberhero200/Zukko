@@ -380,6 +380,7 @@ class App:
         from .routines import Scheduler
         self.scheduler = Scheduler(self.cfg, lambda ask: self.events.put(("routine", ask)),
                                    announce=lambda item, mins: self.assistant._notify_async(
+                                       t("remind_now", text=item["text"]) if item.get("kind") == "reminder" else
                                        t("pl_event_soon", what=item["text"], m=mins) if mins else
                                        t("pl_event_now", what=item["text"])))
         self.scheduler.start()

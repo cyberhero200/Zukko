@@ -129,3 +129,24 @@ def test_due_events_announce_once():
     hits = planner.due_events(now)
     assert hits and hits[0][0]["text"] == "dars"
     assert not planner.due_events(now)
+
+
+def test_reminders_are_saved_and_announced_once():
+    from zukko.skills import Skills
+    s = Skills({}, notify=lambda m: None)
+    soon = dt.datetime.now() + dt.timedelta(minutes=2)
+    s.remind_at(soon.strftime("%H:%M"), "dori ichish")
+    assert any(i["kind"] == "reminder" and i["text"] == "dori ichish" for i in planner.load())
+    assert not any(i["text"] == "dori ichish" for i in planner.open_tasks())      # not a task
+    assert not planner.due_events(dt.datetime.now())                              # not yet
+    later = soon.replace(second=10)
+    hits = planner.due_events(later)
+    assert [h[0]["text"] for h in hits] == ["dori ichish"] and not planner.due_events(later)
+
+
+def test_dated_reminder_goes_to_that_day():
+    from zukko.skills import Skills
+    tomorrow = dt.date.today() + dt.timedelta(days=1)
+    msg = Skills({}, notify=lambda m: None).remind_at("09:00", "qo'ng'iroq", tomorrow.isoformat())
+    assert tomorrow.strftime("%d.%m") in msg
+    assert any(i["date"] == tomorrow.isoformat() and i["time"] == "09:00" for i in planner.load())

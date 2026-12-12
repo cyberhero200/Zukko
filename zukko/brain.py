@@ -849,7 +849,7 @@ class Brain:
             "save_text": lambda: s.save_text(a.get("filename", "zukko"), a.get("content", "")),
             "copy_text": lambda: s.copy_text(a.get("text", "")),
             "open_any_app": lambda: s.open_any_app(a.get("name", "")),
-            "remind_at": lambda: s.remind_at(a.get("at", ""), a.get("text", "")),
+            "remind_at": lambda: s.remind_at(a.get("at", ""), a.get("text", ""), a.get("date", "")),
             "calc_expr": lambda: s.calc_expr(a.get("expression", "")),
         }
         agent_tools.update({
@@ -858,6 +858,7 @@ class Brain:
             "set_volume": lambda: s.set_volume(a.get("percent", 50)),
             "show_desktop": lambda: s.show_desktop(),
             "close_window": lambda: s.close_window(),
+            "quit_app": lambda: __import__("zukko.apps", fromlist=["quit_app"]).quit_app(a.get("name", "")),
             "create_folder": lambda: s.create_folder(a.get("name", ""), a.get("where", "desktop")),
             "ip_address": lambda: s.ip_address(),
             "currency": lambda: s.currency(a.get("code", "usd"), a.get("amount")),

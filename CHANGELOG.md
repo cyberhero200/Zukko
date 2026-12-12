@@ -1,5 +1,23 @@
 # O'zgarishlar · Changelog
 
+## 2.9.0 — 2026-12-12 · Zukko yaxshiroq tushunadi, eslatmalar yo'qolmaydi
+
+- 🧠 **Tushunish o'lchab yaxshilandi:** Zukko'ga 129 ta odatiy gap yuborib tekshirildi. Avval 98 tasini to'g'ri tushunardi, endi deyarli hammasini tushunadi. Bu gaplar doimiy testga aylantirildi, keyingi o'zgarishlar ularni buzmaydi. Tuzatilganlar:
+  - "telegramni yop", "spotifyni yop", "close spotify" — endi ilovani **yopadi**; avval ba'zan ochib yuborardi
+  - "25 ni 4 ga ko'paytir", "100 ni 4 ga bo'l", "12 plus 30", "200 ning 15 foizi", "what is 15 percent of 200"
+  - "salomni inglizchaga tarjima qil", "how do you say thank you in uzbek"
+  - "ertaga yomg'ir yog'adimi", "will it rain tomorrow", "soyabon olaymi"
+  - "vaqt qancha", "sal balandroq", "pastroq", "mute", "tinch", "bomdod qachon", "ertalabki brifing", "internet tezligini tekshir", "Amir Temur haqida"
+  - "Aliga yoz: kechikaman" (ikki nuqta bilan qisqa xabar ham) Telegram'ga ketadi
+  - "oxirgi fayllarni ko'rsat" endi ro'yxat ko'rsatadi, oxirgi faylni ochib yubormaydi
+  - xato eshitilgan "balantlat" va shunga o'xshash so'zlar
+- ⏰ **Eslatmalar endi yo'qolmaydi:** "soat 18:30 da dorini eslat" diskka saqlanadi. Zukko qayta ishga tushsa yoki yangilansa ham vaqtida eslatadi; avval bunday holda yo'qolib ketardi
+  - Sanali eslatmalar: "ertaga soat 9 da onamga qo'ng'iroq qilishni eslat", "juma kuni 10:00 da hisobotni eslat", "remind me at 7pm to call mom"
+  - Eslatmalar "bugungi rejam" javobida ham chiqadi
+- 🛟 Fon ishlarida (Studio, uchrashuv qaydlari, yuklamalar) chiqqan xatolar ham jurnalga yoziladi, bu ularni topib tuzatishni osonlashtiradi
+- 🧩 `ozbek` kutubxonasiga `date_to_words()` qo'shildi ("o'n beshinchi dekabr, seshanba") — birinchi tashqi hissa qo'shuvchimiz **@Himanshu-singh04**'ga rahmat!
+- Reja nomlarida IELTS, SAT, DTM kabi qisqartmalar katta harf bilan yoziladi
+
 ## 2.8.1 — 2026-12-09 · Notch yonidagi tugmalar
 
 - 🔘 **Notch panelining ikki yonida tugmalar paydo bo'ldi.** Ularning orqasida fon yo'q, shaffof: faqat belgining o'zi turadi, har qanday fon rasmida ko'rinishi uchun atrofida ingichka qora hoshiya bor (2.7.2'dagi tezlik, tiniqlik va Liquid Glass ham shu versiyada):
